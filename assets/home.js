@@ -13,3 +13,16 @@ withReleases(([newest]) => {
   document.querySelector("[data-version]").textContent = `v${versionOf(newest)}`;
   document.querySelector("[data-newest]").replaceChildren(drawRelease(newest, "h3"));
 });
+
+/* The address for PS5 Payload Manager. */
+const address = document.querySelector("[data-source]");
+document.querySelector("[data-copy]").addEventListener("click", async () => {
+  const told = document.querySelector("[data-copied]");
+  try {
+    await navigator.clipboard.writeText(address.href);
+    told.textContent = "Copied. Paste it under Add Source.";
+  } catch { /* not allowed here, so select it for the visitor */
+    getSelection().selectAllChildren(address);
+    told.textContent = "Your browser did not allow copying. The address is selected, so copy it yourself.";
+  }
+});

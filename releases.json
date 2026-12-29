@@ -252,6 +252,27 @@
   ]
  },
  {
+  "tag_name": "leonidapro-v1.14.0",
+  "name": "LeonidaPro 1.14.0",
+  "published_at": "2026-12-26T18:20:39Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.14.0",
+  "body": "For PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.14.0.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `893e7b3d3c42e0a932cf85288f9b13122b7f374527305efa5ab65e3ff59fe9c8`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.8.0...leonidapro-v1.14.0",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.14.0.elf",
+    "size": 2862264,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.14.0/LeonidaPro-v1.14.0.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.14.0.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.14.0/LeonidaPro-v1.14.0.elf.sha256"
+   }
+  ]
+ },
+ {
   "tag_name": "leonidapro-v1.8.0",
   "name": "LeonidaPro 1.8.0",
   "published_at": "2026-12-26T16:45:14Z",
@@ -290,27 +311,6 @@
     "name": "LeonidaPro-v1.6.3.elf.sha256",
     "size": 88,
     "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.6.3/LeonidaPro-v1.6.3.elf.sha256"
-   }
-  ]
- },
- {
-  "tag_name": "leonidapro-v1.14.0",
-  "name": "LeonidaPro 1.14.0",
-  "published_at": "2026-12-26T18:20:39Z",
-  "prerelease": false,
-  "draft": false,
-  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.14.0",
-  "body": "For PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.14.0.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `893e7b3d3c42e0a932cf85288f9b13122b7f374527305efa5ab65e3ff59fe9c8`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.8.0...leonidapro-v1.14.0",
-  "assets": [
-   {
-    "name": "LeonidaPro-v1.14.0.elf",
-    "size": 2862264,
-    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.14.0/LeonidaPro-v1.14.0.elf"
-   },
-   {
-    "name": "LeonidaPro-v1.14.0.elf.sha256",
-    "size": 89,
-    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.14.0/LeonidaPro-v1.14.0.elf.sha256"
    }
   ]
  }
