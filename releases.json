@@ -1,5 +1,26 @@
 [
  {
+  "tag_name": "leonidapro-v1.51.5",
+  "name": "LeonidaPro 1.51.5",
+  "published_at": "2026-12-29T22:08:35Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.51.5",
+  "body": "## Changes\n\n### menu README.md base\n\n- The frozen relationship, locked criminal profile and body values no longer carry over into another save.\n- After a loading screen, the freeze and the lock wait about 20 seconds and then hold what that save has.\n- Strength, stamina and focus have to be set again after a loading screen.\n\nThanks to TJBK for pull request 7.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.51.5.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `6d73b89fb2028a2699d98f7c5fd0b3f291dc5bc57d39f0b09c510f20ccd62d46`\n\n\n## What's Changed\n* Bug fixes: keep fitness page values to their own save by @TJBK in https://github.com/xEsurient/LeonidaPro/pull/7\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.51.4...leonidapro-v1.51.5",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.51.5.elf",
+    "size": 3600160,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.51.5/LeonidaPro-v1.51.5.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.51.5.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.51.5/LeonidaPro-v1.51.5.elf.sha256"
+   }
+  ]
+ },
+ {
   "tag_name": "leonidapro-v1.51.4",
   "name": "LeonidaPro 1.51.4",
   "published_at": "2026-12-29T19:58:46Z",
