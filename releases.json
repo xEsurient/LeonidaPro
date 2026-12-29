@@ -1,5 +1,26 @@
 [
  {
+  "tag_name": "leonidapro-v1.47.1",
+  "name": "LeonidaPro 1.47.1",
+  "published_at": "2026-12-29T02:56:55Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.47.1",
+  "body": "## Changes\n\n### LeonidaPro 1.47.1: auto-drive, convoy, body shape, quick access, hotkeys and outfits\n\nEverything new since 1.43.1.\n\nFrom TJBK's pull requests\n- Drive to the waypoint by itself, at three speeds. Steer, brake or accelerate to take over (#3)\n- Bodyguards drive behind you in their own cars (#3)\n- Body shape: fat and muscle for each part of the body (#3)\n- Criminal profile: see it, set it (#2, included in #3) and lock it (#3)\n- \"Remove the tracker\" really takes the tracker off, and says whether it worked (#4)\n- \"Spawn with tracker\", off by default: vehicles from the menu and the garage have no tracker (#4)\n\nNew\n- Quick access: press Triangle on a row to pin it, give it a hotkey (R3 + R1 + button) or put it on the quick wheel\n- Teleport: \"Back to where I was\", new sections for cards, easter eggs and crates, long lists split by region, 139 double places merged\n- Outfits piece by piece, and edited ones stay loaded\n- Body shape: your own body is kept before the first change, plus three saved bodies each for Lucia and Jason\n- Fitness: fill the training time, finish this week's training, Lucia's fifth strength level\n- Bodyguards show on the map and radar, in nine colours\n- Clearer pages: \"Display and sound\", and \"Doors, lights and windows\" under Vehicles\n- Chinese, Japanese and Korean names\n\nFixed\n- Criminal profile changes show at once\n- Free, top-down and orbit cameras start at the player\n- \"Turn everything off\" also ends many more features\n- Saved cars no longer get the parts of another car\n- Settings are also saved while the menu is closed\n\nLoading\n- The game version is recognized by its data; supports PPSA29660 with 01.003.001\n- Accepts copies of the game changed by a backport (not tried with a real one)\n- Base is now 0.6.1*: our own base with parts of OpenLeonidaMenu 0.6.1\n\nThanks to TJBK <22132882+TJBK@users.noreply.github.com> for #2, #3 and #4.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.47.1.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `4283a3bebd342269b1128563b48d4d405f8371cc0e147c8be6dd8e5bb2fc82c9`\n\n\n## What's Changed\n* Add auto-drive, convoy, body shape and criminal profile lock by @TJBK in https://github.com/xEsurient/LeonidaPro/pull/3\n* Fix tracker removal, add \"Spawn with tracker\" by @TJBK in https://github.com/xEsurient/LeonidaPro/pull/4\n\n## New Contributors\n* @TJBK made their first contribution in https://github.com/xEsurient/LeonidaPro/pull/3\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.43.1...leonidapro-v1.47.1",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.47.1.elf",
+    "size": 3471512,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.47.1/LeonidaPro-v1.47.1.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.47.1.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.47.1/LeonidaPro-v1.47.1.elf.sha256"
+   }
+  ]
+ },
+ {
   "tag_name": "leonidapro-v1.43.1",
   "name": "LeonidaPro 1.43.1",
   "published_at": "2026-12-29T00:34:21Z",
