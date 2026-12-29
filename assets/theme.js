@@ -23,6 +23,7 @@ export function useTheme(index) {
   const [, left, right] = themes[index];
   document.documentElement.style.setProperty("--left", left);
   document.documentElement.style.setProperty("--right", right);
+  document.querySelector('meta[name="theme-color"]').content = right;
   try {
     localStorage.setItem(key, String(index));
   } catch {

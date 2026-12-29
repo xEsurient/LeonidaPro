@@ -19,14 +19,15 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-padding-top: 5rem; }
+/* Browsers show the color of html past both ends of the page, so both ends fade into it. */
+html { scroll-padding-top: 5rem; background: var(--right); overscroll-behavior-y: none; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
-body { margin: 0; background: var(--ground); color: var(--text); font: 400 1.0625rem/1.6 Barlow, system-ui, sans-serif; }
+body { margin: 0; position: relative; isolation: isolate; min-height: 100vh; background: linear-gradient(transparent, var(--right)) bottom / 100% 26rem no-repeat var(--ground); color: var(--text); font: 400 1.0625rem/1.6 Barlow, system-ui, sans-serif; }
 
 /* The scene behind the menu, blurred as in the game. */
 .scene { position: absolute; inset: 0 0 auto; height: min(60rem, 125vh); overflow: hidden; z-index: -1; }
 .scene::before { content: ""; position: absolute; inset: -4rem; background: url(header.png) center / cover; filter: blur(34px) saturate(1.15) brightness(0.62); }
-.scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(color-mix(in srgb, var(--right) 62%, transparent), color-mix(in srgb, var(--right) 45%, transparent) 45%, var(--ground)); }
+.scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--right), color-mix(in srgb, var(--right) 62%, transparent) 9rem, color-mix(in srgb, var(--right) 45%, transparent) 45%, var(--ground)); }
 
 a { color: var(--link); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 a:hover { color: var(--text); }

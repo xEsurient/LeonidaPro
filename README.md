@@ -1,0 +1,10 @@
+# The website of LeonidaPro
+
+Plain HTML, CSS and JavaScript, no build step. GitHub Pages serves this branch from its top folder.
+
+- The changelog and the download button read the project's GitHub releases in the visitor's browser, so a new release shows up by itself.
+- `releases.json` is a copy for when GitHub does not answer. It has the same fields as GitHub's list of releases.
+- The colors are the menu's own themes (`menu/theme.cpp`), and the pictures are from `menu/assets/`.
+- Fonts: Barlow and Barlow Condensed, SIL Open Font License (`assets/fonts/OFL.txt`).
+
+To look at it on your computer: `python3 -m http.server 8000`, then open `http://localhost:8000`.
