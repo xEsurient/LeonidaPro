@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeonidaPro: a story-mode menu for GTA VI on PS5</title>
+<meta name="description" content="Teleports to over 10,000 places, collectibles, vehicles, weapons, world and camera, for GTA VI story mode on a jailbroken PS5.">
+<meta property="og:title" content="LeonidaPro">
+<meta property="og:description" content="A story-mode menu for GTA VI on a jailbroken PS5.">
+<meta property="og:image" content="https://xesurient.github.io/LeonidaPro/assets/header.png">
+<meta name="theme-color" content="#3a1a3c">
+<link rel="icon" href="assets/icon.svg">
+<link rel="preload" href="assets/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/style.css">
+<script type="module" src="assets/home.js"></script>
+</head>
+<body>
+<a class="skip" href="#start">Skip to the instructions</a>
+<div class="scene"></div>
+<nav class="top wrap" aria-label="Site">
+  <a class="home" href="./" aria-current="page">LeonidaPro</a>
+  <a href="changelog.html">Changelog</a>
+  <a href="https://github.com/xEsurient/LeonidaPro">GitHub</a>
+</nav>
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <h1>All of Leonida, one menu away</h1>
+      <p>LeonidaPro is a story-mode menu for GTA VI on a jailbroken PS5. Go to over 10,000 places, find every collectible, get any vehicle, and change the weather, the camera and yourself.</p>
+      <div class="actions">
+        <a class="button" data-download href="https://github.com/xEsurient/LeonidaPro/releases/latest">Download</a>
+        <a href="changelog.html">See what changed</a>
+      </div>
+      <ul class="facts">
+        <li data-size>One file, free and open source</li>
+        <li>For <code>PPSA01547</code> and <code>PPSA38500</code>, game versions 01.002.001 and 01.003.001</li>
+        <li>Tested on a PS5 Pro with firmware 14.42 and game version 01.003.001</li>
+      </ul>
+    </div>
+    <div class="side">
+      <div class="menu" data-menu tabindex="-1" role="group" aria-label="A copy of the menu to try">
+        <img src="assets/header.png" width="806" height="218" alt="">
+        <div class="bar"><span data-version></span><span data-title>Main Menu</span><span data-at></span></div>
+        <ul class="rows"></ul>
+        <img src="assets/footer.png" width="806" height="76" alt="Made by open source">
+      </div>
+      <p class="told" data-told aria-live="polite"></p>
+      <p class="keys">Try it: click a row, or use the arrow keys, <kbd>Enter</kbd> and <kbd>Esc</kbd>. <button type="button" class="back" data-back>Back</button></p>
+    </div>
+  </div>
+
+  <section id="start">
+    <h2>Start it</h2>
+    <ol class="steps">
+      <li><span>Download the file. Your PS5 has to be jailbroken, with an ELF loader running.</span></li>
+      <li><span>Send it to your PS5 on port 9021 with any payload sender, before the game starts or while you play.</span></li>
+      <li><span>Load into story mode. A notification says that the menu is running.</span></li>
+      <li><span>Press <strong>R3 and D-pad Right</strong> together to open it.</span></li>
+    </ol>
+    <p class="warn"><strong>Back up your story save first.</strong> Unlocked collectibles and medals become part of it and cannot be undone. Use the menu in single player only, and no other menu at the same time.</p>
+  </section>
+
+  <section id="menu">
+    <h2>What is in it</h2>
+    <div class="lists">
+      <div>
+        <h3>Teleports that end in the right spot</h3>
+        <p>You arrive on the right floor, in front of a thing instead of inside it, and only once the room has loaded. When a place is only roughly known, you land next to it with a mark on the map.</p>
+        <p>Easter eggs with several steps are numbered, with codes, times and buttons in their names. Check marks show what the game counts as found.</p>
+        <p>Walk through any list place by place, or let the menu take you to the next thing to scan with your phone.</p>
+      </div>
+      <dl class="pages">
+        <div><dt>Player</dt><dd>God mode, no ragdoll, wanted level, flying, super jump, glide, slow motion</dd></div>
+        <div><dt>Vehicles</dt><dd>Any vehicle and version, parts and paint, a garage for 100, boost, endless fuel</dd></div>
+        <div><dt>Weapons</dt><dd>All weapons, endless ammo, aimbot and recoil, shooting range medals</dd></div>
+        <div><dt>World</dt><dd>Weather, snow, time, traffic and people on the streets</dd></div>
+        <div><dt>Camera</dt><dd>Field of view, first person, free, top-down and orbit camera</dd></div>
+        <div><dt>Collectibles</dt><dd>Unlock one, a whole list, or all of them</dd></div>
+        <div><dt>Picture</dt><dd>60 FPS, resolution, and an overlay with frame times and temperatures</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="newest">
+    <h2>Newest release</h2>
+    <div data-newest><p><a href="https://github.com/xEsurient/LeonidaPro/releases/latest">See it on GitHub</a></p></div>
+    <p><a href="changelog.html">All releases</a></p>
+  </section>
+</main>
+<footer class="wrap">
+  <p>LeonidaPro by xEsurient is a fork of <a href="https://github.com/jamesst20/OpenLeonidaMenu">OpenLeonidaMenu</a> by James St-Pierre, with tables from LeonidaX by a0yark. All three are under the MIT license.</p>
+  <p>Places come from the game and from maps by <a href="https://jeanropke.github.io/GTAVIMap/">jeanropke</a>, <a href="https://gta6karte.de/en/map/">gta6karte.de</a>, <a href="https://gta6-maps.net/">gta6-maps.net</a> and <a href="https://progressbar.gg/gta6/map/">Progressbar</a>. The last two use the Open GTA 6 Map by fbritoferreira (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), changed for this menu.</p>
+  <p>A fan project. It has nothing to do with Rockstar Games, Take-Two or Sony.</p>
+</footer>
+</body>
+</html>

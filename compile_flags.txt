@@ -1,7 +1,0 @@
--std=c11
--Ibase/include
--Ibase/core/include
--Ibase/loader/include
--Ibase/tests/support
--Ibuild/generated
--Imenu/pages

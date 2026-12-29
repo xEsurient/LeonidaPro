@@ -1,0 +1,317 @@
+[
+ {
+  "tag_name": "leonidapro-v1.42.8",
+  "name": "LeonidaPro 1.42.8",
+  "published_at": "2026-12-28T23:49:48Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.42.8",
+  "body": "## Changes\n\n### LeonidaPro 1.42.8: show long names in full\n\n- Long names in lists are no longer cut off. They get up to 20% smaller, then\n  end in \"...\", and scroll while selected.\n- The check mark or eye before a visited place is smaller and right next to\n  the name. Other icons have a smaller gap too.\n\nTested on a PS5 Pro, firmware 14.42, game 01.003.001.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.42.8.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `6e71ceaf8ed1da8e9a1225ca303e8bd78f9fc4f64997364251bd0dfcaefe4422`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.42.7...leonidapro-v1.42.8",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.42.8.elf",
+    "size": 3339864,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.42.8/LeonidaPro-v1.42.8.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.42.8.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.42.8/LeonidaPro-v1.42.8.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.42.7",
+  "name": "LeonidaPro 1.42.7",
+  "published_at": "2026-12-28T22:49:19Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.42.7",
+  "body": "## Changes\n\n### LeonidaPro 1.42.7: fix crash when a teleport marks the map\n\n- Fixed a crash when teleporting to a roughly known easter egg or a place at\n  sea. The menu adds a mark to the map there, and did so while none of the\n  game's scripts was running. Affects 1.42.3 to 1.42.6.\n- Vice City Portal: the stops with a lever now put you outdoors, in front of\n  the wall with the lever, instead of inside the building.\n\nTested on a PS5 Pro, firmware 14.42, game 01.003.001: adding the mark, and\nVice City Portal stop 6.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.42.7.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `8ab64e4aa24b0391516d3dfa7cbfd500a4f0fccbb080d44343b92c8ff1955480`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.42.5...leonidapro-v1.42.7",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.42.7.elf",
+    "size": 3307096,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.42.7/LeonidaPro-v1.42.7.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.42.7.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.42.7/LeonidaPro-v1.42.7.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.42.5",
+  "name": "LeonidaPro 1.42.5",
+  "published_at": "2026-12-28T22:30:35Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.42.5",
+  "body": "## Changes\n\n### LeonidaPro 1.42.5: correct teleports, lists in parts, named easter eggs\n\nTeleports\n- Search (R3): choosing a result now goes to that place. It used to open the\n  place in the same row of another list. This also affected vehicles and\n  other long lists.\n- Bunkers put you in front of the entrance, with the door code in the name\n  where there is one. Added Mount Kalaga.\n- 266 places moved to the game's own position, by up to 143 m: bridges, knife\n  flights, Kitty Litter labs, train stations and Vice City Portal stops.\n- No longer leaves you inside an object: you stand in front of it, facing it.\n- Waits until a room has loaded before letting you go.\n- Roughly known easter eggs put you next to the spot, with a mark on the map.\n- Places at sea put you on the water instead of on the sea bed.\n- Removed repeated places. There are now 10,393.\n\nLists\n- The longest lists are split into parts by region, district or type, with\n  \"All of them\" at the top.\n\nEaster eggs\n- Almost all of the unnamed ones now have a name; 2 are left.\n- Added more easter eggs from another map. There are now 416.\n- The Vice City Portal is one list in order, with the button or lever for\n  each stop. The reactor stop says to go as Jason, 19:00 to 06:00.\n- Other easter eggs with steps are numbered in order, such as UFO, Ghost\n  Ship, Skunk Ape, Killer Karen and The Final Flush.\n- Cool Dog has its own part.\n\nTested on a PS5 Pro, firmware 14.42, game 01.003.001: search, lists in parts,\nand the Big Pine, Frampton Islands and Balsero bunkers.\nNot tested on a console yet: everything from 1.42.1 on (the map mark, waiting\nfor rooms, landing on water, and standing in front of objects).\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.42.5.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `9d05fa23f7639d8e0fa81912b6cf5d58ded086707c7b5e9005c3944bd27815e3`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.40.5...leonidapro-v1.42.5",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.42.5.elf",
+    "size": 3307096,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.42.5/LeonidaPro-v1.42.5.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.42.5.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.42.5/LeonidaPro-v1.42.5.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.40.5",
+  "name": "LeonidaPro 1.40.5",
+  "published_at": "2026-12-28T20:04:54Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.40.5",
+  "body": "## Changes\n\n### LeonidaPro 1.40.5: fix hospital teleports\n\n- \"Vice Beach Hospital: Lobby\" now takes you to the lifts of St. Vitus\n  Medical Center.\n- \"Vice City Hospital\" led to a garage, twice. It is now \"Lift by the\n  Helipad\" and \"South-east Lift\".\n- \"Rockridge Hospital\" was the same building, so it is now the \"Street\"\n  entry of Vice City Hospital.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.40.5.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `e92fd54b1d61f36173fec490153fea9600c28a5e1218ca57ca988e9305325a00`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.40.4...leonidapro-v1.40.5",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.40.5.elf",
+    "size": 3257944,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.40.5/LeonidaPro-v1.40.5.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.40.5.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.40.5/LeonidaPro-v1.40.5.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.40.4",
+  "name": "LeonidaPro 1.40.4",
+  "published_at": "2026-12-28T18:16:01Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.40.4",
+  "body": "## Changes\n\n### LeonidaPro 1.40.4: ATM teleport fixes\n\nTeleport\n- ATM Bayside 2 puts you on the ground next to it right away. Before, you\n  hung inside the wall for about 4 seconds first.\n- 16 ATMs that had no height now use the game's own, so the menu no longer\n  guesses the floor there: Frogswater 2, Grayson, Lake Leonida 2 and 3,\n  Leith River 1 to 3, Millport 2 and 4, Oldby Island 5, 6 and 8,\n  Three Toe Lake, Tortoise Lake 2, Watson Bay 1 and 4.\n\nTests\n- New test: every ATM in the list has a height.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.40.4.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `ce7321dbb6278c9384df1967a89442460d89a6a6cc03a903b7fa566933f12c72`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.40.3...leonidapro-v1.40.4",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.40.4.elf",
+    "size": 3257944,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.40.4/LeonidaPro-v1.40.4.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.40.4.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.40.4/LeonidaPro-v1.40.4.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.40.3",
+  "name": "LeonidaPro 1.40.3",
+  "published_at": "2026-12-28T17:51:54Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.40.3",
+  "body": "## Changes\n\n### LeonidaPro 1.40.3: version check, reviewed teleports, crash protection\n\nNew\n- Looks for a newer version on GitHub each time the menu is loaded. If there is\n  one, a PS5 notification and a message in the game's help box say so. Nothing\n  is downloaded. Can be turned off in About.\n- About shows the author and the newest version.\n\nTeleport\n- All 10,348 places compared with the game's own data: 1,645 got a height they\n  were missing, 370 of those also moved to the exact spot, and 30 duplicates\n  are gone.\n- 153 places are now named after where they are, not after a shop far away.\n- Fixed Vice City Hospital (315 m off) and the wreck Urca de Santa Sierra.\n- Removed \"Car Showroom\", which put you underground. Leonida Auto World is now\n  under Car Dealerships.\n- Meditation Spots are numbered 1 to 11 in the order of the guides.\n- \"Next place\" keeps its spot in a list when the menu is updated.\n\nCollectibles\n- The first wreck, Nuestra Señora del Ocio, has its four real coin spots, with\n  check marks and unlocking. Unlocking them gives no coins.\n- Unlocking says how many finds are not in the game's list.\n\nStability\n- Checks that most game memory is still there before using it, so an outdated\n  address there no longer crashes the game.\n- Waits and timed effects run at the same speed at any frame rate. At 60 FPS,\n  teleports and spawns gave up too early, and hazard lights ran too fast.\n\nBuild\n- The release workflow puts the address of menu/VERSION into the build. Private\n  repositories are skipped.\n- New tests for the version check, the memory check and the place lists.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.40.3.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `0476893547967ae8962f7be5979db5bbfc2a2db5c3a3215e48405d32614b9194`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.38.0...leonidapro-v1.40.3",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.40.3.elf",
+    "size": 3257944,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.40.3/LeonidaPro-v1.40.3.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.40.3.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.40.3/LeonidaPro-v1.40.3.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.38.0",
+  "name": "LeonidaPro 1.38.0",
+  "published_at": "2026-12-28T02:07:08Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.38.0",
+  "body": "## Changes\n\n### Add Bret's hunting page, fix hoop, wardrobe and treasure counts (1.38.0)\n\nNew\n- People > Hunting for Bret: pick one of Bret's 15 decks and spawn its\n  animals in front of you, all at once or one at a time. They stand still\n  and do not run or attack.\n- Each animal has the fur or colour Bret asks for (golden fox, black coyote,\n  albino alligator and so on), taken from the game's own carcass data.\n- The page shows a weapon for each animal and which ones to photograph.\n  It also has \"Remove the living ones\" and \"Go to Bret\".\n- PersonRequest has a new outfit field, so a spawned person or animal can\n  have a specific look.\n\nFixed\n- Repair hoops, watches and clothes: hoops are now marked with the game's\n  yes/no statistic native. Before, the marks did not change.\n- The hoop repair waits for the game to apply the marks before it counts\n  them and sets the total.\n- Watches and clothes only go into the wardrobe of the character you are\n  playing. The menu now tells you to switch and repeat for the other one.\n- Treasures sold to Kenton still count as found. The page showed 6 of 47\n  after selling; it now shows 47 of 47 and how many are sold.\n- \"Give me Kenton's treasures\" leaves out the ones you already sold.\n\nTested\n- All 12 test suites pass.\n- On console: wardrobe pieces for both characters, hoop marks staying set,\n  and the treasure count (47 of 47, 41 sold).\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.38.0.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `fb1c0232b8161b1b5dd58c5b1cf8e4aa61439022ef095b1df7be2ce88fcc98ab`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.37.1...leonidapro-v1.38.0",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.38.0.elf",
+    "size": 3256000,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.38.0/LeonidaPro-v1.38.0.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.38.0.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.38.0/LeonidaPro-v1.38.0.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.37.1",
+  "name": "LeonidaPro 1.37.1",
+  "published_at": "2026-12-28T00:42:47Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.37.1",
+  "body": "## Changes\n\n### LeonidaPro 1.37.1: unlocked hoops, watches and clothes now count in the game\n\nCollectibles\n- Fixed: unlocking basketball hoops only added a check mark, so the brief\n  still showed 1 of 100. Each unlocked hoop now also gets the game's own\n  \"scored at\" mark, and the total goes up.\n- Fixed: unlocked watches, hats, glasses and masks were marked as found but\n  never given. They now go into Jason's or Lucia's wardrobe, whichever the\n  piece is made for.\n- New button \"Repair hoops, watches and clothes\" under Unlock collectibles\n  does the same for finds unlocked with older versions.\n- Clothing Finds now has all 14 of the game's records (was 4), so the other\n  ten can be unlocked and counted.\n- Fixed: \"Found\" counted a find twice when it has two pins on the map, for\n  example Manatees and Narcos.\n- Known limit: the hoop totals per county do not change.\n\nTeleport\n- \"PTT Youngin$ Illegal Goods Store\" is no longer under Clothing. It was a\n  duplicate of a place under Robberies and Contacts > Illegal Operations,\n  which now has the full name.\n\nLog\n- Says why an unlock ended, and what the repair did for each hoop total and\n  wardrobe piece.\n\nTesting\n- All 12 test suites pass, including new tests for hoops, the wardrobe and\n  Clothing Finds.\n- Confirmed on a PS5 Pro with 1.36.0: \"Give me the cards\" gave 444 cards.\n- Not yet confirmed on a console: everything new in 1.36.1 to 1.37.1, and\n  selling treasures and meteorites to Kenton.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.37.1.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `8245247eec870c23897f1b811aeb9c43cedb5ebc7a35df64710893434c28df47`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.36.0...leonidapro-v1.37.1",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.37.1.elf",
+    "size": 3239616,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.37.1/LeonidaPro-v1.37.1.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.37.1.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.37.1/LeonidaPro-v1.37.1.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.36.0",
+  "name": "LeonidaPro 1.36.0",
+  "published_at": "2026-12-27T21:18:58Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.36.0",
+  "body": "## Changes\n\n### LeonidaPro 1.36.0: unlocked collectibles now come with items to sell\n\nCollectibles\n- Fixed: \"Unlock collectibles\" only marked treasures, meteorites, gold\n  doubloons and cards as found, so there was nothing to sell. Each unlock\n  now also gives you the item.\n- Four new buttons on that page give you the items for finds you already\n  unlocked: Kenton's treasures, meteorites, gold doubloons and cards. If\n  there isn't room for everything, you get what fits and the menu says how\n  many are left.\n- Known limits: the menu can't tell what you already sold, so pressing a\n  button again after selling gives those items again. Watches and clothing\n  are still only marked as found.\n\nCheck marks\n- Cocaine Flamingos #2 and #3 and \"Playlist: The Sniper of La Perle 3\" are\n  linked to the game's records, so they get their check mark automatically.\n\nLog\n- Each spawned vehicle is logged with its name, version and result.\n- The item buttons log how many of each item you carry and how many did\n  not fit.\n\nTesting\n- All 12 test suites pass, including 5 new tests for the items.\n- Confirmed on a PS5 Pro (game 01.003.001): spawning cars works well,\n  special and police boats look right and float, a truck stays when you\n  spawn a trailer, and unlocked street art counts in the game.\n- Not yet confirmed on a console: getting the items (excluding cards) and selling them to\n  Kenton or a pawn shop.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.36.0.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `9b5106730cc65aadb4d945b2cbffd992ed2094e0cbdd8c6ae78d350a398466e9`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.35.1...leonidapro-v1.36.0",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.36.0.elf",
+    "size": 3239616,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.36.0/LeonidaPro-v1.36.0.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.36.0.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.36.0/LeonidaPro-v1.36.0.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.35.1",
+  "name": "LeonidaPro 1.35.1",
+  "published_at": "2026-12-27T19:43:01Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.35.1",
+  "body": "## Changes\n\n### LeonidaPro 1.35.1: special vehicles, working stash bag, more check marks\n\nTesting\n- All 12 test suites pass.\n- Confirmed on a PS5 Pro (game 01.003.001), up to 1.35.0: the stash bag\n  takes loot and shows on your back next to a car, special and police boats\n  look right and float, a truck stays when you spawn a trailer, and unlocked\n  street art counts in the game.\n- Not yet run on a console: 1.35.1, which links three more finds and logs\n  the name of each spawned vehicle.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.35.1.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `d2a2790c1abce9123ced2a7e4792ad1b70a6c2563f459d78af53dff7e0195fd9`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.35.0...leonidapro-v1.35.1",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.35.1.elf",
+    "size": 3223232,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.35.1/LeonidaPro-v1.35.1.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.35.1.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.35.1/LeonidaPro-v1.35.1.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.35.0",
+  "name": "LeonidaPro 1.35.0",
+  "published_at": "2026-12-27T18:47:14Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.35.0",
+  "body": "## Changes\n\n### LeonidaPro 1.35.0: special vehicles, working stash bag, more check marks\n\nVehicles\n- Get a vehicle: added 108 special vehicles by name (Big Game Airboat,\n  Mosaic Dibnah, Love Fist Shamal), plus police, Coast Guard and military\n  versions. The boat list grows from 32 to 48.\n- New page \"Every version of a vehicle\": 6,376 liveries and builds, sorted\n  by vehicle.\n- Trailers no longer try to seat you or remove the truck you spawned before.\n- Boats, aircraft, trucks, trains and trailers appear 12 m ahead, not 7 m.\n\nStash bag\n- A bag from the menu now takes drugs, jewelry, gold and cash right away.\n  Bags stuck in the wrong place are repaired too.\n- \"Give me a stash bag\" should no longer send your character to the trunk\n  when the bag is already on their back.\n\nCheck marks and unlocks\n- 56 more places linked to the game's records: all cards, more watches,\n  some clothing finds and duplicate pins.\n- Teleport > Check marks shows how many flamingos, meteorites, street art,\n  No Flusher tags, billboards and murals, watches and magazines you have\n  found. A whole kind is marked once it is complete.\n- \"Unlock collectibles\" now covers those lists too, except magazines.\n- Fixed: unlocking loot stashes, safes, weapon pickups, easter eggs or\n  clothing finds could unlock a card or another collectible instead. Those\n  lists are no longer in \"Unlock collectibles\", and the 46 wrong check marks\n  are cleared once.\n\nOther\n- README: removed leftover upstream sections and wrong paths.\n\nTesting\n- All 12 test suites pass.\n- Confirmed on a PS5 Pro (game 01.003.001): the stash bag takes loot, and\n  walking over loot without a bag gives you one.\n- Not yet confirmed on a console: the new vehicles and trailer fix, the bag\n  button without the walk, and the new counts, check marks and unlocks.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.35.0.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `cdda85e23da7bd73bdf4fffa978508e3a0da0d2acbc5d4ef280fa2742519f332`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.33.1...leonidapro-v1.35.0",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.35.0.elf",
+    "size": 3223232,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.35.0/LeonidaPro-v1.35.0.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.35.0.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.35.0/LeonidaPro-v1.35.0.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.33.1",
+  "name": "LeonidaPro 1.33.1",
+  "published_at": "2026-12-27T16:56:43Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.33.1",
+  "body": "## Changes\n\n### LeonidaPro 1.33.1: collectible unlocks, gold medals, stash bag, traffic and resolution\n\nEverything since 1.14.0.\n\nNew\n- Unlock collectibles (main page): the next one or a whole list\n- Gold medals: one round, one course or all 42 at the shooting ranges, plus a repair for medals that do not show on the map\n- Special weapons: guns of characters and those that are found or won\n- Stash bag: given by the menu, also by itself when loot needs one, and shown on your back when you stand near a car\n- Put items and weapons on the ground, and drop the weapon in your hands\n- Marked bills, cash stacks and gold in the item lists\n- Resolution (1260p or 1080p before PSSR on PS5 Pro)\n- Traffic and People from 0 to 100%\n- Overlay: one switch for everything\n\nImproved\n- Collectibles compared with the game's map data: 886 missing places added (10,347 in total), 32 wrong positions corrected\n- Check marks: more places linked to the game's own records, wrong links removed\n- Teleport page sorted into sub-pages with explanations\n- Phone scans: WAiNK stays open between stops, better aim at tags and street art, finished places are skipped\n- Overlay: compact two-line layout with FPS, ms, 1% low, slowest frame, CPU, GPU and fan\n- 60 FPS changes how long the game waits for each frame\n- When a whole stack does not fit, you get as many as fit\n\nFixed\n- Crash with the top-down camera; free, orbit and wardrobe views reworked\n- Crash when putting an item on the ground\n- CPU, GPU and fan readings\n- \"No ragdoll\" should no longer empty the focus\n\nRelease workflow\n- GitHub releases start with the changes from the merged pull request or the pushed commits\n\nTested on a PS5 Pro (14.42, game 01.003.001): unlocks, medal repair, visible stash bag, resolution, traffic, people, cameras and overlay readings.\nNot confirmed on a console yet: partial stacks, the overlay switch, the \"No ragdoll\" fix and special weapons.\n\nNotes\n- Save, then load that save after getting medals: locked ranges open only then.\n- 60 FPS removes the 30 FPS limit; about 40 FPS was seen on a PS5 Pro.\n- Known issue: the stash bag can refuse loot until you take a bag from a car and drop it.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.33.1.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `0172542b2e58822a9ff06d2060e6aa1429ce5b83f72308e950cdfeeb8d4edc3b`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.14.0...leonidapro-v1.33.1",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.33.1.elf",
+    "size": 3026624,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.33.1/LeonidaPro-v1.33.1.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.33.1.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.33.1/LeonidaPro-v1.33.1.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.8.0",
+  "name": "LeonidaPro 1.8.0",
+  "published_at": "2026-12-26T16:45:14Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.8.0",
+  "body": "For PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.8.0.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `8a7670f0cb5ebab7140796844ac4d5752e8ffde664c41989572e8be39ddff823`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.6.3...leonidapro-v1.8.0",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.8.0.elf",
+    "size": 2616504,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.8.0/LeonidaPro-v1.8.0.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.8.0.elf.sha256",
+    "size": 88,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.8.0/LeonidaPro-v1.8.0.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.6.3",
+  "name": "LeonidaPro 1.6.3",
+  "published_at": "2026-12-26T15:37:44Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.6.3",
+  "body": "For PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.6.3.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `875bf5c1be7e20500d2ad5be95d0b52c066ddc6e06702daafc30d885ab64f039`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/commits/leonidapro-v1.6.3",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.6.3.elf",
+    "size": 2600120,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.6.3/LeonidaPro-v1.6.3.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.6.3.elf.sha256",
+    "size": 88,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.6.3/LeonidaPro-v1.6.3.elf.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "leonidapro-v1.14.0",
+  "name": "LeonidaPro 1.14.0",
+  "published_at": "2026-12-26T18:20:39Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.14.0",
+  "body": "For PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.14.0.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `893e7b3d3c42e0a932cf85288f9b13122b7f374527305efa5ab65e3ff59fe9c8`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.8.0...leonidapro-v1.14.0",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.14.0.elf",
+    "size": 2862264,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.14.0/LeonidaPro-v1.14.0.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.14.0.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.14.0/LeonidaPro-v1.14.0.elf.sha256"
+   }
+  ]
+ }
+]
