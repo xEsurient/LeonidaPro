@@ -106,7 +106,7 @@ section > h2, .page h1 { font-size: clamp(2rem, 4.4vw, 3rem); font-weight: 700; 
 .versions time { font-weight: 500; }
 .find { display: block; width: 100%; font: inherit; color: var(--text); background: rgb(10 10 10 / 0.72); border: 1px solid rgb(255 255 255 / 0.42); border-radius: 8px; padding: 0.65rem 0.9rem; margin-top: 0.35rem; }
 .search { display: block; max-width: 26rem; margin-bottom: 2.2rem; }
-.release { padding-block: 0 2.6rem; margin-bottom: 2.6rem; border-bottom: 1px solid var(--line); }
+.release { overflow-wrap: anywhere; padding-block: 0 2.6rem; margin-bottom: 2.6rem; border-bottom: 1px solid var(--line); }
 .release:last-of-type { border: 0; }
 .release header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 1rem; margin-bottom: 0.6rem; }
 .release h2, .release h3.number { font-size: 2.1rem; font-weight: 700; }
