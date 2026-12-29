@@ -1,5 +1,26 @@
 [
  {
+  "tag_name": "leonidapro-v1.51.4",
+  "name": "LeonidaPro 1.51.4",
+  "published_at": "2026-12-29T19:58:46Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.51.4",
+  "body": "## Changes\n\n### LeonidaPro 1.51.4: updates from the menu, missions, UFO, handling, HUD and chaos\n\nUpdates\n- Install a newer version from About, without a computer. It checks that the server is really GitHub and that the file is complete.\n- A newer version can replace the menu while the game runs, without a restart.\n- Coming from 1.47.1 or older: restart the game and send this version by hand once.\n\nPlayer\n- \"The world ignores me\": people, animals and police leave you alone.\n- Special powers: Hulk, a forcefield, and sinking to the sea floor and walking on it.\n- Super run on L3. Super jump, air dash and jump again work with both control schemes.\n- Over 1,000 pieces of clothing that only people in the street wear.\n- Freeze the relationship. It pauses during missions.\n\nVehicles\n- Fly a UFO, with lights and sound.\n- Handling and drift, stance and wheels, and your own license plate.\n- Search finds vehicles by make.\n\nMissions\n- New page with story, contacts, races and activities. Go to a start or mark it.\n- Cars for Moses, Randy and Wyman, and the animals for Bret.\n- Offering a mission again is a test and changes your save. Save first.\n\nPicture and world\n- Clean picture, picture sliders and 145 screen effects.\n- HUD always on, round or square minimap, zoom and area names.\n- Chaos: zombies, lightning, launching, street fights and more.\n\nFixes and tidying\n- Pages are in a clearer order. Hotkeys and pinned rows still find rows that moved.\n- Free cam no longer moves the player, and top-down cam steers the right way.\n- Wanted cars are sorted by who wants them. Unique weapons are A to Z.\n- \"Start with everything off\", and a second press before most changes to your save.\n- The menu needs less memory.\n\nThanks to TJBK for pull requests 5 and 6. The missions page, clean picture and the UFO's saucer are based on OpenLeonidaMenu by jamesst20.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.51.4.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `25a48eefb7d8e21e56e49aa226904fa642bd996a7092283d8dfd5b8db2a8a985`\n\n\n## What's Changed\n* Add a relationship freeze that pauses during missions by @TJBK in https://github.com/xEsurient/LeonidaPro/pull/5\n* Add a clean start, and safer saves by @TJBK in https://github.com/xEsurient/LeonidaPro/pull/6\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.47.1...leonidapro-v1.51.4",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.51.4.elf",
+    "size": 3600160,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.51.4/LeonidaPro-v1.51.4.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.51.4.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.51.4/LeonidaPro-v1.51.4.elf.sha256"
+   }
+  ]
+ },
+ {
   "tag_name": "leonidapro-v1.47.1",
   "name": "LeonidaPro 1.47.1",
   "published_at": "2026-12-29T02:56:55Z",
