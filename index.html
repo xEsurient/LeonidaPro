@@ -29,10 +29,9 @@
       <p>LeonidaPro is a story-mode menu for GTA VI on a jailbroken PS5. Go to over 10,000 places, find every collectible, get any vehicle, and change the weather, the camera and yourself.</p>
       <div class="actions">
         <a class="button" data-download href="https://github.com/xEsurient/LeonidaPro/releases/latest">Download</a>
-        <a href="#ps5">Install on the PS5</a>
-        <a href="#update">Update from the menu</a>
-        <a href="changelog.html">See what changed</a>
+        <a class="button quiet" href="#ps5">Install on the PS5</a>
       </div>
+      <p class="have">Already have it? <a href="#update">Update from the menu</a> or <a href="changelog.html">see what changed</a>.</p>
       <ul class="facts">
         <li data-size>One file, free and open source</li>
         <li>For <code>PPSA01547</code> and <code>PPSA38500</code>, game versions 01.002.001 and 01.003.001</li>
@@ -47,24 +46,32 @@
         <img src="assets/footer.png" width="806" height="76" alt="Made by open source">
       </div>
       <p class="told" data-told aria-live="polite"></p>
-      <p class="keys">Try it: click a row, or use the arrow keys, <kbd>Enter</kbd> and <kbd>Esc</kbd>. <button type="button" class="back" data-back>Back</button></p>
+      <div class="keys">
+        <p>Try it: click a row, or use the arrow keys, <kbd>Enter</kbd> and <kbd>Esc</kbd>.</p>
+        <button type="button" class="button quiet small" data-back>Back</button>
+      </div>
     </div>
   </div>
 
-  <section id="start">
+  <section id="start" class="split">
+    <div class="intro">
     <h2>Start it</h2>
+    <p class="warn"><strong>Back up your story save first.</strong> Unlocked collectibles and medals become part of it and cannot be undone. Use the menu in single player only, and no other menu at the same time.</p>
+    </div>
     <ol class="steps">
       <li><span>Download the file. Your PS5 has to be jailbroken, with an ELF loader running.</span></li>
       <li><span>Send it to your PS5 on port 9021 with any payload sender, before the game starts or while you play.</span></li>
       <li><span>Load into story mode. A notification says that the menu is running.</span></li>
       <li><span>Press <strong>R3 and D-pad Right</strong> together to open it.</span></li>
     </ol>
-    <p class="warn"><strong>Back up your story save first.</strong> Unlocked collectibles and medals become part of it and cannot be undone. Use the menu in single player only, and no other menu at the same time.</p>
   </section>
 
-  <section id="ps5">
+  <section id="ps5" class="split">
+    <div class="intro">
     <h2>Or let the PS5 download it</h2>
-    <p class="lead"><a href="https://github.com/itsPLK/ps5-payload-manager">PS5 Payload Manager</a> can install LeonidaPro for you and offers each new version. Add this address to it once:</p>
+    <p class="lead"><a href="https://github.com/itsPLK/ps5-payload-manager">PS5 Payload Manager</a> can install LeonidaPro for you and offers each new version. Add this address to it once.</p>
+    </div>
+    <div>
     <div class="source">
       <a data-source href="https://xesurient.github.io/LeonidaPro/payloads.json">https://xesurient.github.io/<wbr>LeonidaPro/<wbr>payloads.json</a>
       <button type="button" class="button" data-copy>Copy</button>
@@ -76,24 +83,26 @@
       <li><span>There, go to <strong>Settings</strong>, <strong>Manage Sources</strong>, <strong>Add Source</strong>. Paste the address and press <strong>Add</strong>.</span></li>
       <li><span>Install LeonidaPro from the list and start it. Then load into story mode as above.</span></li>
     </ol>
+    </div>
   </section>
 
-  <section id="update">
+  <section id="update" class="split">
+    <div class="intro">
     <h2>Update from the menu</h2>
     <p class="lead">From version 1.51.4, LeonidaPro can update itself while you play. No computer, and no restart of the game.</p>
+    <p class="warn"><strong>The update lasts until you close the game.</strong> For the next start, also update LeonidaPro in Payload Manager or download the new file. Updating needs internet and the ELF loader on port 9021. From 1.47.1 or older, restart the game and send the new version yourself once.</p>
+    </div>
     <ol class="steps">
       <li><span>The menu tells you when a newer version is out.</span></li>
       <li><span>Open <strong>About</strong> and press <strong>Install version … now</strong> twice.</span></li>
       <li><span>It downloads the file from GitHub and checks that it is genuine and complete. You can go on playing.</span></li>
       <li><span>The old menu closes and the new one takes its place. Your settings stay.</span></li>
     </ol>
-    <p class="warn"><strong>The update lasts until you close the game.</strong> For the next start, also update LeonidaPro in Payload Manager or download the new file. Updating needs internet and the ELF loader on port 9021. From 1.47.1 or older, restart the game and send the new version yourself once.</p>
   </section>
 
-  <section id="menu">
-    <h2>What is in it</h2>
-    <div class="lists">
-      <div>
+  <section id="menu" class="split">
+      <div class="intro">
+        <h2>What is in it</h2>
         <h3>Teleports that end in the right spot</h3>
         <p>You arrive on the right floor, in front of a thing instead of inside it, and only once the room has loaded. When a place is only roughly known, you land next to it with a mark on the map.</p>
         <p>Easter eggs with several steps are numbered, with codes, times and buttons in their names. Check marks show what the game counts as found.</p>
@@ -108,13 +117,14 @@
         <div><dt>Collectibles</dt><dd>Unlock one, a whole list, or all of them</dd></div>
         <div><dt>Picture</dt><dd>60 FPS, resolution, and an overlay with frame times and temperatures</dd></div>
       </dl>
-    </div>
   </section>
 
-  <section id="newest">
-    <h2>Newest release</h2>
+  <section id="newest" class="split">
+    <div class="intro">
+      <h2>Newest release</h2>
+      <a class="button quiet" href="changelog.html">All releases</a>
+    </div>
     <div data-newest><p><a href="https://github.com/xEsurient/LeonidaPro/releases/latest">See it on GitHub</a></p></div>
-    <p><a href="changelog.html">All releases</a></p>
   </section>
 </main>
 <footer class="wrap">

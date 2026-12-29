@@ -15,6 +15,10 @@
   --line: rgb(255 255 255 / 0.13);
   --link: color-mix(in srgb, var(--left) 68%, white);
   --condensed: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --panel: rgb(10 8 12 / 0.62);
+  --raised: color-mix(in srgb, var(--left) 5%, rgb(255 255 255 / 0.045));
+  --glow: 46%;
+  --round: 12px;
   --gap: clamp(1.25rem, 4vw, 3rem);
 }
 
@@ -24,10 +28,12 @@ html { scroll-padding-top: 5rem; background: var(--right); overscroll-behavior-y
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body { margin: 0; position: relative; isolation: isolate; min-height: 100vh; background: linear-gradient(transparent, var(--right)) bottom / 100% 26rem no-repeat var(--ground); color: var(--text); font: 400 1.0625rem/1.6 Barlow, system-ui, sans-serif; }
 
-/* The scene behind the menu, blurred as in the game. */
-.scene { position: absolute; inset: 0 0 auto; height: min(60rem, 125vh); overflow: hidden; z-index: -1; }
-.scene::before { content: ""; position: absolute; inset: -4rem; background: url(header.png) center / cover; filter: blur(34px) saturate(1.15) brightness(0.62); }
-.scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--right), color-mix(in srgb, var(--right) 62%, transparent) 9rem, color-mix(in srgb, var(--right) 45%, transparent) 45%, var(--ground)); }
+/* A sky in the two colors of the theme. It starts with the right one, like the space above the page. */
+.scene { position: absolute; inset: 0 0 auto; height: min(62rem, 130vh); z-index: -1; background:
+  linear-gradient(var(--right), transparent 12rem),
+  linear-gradient(transparent 35%, var(--ground)),
+  radial-gradient(60rem 34rem at 82% 24rem, color-mix(in srgb, var(--left) var(--glow), transparent), transparent 72%),
+  linear-gradient(color-mix(in srgb, var(--right) 85%, var(--ground)), var(--ground)); }
 
 a { color: var(--link); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 a:hover { color: var(--text); }
@@ -48,10 +54,14 @@ h1, h2, h3, h4 { font-family: var(--condensed); line-height: 1.08; margin: 0; te
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 27rem); gap: clamp(2rem, 6vw, 5rem); align-items: start; padding-block: clamp(1.5rem, 5vw, 4rem) clamp(3rem, 8vw, 6rem); }
 .hero h1 { font-size: clamp(2.6rem, 6.2vw, 4.6rem); font-weight: 700; line-height: 0.98; margin-top: 0.12em; }
 .hero p { max-width: 34rem; font-size: 1.16rem; margin-block: 1.4rem 2rem; }
-.actions { display: flex; flex-wrap: wrap; gap: 0.9rem 1.5rem; align-items: center; }
-.button { display: inline-block; font: 700 1.35rem/1 var(--condensed); color: #fff; text-decoration: none; padding: 0.95rem 1.5rem; border-radius: 8px; background: linear-gradient(90deg, color-mix(in srgb, var(--left) 72%, black), color-mix(in srgb, var(--left) 42%, var(--right))); border-block: 2px solid color-mix(in srgb, var(--left) 80%, white); }
-.button:hover { color: #fff; filter: brightness(1.14); }
-.facts { margin: 2rem 0 0; padding: 0; list-style: none; color: var(--soft); font-size: 1rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.button { display: inline-flex; align-items: center; justify-content: center; font: 600 1.25rem/1 var(--condensed); color: #fff; text-decoration: none; padding: 0.95rem 1.4rem; border: 1px solid transparent; border-radius: 9px; background: color-mix(in srgb, var(--left) 68%, black); cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
+.button:hover { color: #fff; background: color-mix(in srgb, var(--left) 80%, black); }
+.button.quiet { background: rgb(255 255 255 / 0.07); border-color: rgb(255 255 255 / 0.24); }
+.button.quiet:hover { background: rgb(255 255 255 / 0.14); border-color: rgb(255 255 255 / 0.42); }
+.button.small { font-size: 1.08rem; padding: 0.55rem 0.95rem; }
+.hero .have { font-size: 1rem; margin-block: 1.1rem 0; }
+.facts { margin: 1.8rem 0 0; padding: 1.2rem 0 0; border-top: 1px solid var(--line); max-width: 34rem; list-style: none; color: var(--soft); font-size: 1rem; }
 .facts li { padding-block: 0.15rem; }
 
 /* The menu. 700 wide in the game, so 1em here is about 26 of its units. */
@@ -69,30 +79,36 @@ h1, h2, h3, h4 { font-family: var(--condensed); line-height: 1.08; margin: 0; te
 .rows .switch { width: 1.8em; height: 0.92em; border-radius: 0.35em; background: #706f7b; box-shadow: 0 0 0 2px #29282f; }
 .rows .switch.yes { background: linear-gradient(90deg, var(--left), color-mix(in srgb, var(--left) 45%, var(--right))); }
 .rows .mark { width: 1em; text-align: center; color: var(--link); }
-.told { min-height: 3.2em; margin: 0.7rem 0 0; padding: 0.55rem 0.8rem; border-radius: 0.6rem; background: rgb(10 10 10 / 0.72); font: 500 1.08rem/1.3 var(--condensed); }
-.keys { margin: 0.8rem 0 0; color: var(--soft); font-size: 0.94rem; }
+.told { min-height: 2.5em; margin: 0.7rem 0 0; padding: 0.55rem 0.8rem; border-radius: 0.6rem; background: var(--raised); font: 500 1.08rem/1.3 var(--condensed); }
+.keys { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.8rem; color: var(--soft); }
+.hero .keys p { margin: 0; font-size: 0.94rem; }
 kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0.05em 0.4em; color: var(--text); }
 
-section { padding-block: clamp(2.5rem, 6vw, 4.5rem); }
-section > h2, .page h1 { font-size: clamp(2rem, 4.4vw, 3rem); font-weight: 700; margin-bottom: 1.6rem; }
-.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2rem; }
-.steps li { counter-increment: step; }
-.steps li::before { content: counter(step); display: block; font: 700 2.6rem/1 var(--condensed); color: var(--link); margin-bottom: 0.6rem; }
-.warn { margin: 2.2rem 0 0; padding: 1rem 1.25rem; border-radius: 10px; background: color-mix(in srgb, var(--right) 55%, transparent); max-width: 52rem; }
+/* Every section: what it is about on the left, a panel with rows like those of the menu on the right. */
+section { padding-block: clamp(2.5rem, 5vw, 4rem); border-top: 1px solid var(--line); }
+.split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.6rem clamp(2rem, 5vw, 4.5rem); align-items: start; }
+section h2, .page h1 { font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 700; margin-bottom: 1.1rem; }
+.intro p { margin: 0 0 1rem; max-width: 34rem; }
+.intro > :last-child { margin-bottom: 0; }
+.steps, .pages { list-style: none; margin: 0; padding: 0 1.35rem; background: var(--raised); border: 1px solid var(--line); border-radius: var(--round); }
+.steps { counter-reset: step; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 2.4rem 1fr; align-items: baseline; padding-block: 0.95rem; }
+.steps li + li, .pages div + div { border-top: 1px solid var(--line); }
+.steps li::before { content: counter(step); font: 700 1.7rem/1 var(--condensed); color: var(--link); }
+.intro .warn { margin-top: 1.4rem; padding: 0.9rem 1.1rem; border-radius: var(--round); background: color-mix(in srgb, var(--right) 60%, transparent); }
 
-.lead { max-width: 44rem; margin: -0.6rem 0 1.4rem; }
-.source { display: flex; align-items: stretch; max-width: 44rem; border: 1px solid rgb(255 255 255 / 0.42); border-radius: 10px; background: rgb(10 10 10 / 0.72); }
+.source { display: flex; align-items: center; border: 1px solid rgb(255 255 255 / 0.42); border-radius: var(--round); background: var(--panel); }
 .source a { flex: 1; min-width: 0; align-self: center; padding: 0.8rem 1rem; font: 0.95rem/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
-.source .button { border-inline: 0; cursor: pointer; margin: 4px; }
-.copied { min-height: 1.6em; margin: 0.5rem 0 1.6rem; color: var(--soft); }
+.source .button { margin: 5px; padding: 0.75rem 1.1rem; border-radius: 8px; }
+.copied { min-height: 1.6em; margin: 0.4rem 0; color: var(--soft); }
 
-.lists { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(2rem, 6vw, 5rem); }
-.lists h3 { font-size: 1.7rem; margin-bottom: 0.9rem; }
-.lists p { margin: 0 0 1rem; max-width: 34rem; }
-.pages { margin: 0; }
-.pages div { display: grid; grid-template-columns: 9.5rem 1fr; gap: 1rem; padding-block: 0.7rem; border-top: 1px solid var(--line); }
+.intro h3 { font-size: 1.45rem; font-weight: 600; margin-bottom: 0.7rem; }
+.pages div { display: grid; grid-template-columns: 8rem 1fr; gap: 1rem; align-items: baseline; padding-block: 0.85rem; }
 .pages dt { font: 600 1.2rem/1.4 var(--condensed); }
 .pages dd { margin: 0; color: var(--soft); }
+
+/* No menu stands in front of the glow there. */
+body:has(.page) { --glow: 22%; }
 
 /* --- Releases -------------------------------------------------------------------------------- */
 .page { padding-block: clamp(1rem, 4vw, 3rem) 4rem; }
@@ -100,14 +116,15 @@ section > h2, .page h1 { font-size: clamp(2rem, 4.4vw, 3rem); font-weight: 700; 
 .log { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: clamp(1.5rem, 5vw, 4rem); align-items: start; }
 .versions { position: sticky; top: 1.5rem; max-height: calc(100vh - 3rem); overflow-y: auto; font: 600 1.15rem/1 var(--condensed); }
 .versions ol { list-style: none; margin: 0; padding: 0; }
-.versions a { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0.7rem; color: var(--soft); text-decoration: none; border-block: 1px solid transparent; }
+.versions a { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0.7rem; color: var(--soft); text-decoration: none; border-radius: 8px; }
 .versions a:hover { color: var(--text); }
 .versions a[aria-current] { color: var(--text); background: linear-gradient(90deg, color-mix(in srgb, var(--left) 45%, transparent), color-mix(in srgb, var(--right) 70%, transparent)); }
 .versions time { font-weight: 500; }
-.find { display: block; width: 100%; font: inherit; color: var(--text); background: rgb(10 10 10 / 0.72); border: 1px solid rgb(255 255 255 / 0.42); border-radius: 8px; padding: 0.65rem 0.9rem; margin-top: 0.35rem; }
+.find { display: block; width: 100%; font: inherit; color: var(--text); background: var(--panel); border: 1px solid rgb(255 255 255 / 0.42); border-radius: var(--round); padding: 0.65rem 0.9rem; margin-top: 0.35rem; }
 .search { display: block; max-width: 26rem; margin-bottom: 2.2rem; }
 .release { overflow-wrap: anywhere; padding-block: 0 2.6rem; margin-bottom: 2.6rem; border-bottom: 1px solid var(--line); }
-.release:last-of-type { border: 0; }
+.release:last-of-type { border: 0; margin-bottom: 0; }
+#newest .release { padding: 0; }
 .release header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 1rem; margin-bottom: 0.6rem; }
 .release h2, .release h3.number { font-size: 2.1rem; font-weight: 700; }
 .release .about { font: 600 1.4rem/1.25 var(--condensed); margin: 0 0 1rem; max-width: 40rem; text-wrap: balance; }
@@ -126,9 +143,8 @@ footer { border-top: 1px solid var(--line); padding-block: 2.2rem 3rem; color: v
 footer p { max-width: 52rem; margin: 0 0 0.8rem; }
 
 @media (max-width: 60rem) {
-  .hero, .lists { grid-template-columns: minmax(0, 1fr); }
+  .hero, .split { grid-template-columns: minmax(0, 1fr); }
   .hero .side { max-width: 27rem; width: 100%; }
-  .steps { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 44rem) {
   .log { grid-template-columns: minmax(0, 1fr); }
@@ -138,11 +154,8 @@ footer p { max-width: 52rem; margin: 0 0 0.8rem; }
   .top { gap: 1.2rem; font-size: 1.1rem; }
 }
 @media (max-width: 32rem) {
-  .steps { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
-  .steps li { display: grid; grid-template-columns: 2.4rem 1fr; }
-  .steps li::before { margin: 0; }
   .menu { font-size: 1.12rem; }
+  .steps, .pages { padding-inline: 1.05rem; }
   .pages div { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
 }
-.back { font: inherit; color: var(--link); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 [hidden] { display: none !important; }
