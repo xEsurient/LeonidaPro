@@ -1,5 +1,26 @@
 [
  {
+  "tag_name": "leonidapro-v1.43.1",
+  "name": "LeonidaPro 1.43.1",
+  "published_at": "2026-12-29T00:34:21Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.43.1",
+  "body": "## Changes\n\n### LeonidaPro 1.43.1: magazines, books and comics\n\nMagazines, books and comics\n- Unlock and check marks for all 27 titles to read and the 7 book swaps\n- One copy is enough: finding a magazine ticks all of its copies in the lists\n- \"Books and Notes\" is now four lists: Magazines, Books and Comics; Styling Magazines; Tattoo Magazines; Notes and Flyers\n- Styling and tattoo magazines are named after what they unlock, such as \"Lucia, Hair: Ear Web Buzz Cut\" or \"Tattoo: Graffiti Point\"\n- Book swaps are named after their book\n- Remove four duplicate pins\n\nPS5 Payload Manager\n- Install and update LeonidaPro from the PS5 with https://xesurient.github.io/LeonidaPro/payloads.json\n- The workflow updates this file and the website after each release\n\nREADME\n- New layout, with links to the website and the changelog\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.43.1.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `faccbecf8a9534d5a4d61e40a9454946e20057914ea238a7bbc2be8a023306cb`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.42.8...leonidapro-v1.43.1",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.43.1.elf",
+    "size": 3356248,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.43.1/LeonidaPro-v1.43.1.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.43.1.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.43.1/LeonidaPro-v1.43.1.elf.sha256"
+   }
+  ]
+ },
+ {
   "tag_name": "leonidapro-v1.42.8",
   "name": "LeonidaPro 1.42.8",
   "published_at": "2026-12-28T23:49:48Z",
