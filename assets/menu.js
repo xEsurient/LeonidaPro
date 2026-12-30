@@ -1,5 +1,6 @@
 /* A copy of the menu to look around in. The names are those of the real one; nothing here reaches a console. */
-import { currentTheme, themes, useTheme } from "./theme.js";
+import { drawBanner } from "./banner.js";
+import { banners, look, onLook, setLook, themes } from "./theme.js";
 
 const page = (name, rows, told) => ({ name, rows, told });
 const on = (name, told, value = false) => ({ name, told, value });
@@ -14,39 +15,64 @@ const portal = [
   "12. Breakwater Quarry (Y), Lever W", "13. Reactor 2, as Jason, 19:00 to 06:00",
 ].map((name, i) => act(name, "Goes there. The names say which button or lever, and when.", i < 3 ? "✓" : ""));
 
-const theme = pick("Theme", themes.map(([name]) => name), "Changes the colors of the menu, and of this site.", currentTheme());
-theme.changed = (index) => useTheme(index);
+const theme = pick("Theme", themes.map(({ name }) => name), "Changes the colors of the menu, and of this site.");
+theme.changed = (index) => setLook({ theme: index });
+const banner = pick("Banner", banners.map(({ name }) => name), "The pictures above and below the rows. They take on the colors of the theme.");
+banner.changed = (index) => setLook({ banner: index });
 
+const places = page("Places and collectibles", [
+  page("Easter Eggs (416)", [page("Vice City Portal, in Order (14)", portal), act("Ghost Ship, in Order (4)"), act("The Final Flush, in Order (29)"), act("UFO Abduction, in Order (11)"), act("Skunk Ape, in Order (20)"), act("Killer Karen, in Order (5)"), act("Bunkers (8)"), act("Cool Dog (8)")]),
+  act("Landmarks (32)"), act("Street Art (134)"), act("Cocaine Flamingos (129)"), act("Meteorites (360)"), act("Gold Doubloons (107)"), act("Safes (394)"), act("ATMs (350)"), act("Stunt Jumps (131)"), act("Vehicle Spawns (399)"),
+], "Over 10,000 places in lists. Choose one to go there.");
+
+/* In the order of the real menu. */
 const main = page("Main Menu", [
   page("Player", [
-    on("God mode"), act("Heal and refill armour"), on("No fall damage"), on("No ragdoll"), on("Endless stamina"),
-    on("Endless focus"), on("Never wanted"), on("Fly through walls"), on("Super jump"), on("Super run"),
-    page("More moves", [pick("Jump again in the air", ["Off", "Once", "Always"]), on("Dash in the air"), on("Glide"), act("Drop from the sky"), on("Walk through walls")]),
-    on("Invisible"),
-  ]),
-  page("Fitness and relationship", [act("Max out Lucia and Jason"), pick("Person", ["Lucia", "Jason"]), pick("Strength level", ["Level 1", "Level 2", "Level 3", "Level 4"]), pick("Stamina level", ["Level 1", "Level 2", "Level 3", "Level 4"]), pick("Focus level", ["Level 1", "Level 2", "Level 3", "Level 4"]), act("Finish this week's training"), on("No break between trainings")]),
-  page("Weapons", [act("All weapons"), act("Special weapons"), act("Give all guns"), act("Put a weapon on the ground"), act("Gold medals", "For the shooting ranges. Save your game in another slot first."), act("Aimbot and recoil"), on("Endless ammo"), on("Never reload")]),
-  page("Items", [act("All items"), act("Give a starter kit"), act("Give me a stash bag"), act("Put an item on the ground")]),
-  page("Clothes and looks", [act("Wardrobe", "Piece by piece, for who you play.")]),
-  page("Vehicles", [act("Every version of a vehicle", "Over 6,000 liveries and builds, sorted by vehicle."), act("Get a vehicle"), act("Change parts and paint"), act("Garage", "10 banks with 10 slots each: room for 100 vehicles"), act("Repair, wash and refuel"), on("Unbreakable"), on("Endless fuel"), on("Boost with L3"), on("Jump with R3")]),
+    page("Fitness and relationship", [act("Max out Lucia and Jason"), on("Freeze the relationship"), pick("Person", ["Lucia", "Jason"]), on("Lock the criminal profile"), page("Fitness app", [pick("Strength level", ["Level 1", "Level 2", "Level 3", "Level 4"]), pick("Stamina level", ["Level 1", "Level 2", "Level 3", "Level 4"]), pick("Focus level", ["Level 1", "Level 2", "Level 3", "Level 4"]), act("Finish this week's training"), on("No break between trainings")]), act("Strength, stamina and focus")], "Their fitness levels and training, the criminal profile, and how well they get on."),
+    on("God mode"), act("Heal and refill armour"), on("No fall damage"), on("No ragdoll"), on("Endless stamina"), on("Endless focus"),
+    on("Never wanted"), on("The world ignores me", "People, animals and police do not mind you."),
+    pick("Police difficulty", ["Normal", "Very easy", "Easy", "Medium", "Hard", "Very hard"], "How quickly the police notice, recognize and find you."),
+    page("Moves", [on("Super run"), on("Walk through walls"), on("Drunk walk", "You sway and stumble until you turn it off."), on("Super jump"), pick("Jump again in the air", ["Off", "Double", "Triple"], "Press your jump button again while you are in the air."), on("Dash in the air"), on("Fly through walls"), on("Glide"), act("Drop from the sky"), on("Sink to the sea floor"), on("Walk under water")], "Super run, super jump, flying, gliding, and walking through walls and under water."),
+    page("Special powers", [on("Hulk"), act("Forcefield")], "Hulk and a forcefield."),
+    on("Invisible"), act("Clean blood, dirt and water"),
+  ], "Health, police, moves and powers, and the fitness of Lucia and Jason."),
+  page("Weapons", [
+    act("All weapons"), act("Special weapons", "Stay on one for a moment, and somebody shows you the real one."), act("Look at a unique weapon (test)", "Somebody shows you the real one, with its own paint and parts. You do not get it."), act("Give all guns"), act("Saved loadouts", "Your weapons with their parts, look and ammo."), on("Endless ammo"), on("Never reload"),
+    page("Aimbot", [on("Aimbot (hold L2)", "Helps you aim while you hold L2."), pick("Aim help", ["Assist", "Lock on"]), on("Lock on to the next after a kill"), on("Aim snap"), act("Whom and where to aim")], "Aims for you. You choose whom and where."),
+    page("ESP and skeletons", [on("ESP"), on("Boxes around people", "", true), on("Skeletons"), pick("Names of people", ["Off", "Kind", "Full name"]), on("Health bars"), on("Distance to people"), on("Mark animals too"), on("Boxes around vehicles", "Not around your own."), on("Only what is in view"), on("Darker behind walls"), pick("Colour of the marks", ["By kind", "White", "Red", "Green", "Blue", "Yellow", "Pink"])], "Boxes, names and more on people and vehicles, also behind walls."),
+    on("No recoil", "Shots do not move your aim."), act("Put a weapon on the ground"),
+  ], "Get weapons, endless ammo, aimbot, no recoil, and marks on people and vehicles."),
+  page("Vehicles", [
+    act("Get a vehicle", "Every vehicle by its kind. R3 finds one by its name or make."),
+    page("Garage", [act("Favourites"), act("Saved vehicles"), act("Save in a free slot"), act("Get the vehicle in this slot"), act("Save my vehicle in this slot"), act("Give it a name"), act("Add or remove favourite"), act("Clear this slot", "Asks once more before it deletes the saved vehicle.")], "Save up to 100 vehicles with their parts and paint."),
+    act("Bring my last vehicle"), act("Repair, wash and refuel"), on("Unbreakable"), on("Endless fuel"),
+    page("Drive to the waypoint", [act("Drive me there"), act("Get a driver", "Somebody takes the wheel and drives you there."), act("Stop")], "The game drives for you, or a driver takes you there."),
+    page("Driving", [on("Boost with L3"), on("Stronger engine"), on("Jump with R3"), on("Drive through other vehicles"), act("Attach the nearest trailer"), act("Release the trailer"), on("Show the speed")]),
+    page("UFO", [act("Fly a UFO"), act("Leave the UFO"), act("Light on the saucer")], "A saucer to fly."),
+    act("Change parts and paint"), act("Stance and wheels"), act("Handling and drift"), act("Doors, lights and windows"), act("License plate", "Your own text on it."),
+  ], "Get a vehicle, the garage, repairs, driving, the UFO, and all that can be changed."),
   page("Teleport", [
-    act("To the waypoint"),
-    page("Places and collectibles", [
-      page("Easter Eggs (416)", [page("Vice City Portal, in Order (14)", portal), act("Ghost Ship, in Order (4)"), act("The Final Flush, in Order (29)"), act("UFO Abduction, in Order (11)"), act("Skunk Ape, in Order (20)"), act("Killer Karen, in Order (5)"), act("Bunkers (8)"), act("Cool Dog (8)")]),
-      act("Landmarks (32)"), act("Street Art (134)"), act("Cocaine Flamingos (129)"), act("Meteorites (360)"), act("Gold Doubloons (107)"), act("Safes (394)"), act("ATMs (350)"), act("Stunt Jumps (131)"), act("Vehicle Spawns (399)"),
-    ], "Over 10,000 places. The long lists are in parts."),
-    act("My places"), act("Go through a list"), act("Phone scans (WAiNK)", "Goes to the next thing to scan and helps you to point the phone at it."), act("Check marks"), act("25 m ahead"), act("To my last vehicle"),
-  ]),
-  page("Unlock collectibles", [pick("List", ["Landmarks", "Curiosities", "Street Art", "Meteorites"]), act("Unlock the next one"), act("Unlock this whole list"), act("Unlock every list")], "The game marks them as found, and you stay where you are. Cannot be undone."),
-  page("Money", [pick("Account", ["Cash", "Bank"]), act("Add"), act("Take away")]),
-  page("People", [page("Hunting for Bret", [act("The whole deck", "Puts the animals that he wants in front of you."), act("Go to Bret")]), act("Call a bodyguard"), act("People and animals")]),
-  page("World", [pick("Weather", ["Clear", "Rain", "Thunder", "Fog"]), on("Keep this weather"), on("Snow on the ground"), pick("Traffic", ["100%", "50%", "0%"]), pick("People", ["100%", "50%", "0%"]), on("Stop the clock")]),
-  page("Camera", [act("Field of view and first person"), on("Free cam (Square: land there)"), on("Top-down cam"), on("Orbit cam (360)")]),
-  page("Chaos", [on("Meteor shower"), on("Black hole for vehicles"), act("Shockwave"), act("Launch all vehicles")]),
-  page("Quick wheel", [], "Triangle on a row puts it on the wheel."),
-  page("Misc Menu", [on("60 FPS", "Lifts the limit of the game. What you get depends on the scene and the resolution."), pick("Resolution", ["Game", "1260p", "1080p"]), page("Overlay Menu", [on("Show the overlay", "", true), on("FPS", "", true), on("Frame time (ms)", "", true), on("CPU temperature", "", true), on("Fan speed", "", true)]), act("Radio"), on("Master key"), act("Reveal the whole map (for good)")]),
-  page("Settings Menu", [theme, act("Layout")], "Themes, layout and the buttons that open the menu."),
-  act("Turn everything off"),
+    act("To the waypoint", "Set one on the map first. In a vehicle, it comes along."), act("Back to where I was"), act("To my last vehicle"), act("25 m ahead", "Also through walls."), act("50 m up"),
+    places, act("My places", "Five places that you save yourself."), pick("Where to land", ["The best spot", "On the street", "On the roof"]),
+  ], "To the waypoint, to any place in the lists, to places of your own, and back."),
+  page("Collectibles", [
+    places, act("Go through a list", "One place after the other."), act("Phone scans (WAiNK)", "Goes to the next thing to scan and helps you to point the phone at it."), act("Check marks", "What you have found, and what the marks in the lists mean."), on("Mark the nearest one left", "A dot on the map. When you find it, the dot goes to the next one."),
+    page("Unlock collectibles", [pick("List", ["Landmarks", "Curiosities", "Street Art", "Meteorites"]), act("Unlock the next one"), act("Unlock this whole list"), act("Unlock every list")], "The game marks them as found, and you stay where you are. Cannot be undone."),
+  ], "Go to them one after the other, scan them, see what is left, or unlock them."),
+  page("Missions", [act("Story"), act("Contacts and strangers"), act("Races and challenges"), act("Activities"), page("Hunting for Bret", [act("The whole deck", "Puts the animals that he wants in front of you."), act("Go to Bret")]), page("Cars for Moses, Randy and Wyman", [act("Cars for Moses"), act("Cars for Randy"), act("Cars for Wyman to scan"), act("Go to Moses' shop"), act("Go to Randy's showroom"), act("Go to Wyman's yard")]), act("Gold medals at the shooting ranges", "Save your game in another slot first.")], "Which are open, done or locked, and the way to their start."),
+  page("Money", [pick("Account", ["Cash", "Bank"], "The bank holds at most $2,000,000."), pick("Amount", ["$1,000", "$10,000", "$100,000", "$500,000", "$1,000,000"]), act("Add"), act("Take away")], "Add cash or money in the bank, or take it away."),
+  page("Items", [act("All items"), act("Give a starter kit"), act("Give me a stash bag"), act("Put an item on the ground")], "Get anything for the backpack, or put it on the ground."),
+  page("Clothes and looks", [act("Wardrobe", "Piece by piece, for who you play."), on("Show it on somebody else first (test)", "Somebody like you wears it, and you stay as you are."), act("From people in the street", "Over 1,000 pieces that no shop has."), act("Saved outfits", "Eight each for Lucia and Jason."), act("Body shape", "Fat and muscle, for the whole body or a part of it.")], "Clothes, hair, tattoos, saved outfits, and the shape of the body."),
+  page("People", [page("Bodyguards", [act("Call a bodyguard"), on("Bodyguards cannot be hurt"), on("Bodyguards on the map"), on("Bodyguards drive behind me"), pick("Convoy car", ["Granger", "Bison", "'98 Stanier", "'19 Buffalo", "Baller"]), act("Send all bodyguards away")], "They follow you, ride with you or drive behind you."), act("People and animals"), pick("They come as", ["Bystander", "Bodyguard", "Enemy"]), act("Remove everybody I got")], "Bodyguards, and any person or animal of the game."),
+  page("World", [pick("Weather", ["Sunny", "Clear", "Clouds", "Overcast", "Fog", "Rain", "Thunderstorm", "Hurricane", "Sandstorm"]), on("Keep this weather", "For the weather that you set here."), pick("Wind", ["Natural", "Breeze", "Windy", "Strong wind", "Storm", "Hurricane"]), pick("Puddles", ["Natural", "None", "A few", "Many", "Everywhere"]), on("Snow on the ground", "Covers the ground around you."), page("Time of day", [act("One hour later"), act("One hour earlier"), on("Stop the clock"), on("Fast clock"), act("Dawn, 05:30"), act("Noon, 12:00"), act("Sunset, 19:00"), act("Midnight, 00:00")]), pick("Slow motion", ["Off", "x0.75", "x0.5", "x0.25"]), pick("Traffic", ["100%", "50%", "0%"]), pick("People", ["100%", "50%", "0%"]), act("Fill the streets now"), on("Master key", "Unlocks the doors near you."), act("Learn all safe codes (for good)", "It stays in your save, so you have to press it twice."), act("Reveal the whole map (for good)", "It stays in your save, so you have to press it twice.")], "Weather, snow, time, slow motion, traffic, locked doors, safe codes and the whole map."),
+  page("Chaos", [act("Zombies"), on("Meteor shower"), on("Black hole for vehicles"), on("Lightning storm"), on("Launch cars and people"), act("Shockwave"), act("Launch all vehicles")], "Zombies, explosions, lightning, riots and more."),
+  page("Camera", [pick("Field of view", ["100%", "110%", "120%", "130%"]), page("Free, top-down and orbit camera", [on("Free cam (Square: land there)"), on("Top-down cam"), on("Orbit cam (360)"), on("Look at yourself (right stick)")]), on("First person on foot"), on("First person in vehicles"), act("Reset the camera")], "Field of view, first person, free camera, from above and around you."),
+  page("Display", [on("60 FPS", "Lifts the limit of the game. What you get depends on the scene and the resolution."), pick("Resolution", ["As the game does", "Faster, 1260p", "Fastest, 1080p"]), page("Clean picture", [on("No vignette"), on("No dark edges"), on("No lens flare"), on("No bloom"), on("No depth of field"), on("No motion blur")]), act("Colours"), act("Picture sliders"), act("Screen effects", "145 of the game's own: dreams, lenses, cheats and more."), act("HUD and map"), page("Overlay", [on("Show the overlay", "", true), on("FPS", "", true), on("Frame time (ms)", "", true), on("CPU temperature", "", true), on("Fan speed", "", true)])], "60 FPS, resolution, the picture, the HUD and minimap, and the overlay."),
+  page("Radio", [act("Next song"), act("Next station"), act("Songs of this station"), act("Songs of all stations"), on("Radio on foot", "The radio plays on when you get out.")], "Choose a station or a song, on foot and in every vehicle."),
+  page("Quick access", [], "Your own page with rows from anywhere. Triangle on a row adds it."),
+  page("Settings", [theme, act("My theme", "Make two themes of your own with sliders."), banner, pick("Design", ["Present", "Precise"], "There is a picture of both further down on this page."), pick("Menu style", ["Classic", "Categories"], "Categories shows the main menu beside each page."), act("Layout"), act("My own files", "A theme or a picture for the header from files that you put on the console."), act("Hotkeys"), act("Quick wheel", "Triangle on a row puts it on the wheel."), on("Search with R3", "", true), on("Start with everything off")], "How the menu looks, where it stands, its buttons, hotkeys and the quick wheel."),
+  page("About", [on("Look for a new version", "", true), act("Stored copy", "The copy of the menu that starts next time. Press it twice to update it.")], "Version, updates, and the copy of the menu that starts next time."),
+  act("Turn everything off", "All that changes the game. How the menu and the picture look stays."),
 ], "");
 
 const box = document.querySelector("[data-menu]");
@@ -147,4 +173,11 @@ list.addEventListener("wheel", (event) => {
     }
   }
 }, { passive: false });
-draw(false);
+
+/* The look can also be chosen further down on the page. */
+onLook(() => {
+  theme.index = look.theme;
+  banner.index = look.banner;
+  for (const canvas of box.querySelectorAll("canvas")) drawBanner(canvas, look.banner, canvas.dataset.banner);
+  draw(false);
+});

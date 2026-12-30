@@ -8,7 +8,7 @@
 <meta property="og:title" content="LeonidaPro">
 <meta property="og:description" content="A story-mode menu for GTA VI on a jailbroken PS5.">
 <meta property="og:image" content="https://xesurient.github.io/LeonidaPro/assets/header.png">
-<meta name="theme-color" content="#3a1a3c">
+<meta name="theme-color" content="#2c1b4c">
 <link rel="icon" href="assets/icon.svg">
 <link rel="preload" href="assets/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/style.css">
@@ -26,7 +26,7 @@
   <div class="hero">
     <div>
       <h1>All of Leonida, one menu away</h1>
-      <p>LeonidaPro is a story-mode menu for GTA VI on a jailbroken PS5. Go to over 10,000 places, find every collectible, get any vehicle, and change the weather, the camera and yourself.</p>
+      <p>LeonidaPro is a story-mode menu for GTA VI on a jailbroken PS5. Go to over 10,000 places, find every collectible, get any vehicle, and change the weather, your outfit and the menu itself.</p>
       <div class="actions">
         <a class="button" data-download href="https://github.com/xEsurient/LeonidaPro/releases/latest">Download</a>
         <a class="button quiet" href="#ps5">Install on the PS5</a>
@@ -40,10 +40,10 @@
     </div>
     <div class="side">
       <div class="menu" data-menu tabindex="-1" role="group" aria-label="A copy of the menu to try">
-        <img src="assets/header.png" width="806" height="218" alt="">
-        <div class="bar"><span data-version></span><span data-title>Main Menu</span><span data-at></span></div>
+        <canvas data-banner="header" width="806" height="218" aria-hidden="true"></canvas>
+        <div class="bar"><span data-version>v1.52.0</span><span data-title>Main Menu</span><span data-at></span></div>
         <ul class="rows"></ul>
-        <img src="assets/footer.png" width="806" height="76" alt="Made by open source">
+        <canvas data-banner="footer" width="806" height="76" aria-hidden="true"></canvas>
       </div>
       <p class="told" data-told aria-live="polite"></p>
       <div class="keys">
@@ -89,15 +89,26 @@
   <section id="update" class="split">
     <div class="intro">
     <h2>Update from the menu</h2>
-    <p class="lead">From version 1.51.4, LeonidaPro can update itself while you play. No computer, and no restart of the game.</p>
-    <p class="warn"><strong>The update lasts until you close the game.</strong> For the next start, also update LeonidaPro in Payload Manager or download the new file. Updating needs internet and the ELF loader on port 9021. From 1.47.1 or older, restart the game and send the new version yourself once.</p>
+    <p>LeonidaPro updates itself while you play. No computer, and no restart of the game.</p>
+    <p class="warn"><strong>Coming from 1.51.4 or 1.51.5?</strong> After this update, press <strong>Stored copy</strong> in About twice. From 1.52.0 on, that happens by itself. From 1.47.1 or older, restart the game and send the new version yourself.</p>
     </div>
+    <div>
     <ol class="steps">
       <li><span>The menu tells you when a newer version is out.</span></li>
       <li><span>Open <strong>About</strong> and press <strong>Install version … now</strong> twice.</span></li>
       <li><span>It downloads the file from GitHub and checks that it is genuine and complete. You can go on playing.</span></li>
-      <li><span>The old menu closes and the new one takes its place. Your settings stay.</span></li>
+      <li><span>The new menu takes the place of the old one. Your settings stay.</span></li>
+      <li><span>Once it has run for half a minute, the copy that you start from is updated too.</span></li>
     </ol>
+    <h3 class="over">Which copies it can update</h3>
+    <dl class="pages wide">
+      <div><dt>Payload Manager</dt><dd>Version 0.6.5 or newer, when LeonidaPro was installed from <a href="#ps5">our address</a>. A copy that you added by hand is replaced too, from 1.52.0 on. Your favorites and autoload stay.</dd></div>
+      <div><dt>Console or USB drive</dt><dd>A file in <code>/data</code>, in a <code>payloads</code> folder or on the top of a USB drive is replaced. The old one stays beside it as <code>.bak</code>.</dd></div>
+      <div><dt>Autoloader folder</dt><dd>Files in <code>ps5_autoloader</code> are left alone. Replace yours there yourself.</dd></div>
+      <div><dt>Computer or phone</dt><dd>Download the new file there too. Otherwise the update lasts until you close the game.</dd></div>
+    </dl>
+    <p class="note">Updating needs internet and the ELF loader on port 9021.</p>
+    </div>
   </section>
 
   <section id="menu" class="split">
@@ -109,14 +120,43 @@
         <p>Walk through any list place by place, or let the menu take you to the next thing to scan with your phone.</p>
       </div>
       <dl class="pages">
-        <div><dt>Player</dt><dd>God mode, no ragdoll, wanted level, flying, super jump, glide, slow motion</dd></div>
-        <div><dt>Vehicles</dt><dd>Any vehicle and version, parts and paint, a garage for 100, boost, endless fuel</dd></div>
-        <div><dt>Weapons</dt><dd>All weapons, endless ammo, aimbot and recoil, shooting range medals</dd></div>
-        <div><dt>World</dt><dd>Weather, snow, time, traffic and people on the streets</dd></div>
+        <div><dt>Player</dt><dd>God mode, police difficulty, super run and jump, flying, gliding, walking on the sea floor, Hulk, fitness and relationship</dd></div>
+        <div><dt>Weapons</dt><dd>All weapons, special ones shown in somebody’s hands, saved loadouts, endless ammo, aimbot, boxes and skeletons (ESP)</dd></div>
+        <div><dt>Vehicles</dt><dd>Any vehicle and version, a garage for 100 with names and favourites, a driver, parts and paint, drift, a UFO</dd></div>
+        <div><dt>Teleport</dt><dd>Your waypoint, over 10,000 places in lists, five places of your own, and back to where you were</dd></div>
+        <div><dt>Collectibles</dt><dd>Go through a list, phone scans, the nearest one left. Or unlock one, a whole list, or all of them</dd></div>
+        <div><dt>Missions</dt><dd>What is open, done or locked, and the way to each start. Cars for Moses, Randy and Wyman, and gold medals</dd></div>
+        <div><dt>Money, items</dt><dd>Cash and bank, anything for the backpack, a stash bag</dd></div>
+        <div><dt>Clothes</dt><dd>The wardrobe piece by piece, clothes of people in the street, saved outfits, body shape</dd></div>
+        <div><dt>People</dt><dd>Bodyguards who ride with you or follow in their own cars, and any person or animal</dd></div>
+        <div><dt>World</dt><dd>Weather, wind, puddles, snow, time, traffic and people on the streets, a master key</dd></div>
+        <div><dt>Chaos</dt><dd>Zombies, lightning, meteor shower, black hole, launching vehicles</dd></div>
         <div><dt>Camera</dt><dd>Field of view, first person, free, top-down and orbit camera</dd></div>
-        <div><dt>Collectibles</dt><dd>Unlock one, a whole list, or all of them</dd></div>
-        <div><dt>Picture</dt><dd>60 FPS, resolution, and an overlay with frame times and temperatures</dd></div>
+        <div><dt>Display</dt><dd>60 FPS, resolution, 145 screen effects, the HUD, and an overlay with frame times and temperatures</dd></div>
+        <div><dt>Radio</dt><dd>Any station and any song, also on foot</dd></div>
+        <div><dt>Settings</dt><dd>Themes, banners, two designs, size and place of the menu, hotkeys, a quick wheel</dd></div>
       </dl>
+  </section>
+
+  <section id="look" class="split">
+    <div class="intro">
+      <h2>Pick your look</h2>
+      <p>Seven themes and three banners, in any combination. Try them here: the menu at the top and this page follow.</p>
+      <p>You can also make two themes of your own with sliders, right in the menu.</p>
+      <p>A theme from a friend or your own header picture works too, from two small files on the console. The <a href="https://github.com/xEsurient/LeonidaPro#good-to-know">README</a> says how.</p>
+    </div>
+    <div>
+      <div class="themes" data-themes role="group" aria-label="Themes"></div>
+      <div class="banners" role="group" aria-label="Banners">
+        <button type="button" data-choice="0"><canvas width="806" height="218" aria-hidden="true"></canvas><span>Map lines</span></button>
+        <button type="button" data-choice="1"><canvas width="806" height="218" aria-hidden="true"></canvas><span>Wetlands</span></button>
+        <button type="button" data-choice="2"><canvas width="806" height="218" aria-hidden="true"></canvas><span>City</span></button>
+      </div>
+      <figure class="designs">
+        <img src="assets/designs.webp" width="1400" height="1334" loading="lazy" alt="The same page of the menu twice. On the left large rows with wide sliders, on the right lower rows on cards and a last line that says what is on.">
+        <figcaption>Two designs: Present on the left, Precise on the right.</figcaption>
+      </figure>
+    </div>
   </section>
 
   <section id="newest" class="split">
