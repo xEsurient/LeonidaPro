@@ -346,28 +346,33 @@ bool isHuntingAnimal(const Person &person) {
     return false;
 }
 
-namespace {
-
-void forgetHunt() {
+/* The next save must not get the rest. One that is on its way finds nobody waiting for it, and is taken away. */
+constexpr Events huntingEvents = {.playEnded = [] {
     orderCount = nextOrder = 0;
     making = nullptr;
     isUnwanted = false;
-    for (Still &each : still) {
-        each = {};
-    }
-}
-
-constexpr Events huntEvents = {.playEnded = forgetHunt};
-
-} // namespace
+}};
 
 const Feature huntingFeature = {
     .settings = settings,
-    .init = forgetHunt,
+    .init =
+        [] {
+            orderCount = nextOrder = 0;
+            making = nullptr;
+            isUnwanted = false;
+            for (Still &each : still) {
+                each = {};
+            }
+        },
     .frame =
         [] {
             makeNext();
             keepStill();
         },
-    .events = &huntEvents,
+    .events = &huntingEvents,
+    .stop =
+        [] {
+            orderCount = nextOrder = 0;
+            isUnwanted = making != nullptr;
+        },
 };

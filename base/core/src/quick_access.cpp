@@ -35,7 +35,7 @@ void fillPage(const Page & /*page*/) {
 
 } // namespace
 
-const Feature quickAccessFeature = {.settings = settings};
+const Feature quickAccessFeature = {.settings = settings, .switches = Switches::Stay};
 
 Page quickAccessPage = {
     .title = "Quick access",

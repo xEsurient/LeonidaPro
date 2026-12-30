@@ -73,6 +73,14 @@ void dropWeaponInHands() {
     dropWeapon(weapon, 0);
 }
 
-constexpr Events dropEvents = {.playEnded = [] { falling = Weapon::None; }};
+namespace {
 
-const Feature dropFeature = {.init = dropEvents.playEnded, .frame = update, .events = &dropEvents};
+/* Also at a loading screen: another save may be loaded. */
+void forgetDrop() {
+    falling = Weapon::None;
+}
+constexpr Events dropEvents = {.playEnded = forgetDrop};
+
+} // namespace
+
+const Feature dropFeature = {.init = forgetDrop, .frame = update, .events = &dropEvents, .stop = endsByItself};

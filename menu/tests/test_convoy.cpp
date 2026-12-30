@@ -3,6 +3,8 @@
 
 #include "people/people.hpp"
 
+#include <vector>
+
 /* Bodyguards who drive behind the player. */
 
 using namespace ol;
@@ -226,4 +228,50 @@ TEST(theConvoyCarChoiceSavesAndLoads) {
     CHECK_EQUAL(convoyCarNames[convoyCar], infoOf(VehicleModel::Buffalo19)->englishName);
     test::press(test::openCombo); /* saves */
     CHECK(test::game.saved.find("people_convoy_car=3\n") != std::string::npos);
+}
+
+namespace {
+
+std::vector<uintptr_t> carsRemoved;
+
+/* Two cars, with the player in one of them, and then a loading screen. */
+void loadWithTwoCars(bool isOtherSave) {
+    using Invincible = test::Recorded<natives::entityInvincible>;
+    begin(3);
+    carsRemoved.clear();
+    test::put(addresses::vehicleDelete, +[](uintptr_t object) { carsRemoved.push_back(object); });
+    test::put(addresses::entityDelete, +[](uintptr_t /*object*/) {});
+    Invincible::use();
+    appear(firstCar);
+    appear(firstCar + 1);
+    CHECK(isConvoyThere());
+    test::game.loading = 1;
+    test::frames(5);
+    CHECK(carsRemoved.empty());
+    FakeTraffic::rides[FakeTraffic::player] = FakeTraffic::Entities::handle(firstCar);
+    for (Person &guard : guards) {
+        guard = {};
+    }
+    if (isOtherSave) {
+        test::put(addresses::entityObject, fake::entityObject);
+    }
+    const int32_t before = Invincible::count;
+    test::game.loading = 0;
+    test::frames(60);
+    CHECK(!isConvoyThere());
+    CHECK_EQUAL(Invincible::count - before, isOtherSave ? 0 : 2);
+}
+
+} // namespace
+
+TEST(aDeathWithALoadingScreenTakesTheConvoyAway) {
+    loadWithTwoCars(false);
+    CHECK((carsRemoved == std::vector<uintptr_t>{FakeTraffic::Entities::object(firstCar + 1)})); /* not from under them */
+    end();
+}
+
+TEST(anotherSaveForgetsTheConvoy) {
+    loadWithTwoCars(true);
+    CHECK(carsRemoved.empty());
+    end();
 }

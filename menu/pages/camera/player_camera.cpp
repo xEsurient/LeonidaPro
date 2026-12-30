@@ -247,21 +247,35 @@ constexpr const OffsetId *firstPersonNeeds =
 
 constexpr Item items[] = {
     Number("Field of view", fieldOfView, fieldRange, "%")
+        .icon(icons::eye)
         .needs(needs<cameraHookNeeds>)
-        .about("More shows you more of what is around you; 100 % is normal."),
-    Action("Reset field of view", [] { fieldOfView = normalFieldOfView; }),
-    Choice("Driving camera", drivingView, drivingViewNames)
-        .needs(needs<cameraHookNeeds, menu::natives::firstPersonOn, natives::pedVehicle>)
-        .about("Where the camera is while you drive."),
+        .about("More shows you more of what is around you. 100% is normal."),
+    Action("Reset field of view", [] { fieldOfView = normalFieldOfView; }).icon(icons::cross),
+    Submenu("Free, top-down and orbit camera", cameraPage)
+        .icon(icons::cctv)
+        .about("Fly around with the camera, look from above, circle around you, or see yourself from the front."),
+    Section("First person and driving"),
     Toggle("First person on foot", firstPersonOnFoot)
+        .icon(icons::person)
         .needs(firstPersonNeeds)
         .about("The game may leave it, but this brings it back."),
     Toggle("First person in vehicles", firstPersonInVehicles)
+        .icon(icons::car)
         .needs(firstPersonNeeds)
         .about("The game may leave it, but this brings it back."),
+    Choice("Driving camera", drivingView, drivingViewNames)
+        .icon(icons::carSide)
+        .needs(needs<cameraHookNeeds, menu::natives::firstPersonOn, natives::pedVehicle>)
+        .about("Where the camera is while you drive."),
     Toggle("No slow-motion camera in crashes", noCrashCamera)
+        .icon(icons::clock)
         .needs(crashCameraNeeds)
         .about("The camera stays behind your car in a hard crash."),
+    Section("Shaking"),
+    Choice("Camera shake", shaking::kind, shaking::names).icon(icons::bolt).onChange(shaking::stop).needs(needs<shaking::needs>),
+    Number("Shake amount", shaking::amount, shaking::amountRange).icon(icons::bolt).onChange(shaking::stop).needs(needs<shaking::needs>),
+    Section("Back to normal"),
+    Action("Reset the camera", resetCamera).icon(icons::cross).about("Ends the other cameras and the shaking, and the field of view is normal again."),
 };
 
 } // namespace
@@ -287,6 +301,6 @@ void resetPlayerCamera() {
     drivingView = 0;
 }
 
-const Feature playerCameraFeature = {.settings = settings, .frame = frame};
+const Feature playerCameraFeature = {.settings = settings, .frame = frame, .switches = Switches::EndLooks};
 
-const Page playerCameraPage = {.title = "Field of view and first person", .items = items};
+const Page cameraMenuPage = {.title = "Camera", .items = items};

@@ -198,6 +198,46 @@ TEST(oneThatWasRemovedBeforeItAppearedDoesNotStay) {
     CHECK_EQUAL(Freeze::count, 0);
 }
 
+TEST(turningEverythingOffEndsTheDeck) {
+    begin();
+    ModelLoaded::result = 0; /* still loading */
+    test::openMenu();
+    CHECK(test::choose("Missions"));
+    CHECK(test::choose("Hunting for Bret"));
+    CHECK(test::choose("The whole deck"));
+    test::frames(3);
+    test::press(buttons::circle);
+    test::press(buttons::circle);
+    CHECK(test::choose("Turn everything off"));
+    ModelLoaded::result = 1;
+    test::frames(100);
+    CHECK(wanted.size() <= 1);
+    CHECK_EQUAL(Calm::count, 0);
+}
+
+TEST(anotherSaveGetsNoneOfTheDeck) {
+    begin();
+    ModelLoaded::result = 0; /* still loading */
+    test::openMenu();
+    CHECK(test::choose("Missions"));
+    CHECK(test::choose("Hunting for Bret"));
+    CHECK(test::select("Deck"));
+    test::press(buttons::padRight); /* the one whose models are there */
+    CHECK(test::choose("The whole deck"));
+    test::frames(3);
+    test::game.loading = 1;
+    test::frames(3);
+    test::game.loading = 0;
+    ModelLoaded::result = 1;
+    test::frames(200);
+    CHECK(wanted.size() <= 1); /* what the game had begun may still come, and is taken away */
+    CHECK_EQUAL(Calm::count, 0);
+    test::openMenu(); /* and the next deck does not wait for it */
+    CHECK(test::choose("Only the first"));
+    test::frames(100);
+    CHECK_EQUAL(Calm::count, 1);
+}
+
 TEST(loadingCancelsTheWholeHuntingOrder) {
     begin();
     ModelLoaded::result = 0;

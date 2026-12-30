@@ -17,6 +17,7 @@ constexpr Item items[] = {
     Toggle("Walk through walls", throughWalls)
         .about("Walk against a wall to go through it.")
         .needs(needs<Entity::moveNeeds>),
+    Toggle("Drunk walk", walksDrunk).about("You sway and stumble until you turn it off.").needs(needs<menu::natives::pedDrunk>),
     Section("Jumping"),
     Toggle("Super jump", superJump)
         .about("Every jump on foot goes as high as you set below. You land on your feet, without damage.")

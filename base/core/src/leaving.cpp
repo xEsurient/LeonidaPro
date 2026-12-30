@@ -121,9 +121,6 @@ void restorePlaces() {
 
 uint32_t countPlacesLeft() {
     uint32_t left = (areTooMany ? 1 : 0) + (isUnfinished ? 1 : 0);
-    for (const CodeHookBox::Request &request : host()->shared->codeHooks.requests) {
-        left += request.state == CodeHookBox::State::Free || request.state == CodeHookBox::State::Refused ? 0 : 1;
-    }
     for (int32_t i = 0; i < placeCount; i++) {
         left += isOwnMemory(memory::read<uintptr_t>(places[i].address)) ? 1 : 0;
     }
@@ -162,6 +159,7 @@ bool agreeToLeave() {
 
 void startLeaving() {
     log("[ol] leaving, another version takes over");
+    turnFeaturesOff();
     if (menuDefinition.turnOff) {
         menuDefinition.turnOff();
     }

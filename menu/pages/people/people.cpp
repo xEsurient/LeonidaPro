@@ -179,10 +179,14 @@ constexpr Page guardsPage = {.title = "Bodyguards", .items = guardItems};
 
 constexpr Item items[] = {
     Submenu("Bodyguards", guardsPage).icon(icons::people).about("They follow you, ride with you or drive behind you."),
-    Submenu("People and animals", modelsPage).icon(icons::person),
-    Choice("They come as", role, roleNames),
+    Submenu("People and animals", modelsPage).icon(icons::person).about("Anybody from the game, and every animal, right in front of you."),
+    Section("Whom you get next"),
+    Choice("They come as", role, roleNames)
+        .icon(icons::mask)
+        .about("For whom you get under People and animals: somebody in the street, a bodyguard of yours, or an enemy."),
     Choice("Weapon", weapon, weaponNames).icon(icons::gun).about("For bodyguards, and for whoever else you get."),
-    Action("Remove everybody I got", removeMade).needs(needs<Entity::removeNeeds>),
+    Section("Those who are here"),
+    Action("Remove everybody I got", removeMade).icon(icons::cross).about("Also your bodyguards.").needs(needs<Entity::removeNeeds>),
 };
 
 void forgetPeople() {
@@ -193,19 +197,44 @@ void forgetPeople() {
     forgetGuardMarks();
 }
 
-constexpr Events events = {.playEnded = forgetPeople};
+/* Set by a loading screen. Another save has none of the bodyguards and their cars, but after a death they may still be
+ * there: then they are sent away, or they would stand around for ever. That waits for the first frame of play, when the
+ * world is there again. What is gone ignores it. */
+bool areLeftBehind;
+
+void sendLeftBehindAway() {
+    if (!areLeftBehind) {
+        return;
+    }
+    areLeftBehind = false;
+    removeGuardMarks();
+    removeConvoy();
+    dismissGuards();
+}
+
+constexpr Events events = {.playEnded = [] { areLeftBehind = true; }};
 
 } // namespace
 
 const Feature peopleFeature = {.settings = settings,
-                               .init = forgetPeople,
+                               .init =
+                                   [] {
+                                       areLeftBehind = false;
+                                       forgetPeople();
+                                   },
                                .frame =
                                    [] {
+                                       sendLeftBehindAway();
                                        updateSafety();
                                        updateConvoy(guards);
                                        updateGuardMarks(guards);
                                    },
                                .events = &events,
-                               .isBusy = [] { return isConvoyThere() || isAnyGuardMarked(); }};
+                               .isBusy = [] { return isConvoyThere() || isAnyGuardMarked(); },
+                               .stop =
+                                   [] {
+                                       hasConvoy = false;
+                                       changeConvoy();
+                                   }};
 
 const Page peoplePage = {.title = "People", .items = items};

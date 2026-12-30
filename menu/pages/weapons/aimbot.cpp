@@ -1,9 +1,7 @@
-#include "common/bullet.hpp"
 #include "common/screen_box.hpp"
-#include "common/topple.hpp"
-#include "player/player.hpp"
 #include "weapons/aim_targets.hpp"
 #include "weapons/recoil.hpp"
+#include "weapons/silent_shots.hpp"
 #include "weapons/weapons.hpp"
 
 using namespace ol;
@@ -41,11 +39,46 @@ float pitchOf(const Vec3 &direction) {
     return headingOf(-direction.z, direction.horizontalLength());
 }
 
-/* Turns the camera from where it looks now. In a frame with this the game does not turn it with the stick. */
-void turnCamera(const Gaze &gaze, const Turn &turn) {
+/* What is left of a turn besides what goes along with the target. */
+Turn restOf(const Target &target) {
+    return {.left = target.turn.left - target.motion.left, .up = target.turn.up - target.motion.up};
+}
+
+/* How far to go along with somebody who moves. The game counts the camera against the player's body, and only later in
+ * the frame. The body turns after the camera, so by then it may be further and take the camera with it. That is always
+ * the same part of the way, and it shows in how far the camera is beside the target one frame later. */
+class Going {
+  public:
+    static Turn with(const Target &target) {
+        return {.left = target.motion.left * part_, .up = target.motion.up};
+    }
+
+    /* `part` is how much of the rest the camera goes in a frame. Slower than that, or both would swing. */
+    static void learn(const Target &target, float part) {
+        constexpr float slower = 0.2F;
+        constexpr float doubt = 0.05F * degree; /* small turns say little */
+        constexpr float most = 2.0F;
+        constexpr float farOff = 2.0F; /* more than any wrong part_ explains; it is still on the way there */
+        const float motion = target.motion.left;
+        const float behind = restOf(target).left * motion / ((motion * motion) + (doubt * doubt));
+        if (__builtin_fabsf(behind) * part < farOff) {
+            part_ = clamp(part_ + (clamp(behind, -1.0F, 1.0F) * slower * part), 0.0F, most);
+        }
+    }
+
+    [[nodiscard]] static float part() { return part_; }
+
+  private:
+    static inline float part_ = 1.0F;
+};
+
+/* Turns the camera from where it looks now, to a place or on the way there. In a frame with this the game does not turn
+ * it with the stick. */
+void turnCamera(const Gaze &gaze, const Turn &wanted, const Vec3 &place) {
     const Player player = Player::current();
     const Vehicle vehicle = player.vehicle();
     const Vec3 body = vehicle ? vehicle.forward() : player.forward();
+    const Turn turn = gaze.aroundPlayer(wanted, place);
     const float heading = withinTurn(gaze.heading() + turn.left - headingOf(body.x, body.y));
     menu::natives::cameraAim.call(heading > pi ? heading - fullTurn : heading, gaze.pitch() + turn.up - pitchOf(body));
 }
@@ -65,6 +98,63 @@ struct Push {
                              : Push{};
     }
 };
+
+/* For the log: how well it stays on somebody who runs. The last picture was drawn from where the camera is now. */
+class RunLog {
+  public:
+    void add(const Gaze &gaze, const Target &target, float seconds) {
+        constexpr float settling = 0.5F; /* seconds */
+        const bool isSame = target.person == person_ && target.isRunning();
+        if (!isSame) {
+            finish();
+            person_ = target.isRunning() ? target.person : Person();
+            return;
+        }
+        since_ += seconds;
+        if (since_ < settling) {
+            return;
+        }
+        const Turn rest = gaze.onScreen(restOf(target));
+        const float along = rest.left * (target.motion.left < 0.0F ? -1.0F : 1.0F);
+        frames_++;
+        miss_ += rest.size() * target.distance;
+        behind_ += along * target.distance;
+        pace_ += target.pace;
+        distance_ += target.distance;
+    }
+
+    void finish() {
+        constexpr int32_t enough = 30; /* frames */
+        constexpr int32_t mostLines = 30;
+        constexpr float toCentimetres = 100.0F;
+        static int32_t lines;
+        if (frames_ >= enough && lines < mostLines) {
+            lines++;
+            const float each = 1.0F / static_cast<float>(frames_);
+            char text[200];
+            TextWriter(text)
+                .append("aimbot: ", frames_, " frames on somebody who runs, ")
+                .append(static_cast<int32_t>(pace_ * each * 10.0F), " dm/s, ")
+                .append(static_cast<int32_t>(distance_ * each), " m away: ")
+                .append(static_cast<int32_t>(miss_ * each * toCentimetres), " cm beside, ")
+                .append(static_cast<int32_t>(behind_ * each * toCentimetres), " behind; goes along by ")
+                .append(static_cast<int32_t>(Going::part() * 100.0F), " %");
+            log(text);
+        }
+        *this = {};
+    }
+
+  private:
+    Person person_;
+    float since_ = 0.0F;
+    int32_t frames_ = 0;
+    float miss_ = 0.0F; /* sums */
+    float behind_ = 0.0F;
+    float pace_ = 0.0F;
+    float distance_ = 0.0F;
+};
+
+RunLog runLog;
 
 /* --- Assist: a gentle pull while the stick rests, and a slower stick near a target ----------- */
 
@@ -87,10 +177,21 @@ class Assist {
         const float nearness = clamp(1.0F - (target->angle / reach), 0.0F, 1.0F);
         const float power = static_cast<float>(strength) / static_cast<float>(strengthRange.max);
         if (isPushed) {
-            slowRightStick(1.0F - (mostFriction * power * nearness));
-        } else if (target->angle > nearEnough) {
+            if (!isAfter(*target, seconds)) {
+                slowRightStick(1.0F - (mostFriction * power * nearness));
+            }
+            return;
+        }
+        runLog.add(gaze, *target, seconds);
+        const float along = clamp(power * fullPower, 0.0F, 1.0F) * calm_ * clamp(nearness * 2.0F, 0.0F, 1.0F);
+        if (power * fullPower >= 1.0F && calm_ >= 1.0F) {
+            Going::learn(*target, partOf(settling, seconds));
+        }
+        const Turn all = Going::with(*target);
+        const Turn motion = {.left = all.left * along, .up = all.up * along};
+        if (target->angle > nearEnough || motion.size() > nearEnough) {
             const float speed = fastest * power * calm_ * (farthestPart + ((1.0F - farthestPart) * nearness));
-            pull(gaze, *target, speed * seconds, seconds);
+            pull(gaze, *target, motion, speed * seconds, seconds);
         }
     }
 
@@ -102,11 +203,21 @@ class Assist {
     static constexpr float mostFriction = 0.3F; /* what the stick loses at full strength; slow turns lose twice that */
     static constexpr float calmSeconds = 0.4F;  /* until the pull is back after the stick was used */
     static constexpr float nearEnough = 0.05F * degree;
+    static constexpr float fullPower = 2.0F; /* from the middle of the strength on it goes along with the target */
 
-    static void pull(const Gaze &gaze, const Target &target, float most, float seconds) {
-        const float wanted = target.angle * partOf(settling, seconds);
-        const float part = (wanted < most ? wanted : most) / target.angle;
-        turnCamera(gaze, {.left = target.turn.left * part, .up = target.turn.up * part});
+    /* Whether the player turns after somebody who moves that way, where a slower stick would only be in the way. */
+    static bool isAfter(const Target &target, float seconds) {
+        constexpr float moving = 3.0F * degree; /* for each second */
+        const Turn way = Push::now().way;
+        return (way.left * target.motion.left) + (way.up * target.motion.up) > moving * seconds;
+    }
+
+    static void pull(const Gaze &gaze, const Target &target, const Turn &motion, float most, float seconds) {
+        const Turn rest = restOf(target);
+        const float angle = gaze.onScreen(rest).size();
+        const float wanted = angle * partOf(settling, seconds);
+        const float part = angle > 0.0F ? (wanted < most ? wanted : most) / angle : 0.0F;
+        turnCamera(gaze, {.left = motion.left + (rest.left * part), .up = motion.up + (rest.up * part)}, target.point);
     }
 
     float calm_ = 1.0F; /* from 0 to 1 */
@@ -191,17 +302,23 @@ class LockOn {
         person_ = target.person;
         isLocked_ = true;
         lockedFor_ = 0.0F;
+        spot_ = target.spot;
     }
 
-    /* Turns softly at first, and then stays close to somebody who runs. */
+    /* Turns softly to where they are, more softly at first. Where they go it follows at once. */
     void follow(const Gaze &gaze, const Target &target, float seconds) {
-        lockedFor_ += seconds;
+        lockedFor_ = target.spot == spot_ ? lockedFor_ + seconds : 0.0F; /* softly to another part too */
+        spot_ = target.spot;
         float part = 1.0F;
         if (smoothness > 0) {
             const float speed = turning / static_cast<float>(smoothness) * (1.0F + (stiffer * lockedFor_));
             part = partOf(speed < stiffest ? speed : stiffest, seconds);
         }
-        turnCamera(gaze, {.left = target.turn.left * part, .up = target.turn.up * part});
+        runLog.add(gaze, target, seconds);
+        Going::learn(target, part);
+        const Turn motion = Going::with(target);
+        const Turn rest = restOf(target);
+        turnCamera(gaze, {.left = motion.left + (rest.left * part), .up = motion.up + (rest.up * part)}, target.point);
         mark(target);
     }
 
@@ -220,34 +337,14 @@ class LockOn {
     bool choosesNext_ = true; /* by itself, without a flick */
     float pause_ = 0.0F;
     float lockedFor_ = 0.0F;
+    Spot spot_ = Spot::Head;
 };
 
 TargetList targets;
 Assist assist;
 LockOn lockOn;
 
-Topple topple;
-
-/* Every shot also hits the target, wherever the gun points. The bullet starts close to it, so nothing is in the way. */
-void shootSilently() {
-    constexpr int32_t damage = 50;
-    constexpr float before = 1.0F; /* metres */
-    constexpr float beyond = 0.5F;
-    if (!isPlayerShooting()) {
-        return;
-    }
-    const Weapon weapon = Player::current().inventory().currentWeapon();
-    static TargetList around;
-    const Gaze gaze = Gaze::now();
-    const Target *target = isGun(weapon) ? around.findNow(gaze, fieldAngles[field]) : nullptr;
-    if (target && silentShot == knocksDown) {
-        bracePlayer();
-        topple.start(target->person);
-    } else if (target) {
-        const Vec3 way = (target->point - gaze.place()).normalized();
-        fireBullet(target->point - (way * before), target->point + (way * beyond), weapon, damage);
-    }
-}
+SilentShots silentShots;
 
 /* L2 is the brake for who drives. */
 bool isAiming() {
@@ -260,6 +357,8 @@ void letGo() {
     targets.clear();
     assist.stop();
     lockOn.stop();
+    runLog.finish();
+    logSight();
 }
 
 /* Turns to the best target at once. */
@@ -267,7 +366,7 @@ void snap(const Gaze &gaze) {
     targets.update(gaze, fieldAngles[field], frameSeconds());
     if (const Target *target = targets.best(fieldAngles[field])) {
         targets.follow(target->person);
-        turnCamera(gaze, target->turn);
+        turnCamera(gaze, target->turn, target->point);
     }
 }
 
@@ -275,9 +374,9 @@ void frame() {
     constexpr uint32_t snapFrames = 6;
     static uint32_t heldFrames;
     if (isSilent) {
-        shootSilently();
+        silentShots.shoot(silentShot == knocksDown, fieldAngles[field], isAiming());
     }
-    topple.update();
+    silentShots.update();
     if (!(isOn || aimSnap) || !isAiming()) {
         heldFrames = 0;
         letGo();
@@ -313,7 +412,36 @@ constexpr Setting settings[] = {
     {"aimbot_field", field, fieldNames, 3},
     {"aimbot_distance", targetRules.reach, reachRange},
     {"aimbot_smoothness", smoothness, smoothRange},
+    {"aimbot_only_seen", targetRules.onlySeen, true},
+    {"aimbot_vehicle_aim", targetRules.rideAim, rideAimNames, 0},
+    {"aimbot_vehicle_part", targetRules.ridePart, ridePartNames, 0},
 };
+
+constexpr Item targetItems[] = {
+    Choice("Aim at", targetRules.part, aimPartNames)
+        .about("When it is behind something, the nearest part that can be seen, until it is free again."),
+    Toggle("Only who you can see", targetRules.onlySeen)
+        .about("Nobody behind walls or cars. When off, it also aims at those you cannot hit."),
+    Choice("Area around the crosshair", field, fieldNames)
+        .withoutPosition()
+        .about("How far from the crosshair a target may be; Assist never looks further than 6 degrees."),
+    Number("Max distance (m)", targetRules.reach, reachRange),
+    Section("People and animals"),
+    Toggle("Enemies only", targetRules.enemiesOnly)
+        .about("Only zombies and people whose group hates you. Not police or others who shoot at you."),
+    Toggle("Target police", targetRules.police),
+    Toggle("Target animals", targetRules.animals),
+    Section("Vehicles"),
+    Toggle("Target people in vehicles", targetRules.inVehicles)
+        .about("What can be seen of them through the windows or an open door."),
+    Choice("In vehicles, aim at", targetRules.rideAim, rideAimNames)
+        .needs(needs<rideNeeds>)
+        .about("The vehicle first stops it, then goes for the people. Never yours, or one with a friend in it."),
+    Choice("Part of the vehicle", targetRules.ridePart, ridePartNames)
+        .needs(needs<rideNeeds>)
+        .about("Automatic takes the nearest one that still works; the fuel tank only from 20 m, as it may explode."),
+};
+constexpr Page targetPage = {.title = "Whom and where to aim", .items = targetItems};
 
 constexpr Item items[] = {
     Toggle("Aimbot (hold L2)", isOn).needs(needs<aimbotNeeds>).about("Helps you aim at people while you hold L2."),
@@ -334,25 +462,15 @@ constexpr Item items[] = {
         .about("Turns the camera to the nearest target for a moment when you press L2."),
     Section("Silent aim"),
     Toggle("Silent aim (shots find the target)", isSilent)
-        .needs(needs<targetNeeds, shotNeeds, bulletNeeds, natives::pedCurrentWeapon>)
-        .about("Every shot also hits the target closest to the crosshair."),
+        .needs(needs<targetNeeds, shotNeeds, SilentShots::hitNeeds, natives::pedCurrentWeapon>)
+        .about("While you aim with L2, every shot also hits the target closest to the crosshair."),
     Choice("Silent shots", silentShot, silentNames)
-        .needs(needs<targetNeeds, shotNeeds, Topple::needs, natives::pedCurrentWeapon>)
-        .about("Hit does damage, Knock down only makes the target fall."),
-    Section("Targets"),
-    Choice("Aim at", targetRules.part, aimPartNames),
-    Choice("Area around the crosshair", field, fieldNames)
-        .withoutPosition()
-        .about("How far from the crosshair a target may be; Assist never looks further than 6 degrees."),
-    Number("Max distance (m)", targetRules.reach, reachRange),
-    Toggle("Enemies only", targetRules.enemiesOnly)
-        .about("Only zombies and people whose group hates you. Not police or others who shoot at you."),
-    Toggle("Target police", targetRules.police),
-    Toggle("Target people in vehicles", targetRules.inVehicles),
-    Toggle("Target animals", targetRules.animals),
-    Section("Recoil"),
-    Toggle("No recoil", noRecoil).needs(needs<recoilNeeds>).about("Shots do not move your aim."),
-    Toggle("No sway", noSway).needs(needs<shakeNeeds>).about("Your aim does not move by itself."),
+        .needs(needs<targetNeeds, shotNeeds, SilentShots::knockNeeds, natives::pedCurrentWeapon>)
+        .about("Hit does damage, Knock down only makes the target fall. Vehicles are always hit."),
+    Section("For all of these"),
+    Submenu("Whom and where to aim", targetPage)
+        .icon(icons::people)
+        .about("Head or body, how far, enemies only, police, animals and vehicles."),
 };
 
 } // namespace
@@ -361,10 +479,11 @@ const Feature aimbotFeature = {
     .settings = settings,
     .init =
         [] {
-            topple.forget();
+            silentShots.forget();
             letGo();
+            forgetSight();
         },
     .frame = frame,
 };
 
-const Page aimbotPage = {.title = "Aimbot and recoil", .items = items};
+const Page aimbotPage = {.title = "Aimbot", .items = items};

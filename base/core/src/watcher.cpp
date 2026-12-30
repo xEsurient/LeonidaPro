@@ -118,7 +118,6 @@ void noticePlay() {
     stopVehicleSpawning();
     stopPersonSpawning();
     stopPropSpawning();
-    forgetMade();
     tell<&Events::playEnded>();
     cancelPlayTasks();
 }

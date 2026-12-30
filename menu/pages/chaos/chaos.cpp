@@ -129,29 +129,66 @@ void frame() {
 }
 
 constexpr auto near = needs<nearbyNeeds, Entity::velocityNeeds>;
+constexpr const OffsetId *toyNeeds = needs<toys::toyNeeds>;
+constexpr const OffsetId *crowdNeeds = needs<toys::crowdNeeds>;
 
 constexpr Item items[] = {
-    Submenu("Zombies", zombiesPage).icon(icons::skull),
-    Submenu("Chaos toys", toysPage).icon(icons::bolt).about("Lightning, riots, a huge explosion at the waypoint."),
-    Section("Going on"),
+    Submenu("Zombies", zombiesPage).icon(icons::skull).about("They come from all sides and attack you. How many, how fast and how strong."),
+    Section("Goes on until you switch it off"),
     Toggle("Meteor shower", rainsFire)
         .icon(icons::bomb)
         .about("Explosions around you. Turn on god mode first.")
         .pausedWhile(chaosPause)
         .needs(needs<natives::explosion, natives::surfaceHeight>),
-    Toggle("Black hole for vehicles", pullsVehicles).pausedWhile(chaosPause).needs(near),
-    Section("Once"),
-    Action("Explosion 15 m ahead", explodeAhead).needs(needs<natives::pedExplosion>),
+    Toggle("Black hole for vehicles", pullsVehicles).icon(icons::disc).pausedWhile(chaosPause).needs(near),
+    Toggle("Nasty surprises", toys::surprises)
+        .icon(icons::bomb)
+        .about("Again and again lightning, an explosion, a fire, or everything flies up.")
+        .pausedWhile(chaosPause)
+        .needs(toyNeeds),
+    Number("Seconds between them", toys::surpriseSeconds, toys::surpriseRange).icon(icons::clock).about("For Nasty surprises."),
+    Toggle("Lightning storm", toys::storm)
+        .icon(icons::bolt)
+        .about("Lightning hits somebody around you every 3 seconds.")
+        .pausedWhile(chaosPause)
+        .needs(toyNeeds),
+    Toggle("Launch cars and people", toys::launches)
+        .icon(icons::car)
+        .about("Up to 16 cars and 8 people within 60 m, every 3 seconds.")
+        .pausedWhile(chaosPause)
+        .needs(toyNeeds),
+    Toggle("People drop dead", toys::dropsDead)
+        .icon(icons::skull)
+        .about("One after another, 15 to 60 m away from you.")
+        .pausedWhile(chaosPause)
+        .needs(toyNeeds),
+    Choice("Mood", crowd::mood, crowd::moodNames)
+        .icon(icons::people)
+        .about("How up to 24 people in the street behave. Not the police, your bodyguards or people of a mission.")
+        .pausedWhile(chaosPause)
+        .needs(crowdNeeds),
+    Section("Happens once"),
+    Action("Explosion 15 m ahead", explodeAhead).icon(icons::bomb).needs(needs<natives::pedExplosion>),
+    Action("Lightning where I look", toys::strikeAim)
+        .icon(icons::bolt)
+        .about("Up to 300 m away.")
+        .pausedWhile(chaosPause)
+        .needs(toyNeeds),
+    Action("Huge explosion at the waypoint", toys::blowUpWaypoint)
+        .icon(icons::bomb)
+        .pausedWhile(chaosPause)
+        .needs(toyNeeds),
     Action("Shockwave", shockwave)
+        .icon(icons::bolt)
         .about("Throws people and vehicles away from you.")
         .needs(needs<nearbyNeeds, Entity::velocityNeeds, natives::explosion>),
-    Action("Launch all vehicles", launchVehicles).needs(near),
-    Action("Blow up all vehicles", explodeVehicles).needs(needs<nearbyNeeds, natives::vehicleExplode>),
+    Action("Launch all vehicles", launchVehicles).icon(icons::car).needs(near),
+    Action("Blow up all vehicles", explodeVehicles).icon(icons::bomb).needs(needs<nearbyNeeds, natives::vehicleExplode>),
     Action("Kill everybody nearby", killPeople)
         .icon(icons::skull)
         .about("Except people that a mission needs.")
         .needs(needs<nearbyNeeds, Person::healthNeeds>),
-    Action("Remove all vehicles nearby", clearVehicles).needs(needs<nearbyNeeds, Entity::removeNeeds>),
+    Action("Remove all vehicles nearby", clearVehicles).icon(icons::cross).needs(needs<nearbyNeeds, Entity::removeNeeds>),
 };
 
 } // namespace
@@ -172,6 +209,6 @@ constexpr Events events = {
 };
 
 /* Nothing of it is saved, so a load never starts with it. */
-const Feature chaosFeature = {.init = stopChaos, .frame = frame, .events = &events};
+const Feature chaosFeature = {.init = stopChaos, .frame = frame, .events = &events, .stop = stopChaos};
 
 const Page chaosPage = {.title = "Chaos", .items = items};

@@ -6,6 +6,7 @@
 #include "missions/wanted_cars.hpp"
 #include "people/hunting.hpp"
 #include "teleport/teleport.hpp"
+#include "weapons/ranges.hpp"
 
 using namespace ol;
 
@@ -42,9 +43,24 @@ Mission chosen;
 MissionReplay replay;
 SecondPress replayPress; /* for the mission that is open */
 
+/* It is not saved, so it is off again each time the menu starts. */
+bool storyToo = false;
+
+/* The game writes its autosave after each mission, and no way to stop that is known. It never writes a manual one. */
+void startStoryReplay() {
+    if (const char *const reason = MissionReplay::reasonAgainstStory(readAgain(chosen.part))) {
+        showHelp(reason);
+    } else if (replayPress.confirms("~b~This can break your story.~s~ Make a manual save first, and load it after the "
+                                    "replay. The autosave will be overwritten. Press again.")) {
+        replay.startStory(chosen.part);
+    }
+}
+
 void startReplay() {
     if (replay.isPending()) {
         showHelp("Put back the mission that is replayed now first.");
+    } else if (listed == MissionKind::Story) {
+        startStoryReplay();
     } else if (replayPress.confirms(
                    "This changes your save: it is not done until you finish it. Save first, then press again.")) {
         replay.start(chosen.part);
@@ -107,15 +123,36 @@ void markStart() {
 void putBack() {
     static SecondPress press;
     if (!replay.isUndone() ||
-        press.confirms("This marks it as done. Press again if this is the save you replay it in.")) {
+        press.confirms(replay.isFromBefore()
+                           ? "Is this the save you replay it in? This marks it as done. If it is another save, use "
+                             "\"Forget it\". Press again to mark it."
+                           : "This marks it as done. Press again if this is the save you replay it in.")) {
         replay.putBack();
     }
 }
 
+void forgetIt() {
+    static SecondPress press;
+    if (!replay.isPending() ||
+        press.confirms("Only for when you loaded another save. In this one the mission stays as it is. Press again.")) {
+        replay.drop();
+    }
+}
+
+void writeNeeds(TextWriter &out) {
+    if (const MissionNeeds needs = needsOf(chosen.part); needs.isAnything()) {
+        out.append(needs.character ? "with " : "");
+        needs.write(out);
+    } else {
+        out.append("nothing known");
+    }
+}
+
 /* What the story does when one of its missions runs a second time is not known. */
-constexpr Pause onlyContacts = {.isOn = [] { return listed != MissionKind::Contacts; },
-                                .reason = "Only for contacts and strangers. "
-                                          "A story mission done twice may break your story."};
+constexpr Pause onlyContacts = {
+    .isOn = [] { return listed != MissionKind::Contacts && !(listed == MissionKind::Story && storyToo); },
+    .reason = "Only for contacts and strangers. A story mission done twice may break your story: "
+              "its switch is on the page Missions."};
 
 constexpr Item missionItems[] = {
     Info("Status", [](TextWriter &out) { out.append(nameOf(readAgain(chosen.part).state())); })
@@ -129,6 +166,9 @@ constexpr Item missionItems[] = {
              }
          })
         .about("Its place in the order of the story"),
+    Info("Starts only", writeNeeds)
+        .needs(needs<missionNeeds, menu::addresses::missionWhoClass, menu::addresses::missionHoursClass>)
+        .about("Who can start it, and when. The game can ask for more, such as a rest after another job."),
     Section("Its start"),
     Action("Go to its start", goToStart)
         .icon(icons::pin)
@@ -196,8 +236,8 @@ constexpr Page groupPage(const char *title) {
 
 Group groups[] = {
     {.page = groupPage("Story"), .kind = MissionKind::Story},
-    {.page = groupPage("Contacts & strangers"), .kind = MissionKind::Contacts},
-    {.page = groupPage("Races & challenges"), .kind = MissionKind::Races},
+    {.page = groupPage("Contacts and strangers"), .kind = MissionKind::Contacts},
+    {.page = groupPage("Races and challenges"), .kind = MissionKind::Races},
     {.page = groupPage("Activities"), .kind = MissionKind::Activities},
 };
 
@@ -214,24 +254,43 @@ void openGroup(const Page &page) {
 
 constexpr Item items[] = {
     Submenu("Story", groups[0].page).icon(icons::star).needs(needs<missionNeeds>),
-    Submenu("Contacts & strangers", groups[1].page).icon(icons::people).needs(needs<missionNeeds>),
-    Submenu("Races & challenges", groups[2].page).icon(icons::raceFlag).needs(needs<missionNeeds>),
+    Submenu("Contacts and strangers", groups[1].page).id("contacts_strangers").icon(icons::people).needs(needs<missionNeeds>),
+    Submenu("Races and challenges", groups[2].page).id("races_challenges").icon(icons::raceFlag).needs(needs<missionNeeds>),
     Submenu("Activities", groups[3].page).icon(icons::golf).needs(needs<missionNeeds>),
+    Section("Help with"),
     Submenu("Hunting for Bret", huntingPage)
         .icon(icons::star)
         .about("The animals Bret asks for, standing still in front of you."),
     Submenu("Cars for Moses, Randy and Wyman", wantedCarsPage)
         .icon(icons::carKey)
         .about("Get the cars they ask for, and go to where they are."),
+    Submenu("Gold medals at the shooting ranges", rangesPage)
+        .id("gold_medals")
+        .icon(icons::crosshair)
+        .about("Win them one by one or all at once, at Griffin and at Rodgers Ranch."),
     Section("Replay (test)"),
-    Info("Replayed mission", [](TextWriter &out) { replay.writeStatus(out); }).needs(needs<replayNeeds>),
+    Info("Replayed mission", [](TextWriter &out) { replay.writeStatus(out); }).icon(icons::star).needs(needs<replayNeeds>),
     Action("Put it back as it was", putBack)
+        .icon(icons::clock)
         .needs(needs<replayNeeds>)
         .about("Ends the replay, and the mission counts as done again. Changes your save."),
+    Action("Forget it", forgetIt)
+        .icon(icons::cross)
+        .needs(needs<replayNeeds>)
+        .about("For when you loaded another save. Changes nothing in this one."),
+    Toggle("Story missions too (experimental)", storyToo)
+        .icon(icons::star)
+        .needs(needs<replayNeeds>)
+        .about("May break your story. Make a manual save first, load it after the replay, and never save over it."),
+    Info("Changed by a story replay", [](TextWriter &out) { replay.writeChanges(out); })
+        .icon(icons::eye)
+        .needs(needs<replayNeeds>)
+        .about("What had changed right after your last story replay. The menu cannot put that back, so load your manual save."),
 };
 
 constexpr Setting settings[] = {
     {"mission_replay", replay.saved()},
+    {"mission_replay_story", replay.savedStory()},
 };
 
 void frame() {
@@ -245,7 +304,17 @@ void frame() {
 
 void stopWayToMission() {
     wayToStart.reset();
+    storyToo = false;
 }
+
+namespace {
+
+void begin() {
+    stopWayToMission();
+    replay.begin();
+}
+
+} // namespace
 
 /* The way and the running mission belong to the save that was played. */
 constexpr Events events = {.playEnded = [] {
@@ -253,6 +322,7 @@ constexpr Events events = {.playEnded = [] {
     replay.playEnded();
 }};
 
-const Feature missionsFeature = {.settings = settings, .init = stopWayToMission, .frame = frame, .events = &events};
+const Feature missionsFeature = {.settings = settings, .init = begin, .frame = frame, .events = &events,
+                                 .stop = stopWayToMission};
 
 const Page missionsPage = {.title = "Missions", .items = items};

@@ -1,5 +1,7 @@
 #include "core/part_names.hpp"
 
+#include "ol/packed_names.hpp"
+
 namespace ol {
 
 namespace {
@@ -9,7 +11,8 @@ struct PartName {
     const char *name;
 };
 
-// NOLINTBEGIN(modernize-use-designated-initializers): a table in the order of PartName
+/* Only for the build, which packs it below.
+ * NOLINTBEGIN(modernize-use-designated-initializers): a table in the order of PartName */
 constexpr PartName names[] = {
     {0x0010db33, "Beefy Five Spoke Donk Rims"},
     {0x003fdfd4, "White Wall III"},
@@ -4158,17 +4161,38 @@ constexpr bool isSorted() {
 
 static_assert(isSorted(), "englishPartName searches by halves");
 
+constexpr NamePlaces places = placesOf(names);
+constexpr NameText texts = textOf<places.size>(names, places);
+
+/* 8 bytes for each name instead of 16. */
+struct PackedName {
+    uint32_t key = 0;
+    uint32_t place = 0; /* in the texts */
+};
+
+struct PackedNames {
+    PackedName list[count(names)];
+};
+
+constexpr PackedNames packed = [] {
+    PackedNames all;
+    for (int32_t i = 0; i < count(names); i++) {
+        all.list[i] = {.key = names[i].key, .place = places.at[i]};
+    }
+    return all;
+}();
+
 } // namespace
 
 const char *englishPartName(uint32_t key) {
     int32_t first = 0;
-    int32_t end = count(names);
+    int32_t end = count(packed.list);
     while (first < end) {
         const int32_t middle = first + ((end - first) / 2);
-        if (names[middle].key == key) {
-            return names[middle].name;
+        if (packed.list[middle].key == key) {
+            return texts.at(packed.list[middle].place);
         }
-        if (names[middle].key < key) {
+        if (packed.list[middle].key < key) {
             first = middle + 1;
         } else {
             end = middle;

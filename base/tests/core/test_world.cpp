@@ -30,6 +30,10 @@ void rayResult(NativeContext *context) {
     const Vec3 end = {1.0F, 2.0F, 3.0F};
     std::memcpy(context->args[1].p, &hit, sizeof hit);
     std::memcpy(context->args[2].p, &end, sizeof end);
+    if (blocked && context->args[5].u == 0) { /* a building, unless it is asked for less */
+        constexpr Handle building = {.lo = 0x7777, .hi = 1};
+        std::memcpy(context->args[4].p, &building, sizeof building);
+    }
     context->result[0].u = 2;
 }
 
@@ -147,6 +151,16 @@ TEST(aRayTellsWhatItHits) {
     CHECK(castRay({}, to, RayKind::World, {}, end));
     CHECK(end.hit);
     CHECK_EQUAL(end.position.z, 3.0F);
+    CHECK(end.entity == Entity()); /* the world is no entity */
+    static int64_t options;
+    test::put(natives::rayStart, +[](NativeContext *context) {
+        options = context->args[7].i;
+        context->result[0].i = 1;
+    });
+    CHECK(castRay({}, to, RayKind::World, {}, end));
+    CHECK_EQUAL(options, 0);
+    CHECK(castRay({}, to, RayKind::World, {}, end, RayPast::Glass));
+    CHECK_EQUAL(options, 3);
     test::remove(natives::rayStart);
     CHECK(!castRay({}, to, RayKind::World, {}, end));
 }

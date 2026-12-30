@@ -1,6 +1,7 @@
 #include "core/store.hpp"
 
 #include "core/controls.hpp"
+#include "core/shared.hpp"
 #include "ol/feature.hpp"
 #include "ol/log.hpp"
 #include "ol/text.hpp"
@@ -89,21 +90,22 @@ void writeLine(const Setting &setting, TextWriter &out) {
     out.append('\n');
 }
 
-/* One line at a time, as there is no room for a second copy of the file. */
-uint64_t hashOfSettings(size_t *bytes = nullptr) {
-    size_t total = 0;
-    static char line[mostInLine];
-    uint64_t hash = 0xcbf29ce484222325;
-    eachSetting([&hash, &total](const Setting &setting) {
-        TextWriter writer(line);
+char lineRoom[mostInLine];
+
+/* Calls `visit` with the line of each setting and its length. One at a time, as there is no room for a second copy of the
+ * file. */
+template <typename Visit> void eachLine(Visit visit) {
+    eachSetting([&visit](const Setting &setting) {
+        TextWriter writer(lineRoom);
         writeLine(setting, writer);
-        total += writer.length();
-        hash = hashOfText(line, writer.length(), hash);
+        visit(lineRoom, writer.length());
         return true;
     });
-    if (bytes) {
-        *bytes = total;
-    }
+}
+
+uint64_t hashOfSettings() {
+    uint64_t hash = 0xcbf29ce484222325;
+    eachLine([&hash](const char *line, size_t length) { hash = hashOfText(line, length, hash); });
     return hash;
 }
 
@@ -384,11 +386,17 @@ void loadSettings(const char *text, size_t length) {
     savedHash = hashOfSettings();
 }
 
-bool haveSettingsChanged(size_t *bytes) {
-    const uint64_t hash = hashOfSettings(bytes);
+bool haveSettingsChanged() {
+    const uint64_t hash = hashOfSettings();
     const bool isChanged = hash != savedHash;
     savedHash = hash;
     return isChanged;
+}
+
+bool doSettingsFit() {
+    size_t all = 0;
+    eachLine([&all](const char * /*line*/, size_t length) { all += length; });
+    return all + 1 < SharedBlock::settingsCapacity;
 }
 
 size_t writeSettings(TextWriter &out) {

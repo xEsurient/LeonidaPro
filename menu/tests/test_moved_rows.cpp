@@ -76,3 +76,12 @@ TEST(rowsOfAnOlderVersionAreFoundWhereTheyAreNow) {
         CHECK_EQUAL(label, old.label);
     }
 }
+
+/* The first one stood below another row until test builds of 1.52.0. The other one is gone, and leads nowhere else. */
+TEST(theRowsOfTheStoredCopyBecameOne) {
+    test::start();
+    test::frame();
+    const OpenedRow one = openRow(currentPathOf(RowPath("about/update_stored_copy")));
+    CHECK_EQUAL(one ? one.item->label() : "nothing", "Stored copy");
+    CHECK(!openRow(currentPathOf(RowPath("about/keep_a_file_for_autoloaders"))));
+}

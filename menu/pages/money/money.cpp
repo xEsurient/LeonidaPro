@@ -69,12 +69,12 @@ constexpr Setting settings[] = {
 
 constexpr Item items[] = {
     Info("Cash", write<Account::Cash>).icon(icons::moneyBox).needs(needs<Player::moneyNeeds>),
-    Info("Bank", write<Account::Bank>).needs(needs<Player::moneyNeeds>),
+    Info("Bank", write<Account::Bank>).icon(icons::moneyBox).needs(needs<Player::moneyNeeds>),
     Section("Change"),
-    Choice("Account", account, accountNames).about("The bank holds at most $2,000,000."),
-    Choice("Amount", amount, amountNames),
+    Choice("Account", account, accountNames).icon(icons::person).about("The bank holds at most $2,000,000."),
+    Choice("Amount", amount, amountNames).icon(icons::moneyBox),
     Action("Add", add).icon(icons::plus).needs(needs<Player::moneyNeeds>),
-    Action("Take away", take).needs(needs<Player::moneyNeeds>),
+    Action("Take away", take).icon(icons::cross).needs(needs<Player::moneyNeeds>),
 };
 
 /* The next save must not get the rest. */
@@ -82,6 +82,6 @@ constexpr Events events = {.playEnded = [] { adding.cancel(); }};
 
 } // namespace
 
-const Feature moneyFeature = {.settings = settings, .events = &events};
+const Feature moneyFeature = {.settings = settings, .events = &events, .stop = events.playEnded};
 
 const Page moneyPage = {.title = "Money", .items = items};

@@ -209,7 +209,8 @@ struct CarTune {
     HandlingPreset preset;
 };
 
-FixedList<CarTune, 100> tunes;
+/* Of the last vehicles from the garage. More of them are never near at the same time. */
+FixedList<CarTune, 32> tunes;
 const HandlingPreset *activeTune;
 int32_t effectiveSpeed;
 
@@ -305,10 +306,9 @@ void frame() {
     }
 }
 
-constexpr Events events = {.playEnded = [] {
-    putAllBack();
-    forgetTunes();
-}};
+/* The vehicles are gone when it was another save. After a death they may still be there, with what they were saved with,
+ * so that is not forgotten here. */
+constexpr Events events = {.playEnded = putAllBack};
 
 /* A few vehicles do not have what a row changes. */
 void tellIfNothing(const bool &on) {
@@ -361,9 +361,6 @@ constexpr auto allNeeds = listOf<wheelNeeds, menu::addresses::handlingEngine, me
 constexpr const OffsetId *numberNeeds = needs<allNeeds>;
 
 constexpr Item items[] = {
-    Info("Handling in use", [](TextWriter &out) { out.append(activeTune ? "Garage preset" : "My settings"); }),
-    Action("Use my handling settings", [] { forgetTune(currentVehicle()); })
-        .about("Uses the controls below for this car. Its saved preset stays in the garage."),
     Toggle("Drift mode", driftMode)
         .onChange([] { tellIfNothing(driftMode); })
         .needs(needs<wheelNeeds>)
@@ -384,11 +381,15 @@ constexpr Item items[] = {
     Number("Handbrake", handbrake, strongRange, "%").needs(numberNeeds),
     Number("Grip", grip, gripRange, "%")
         .needs(numberNeeds)
-        .about("How well the tyres hold the road. Drift mode goes before it."),
+        .about("How well the tyres hold the road. Does nothing in drift mode."),
     Number("Grip while it slides", slideGrip, gripRange, "%").needs(numberNeeds).about("Low is good for drifting."),
     Number("Steering", steering, steeringRange, "%").needs(numberNeeds).about("How far the front wheels turn."),
     Number("Weight", mass, massRange, "%").needs(numberNeeds).about("A heavy one pushes others away more easily."),
     Action("Everything back to 100%", reset).about("Also turns drift mode off."),
+    Section("Vehicles from the garage"),
+    Info("Handling in use", [](TextWriter &out) { out.append(activeTune ? "Saved with the vehicle" : "The rows above"); }),
+    Action("Use my handling settings", [] { forgetTune(currentVehicle()); })
+        .about("For a vehicle that you saved with its own handling: it now follows the rows above. The garage keeps what you saved."),
 };
 
 } // namespace
@@ -420,6 +421,11 @@ void useHandling(const Vehicle &vehicle, const HandlingPreset &preset) {
             return;
         }
     }
+    for (int32_t i = tunes.size() - 1; i >= 0; i--) {
+        if (!tunes[i].car) {
+            tunes.remove(i);
+        }
+    }
     if (tunes.isFull()) {
         tunes.remove(0);
     }
@@ -434,6 +440,6 @@ void stopHandling() {
     putAllBack();
 }
 
-const Feature handlingFeature = {.settings = settings, .init = forgetTunes, .frame = frame, .events = &events};
+const Feature handlingFeature = {.settings = settings, .init = forgetTunes, .frame = frame, .events = &events, .stop = stopHandling};
 
 const Page handlingPage = {.title = "Handling and drift", .items = items};

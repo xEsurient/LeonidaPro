@@ -328,4 +328,4 @@ const Page rangesPage = {.title = "Shooting ranges", .items = ranges::items, .ha
 /* The next save must not get the medals. */
 constexpr Events rangesEvents = {.playEnded = [] { ranges::Winner::one().cancel(); }};
 
-const Feature rangesFeature = {.init = [] { ranges::chosenCourse = 0; }, .events = &rangesEvents};
+const Feature rangesFeature = {.init = [] { ranges::chosenCourse = 0; }, .events = &rangesEvents, .stop = rangesEvents.playEnded};

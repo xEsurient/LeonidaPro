@@ -7,7 +7,7 @@ using namespace ol;
 
 namespace {
 
-constexpr TextBox box = {.x = 10.0F, .y = 20.0F, .width = 300.0F, .height = 50.0F, .align = Align::Right};
+constexpr TextBox box = {.x = 10.0F, .y = 20.0F, .width = 300.0F, .height = 60.0F, .align = Align::Right};
 
 } // namespace
 

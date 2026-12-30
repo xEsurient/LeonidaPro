@@ -360,6 +360,6 @@ constexpr Item items[] = {
 
 } // namespace
 
-const Feature stanceFeature = {.init = forget, .frame = frame, .events = &events};
+const Feature stanceFeature = {.init = forget, .frame = frame, .events = &events, .stop = endsByItself};
 
 const Page stancePage = {.title = "Stance and wheels", .items = items, .opened = open, .hasFixedRows = true};

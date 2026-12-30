@@ -85,10 +85,17 @@ void ExplanationText::divide(const char *text) {
 }
 
 Box ExplanationText::show(const char *text, const Panel &panel, const Theme &theme) {
-    const float padding = panel.scale * paddingSide;
+    return show(text, panel, theme,
+                {.size = panel.scale * textSize,
+                 .side = panel.scale * paddingSide,
+                 .color = colorOf(theme, ColoredPart::RowText)});
+}
+
+Box ExplanationText::show(const char *text, const Panel &panel, const Theme &theme, const Look &look) {
+    const float padding = look.side;
     const Fit fit = {
         .room = panel.frame.width - (2.0F * padding),
-        .size = panel.scale * textSize,
+        .size = look.size,
         .font = static_cast<TextFont>(theme.rowFont),
     };
     if (text[0] != '\0' && (fit != fit_ || !sameText(text, text_))) {
@@ -107,7 +114,7 @@ Box ExplanationText::show(const char *text, const Panel &panel, const Theme &the
                 .y = strip.y + (panel.scale * paddingTop) + (static_cast<float>(size_) * down),
                 .width = fit.room,
             };
-            placeLine(i, texts[i], line, colorOf(theme, ColoredPart::RowText));
+            placeLine(i, texts[i], line, look.color);
         } else {
             lines_[i].setVisible(false);
         }

@@ -64,6 +64,7 @@ TEST(aRowOfAPageWithAnotherNameIsFoundInTheMenu) {
     test::frame();
     std::set<const Page *> seen;
     std::map<std::string, int32_t> rowsNamed;
+    std::set<const Page *> pagesNamed;
     std::map<std::string, RowPath> pathOfName;
     const auto nameOf = [](const Item &item) {
         char id[rowIdCapacity];
@@ -72,7 +73,8 @@ TEST(aRowOfAPageWithAnotherNameIsFoundInTheMenu) {
         return std::string(id);
     };
     visitAll(menuDefinition.firstPage, {}, seen, [&](const Page & /*page*/, const Item &item, const RowPath &path) {
-        if (isKindToAdd(item)) {
+        const bool isSecondWay = item.kind() == ItemKind::Submenu && !pagesNamed.insert(&item.page()).second; /* to the same page */
+        if (isKindToAdd(item) && !isSecondWay) {
             rowsNamed[nameOf(item)]++;
             pathOfName[nameOf(item)] = path;
         }

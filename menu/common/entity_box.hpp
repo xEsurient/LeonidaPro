@@ -1,12 +1,28 @@
 #pragma once
 
-#include "common/screen_box.hpp"
+#include "common/lens.hpp"
 
-/* The box around a person, a vehicle or an object. Returns false when a part of it is outside the picture. */
-bool findBox(const ol::Entity &entity, ScreenBox &box);
+/* Where something is and how it is turned, read once: each question to an Entity looks it up again. */
+struct Pose {
+    ol::Vec3 place;
+    ol::Vec3 right;
+    ol::Vec3 forward;
+    ol::Vec3 up;
 
-/* The same, or a small box in its middle when it is too near to see all of it. */
-bool findOnScreen(const ol::Entity &entity, ScreenBox &box);
+    static Pose of(uintptr_t object);
 
-/* The direction of its top. */
-ol::Vec3 upOf(const ol::Entity &entity);
+    /* A place that is given in metres from its middle, along its own sides. */
+    [[nodiscard]] ol::Vec3 toWorld(const ol::Vec3 &local) const {
+        return place + (right * local.x) + (forward * local.y) + (up * local.z);
+    }
+};
+
+/* The corners of a vehicle or an animal from its middle: those of its model, or else what is usual for its kind. */
+ol::Bounds boundsOf(const ol::Entity &entity);
+
+/* The box around the corners of something. Returns false when a part of it is behind the camera. It may reach beyond the
+ * picture. */
+bool findBox(const Lens &lens, const Pose &pose, const ol::Bounds &bounds, ScreenBox &box);
+
+/* The same for a person who stands, and for one who lies on the ground. */
+bool findPersonBox(const Lens &lens, const ol::Vec3 &place, bool lies, ScreenBox &box);

@@ -23,7 +23,7 @@ const Setting *settingFor(const void *value);
 const Setting *settingFor(const Item &item);
 
 /* True once after a setting changed since the last load. */
-bool haveSettingsChanged(size_t *bytes = nullptr);
+bool haveSettingsChanged();
 
 /* The text to save. Returns how much of it is whole lines. */
 size_t writeSettings(TextWriter &out);

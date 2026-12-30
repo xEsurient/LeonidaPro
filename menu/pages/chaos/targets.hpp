@@ -11,7 +11,7 @@ extern const ol::Pause chaosPause;
 void rememberOwnCar(const ol::Vehicle &vehicle);
 bool isOwnCar(const ol::Vehicle &vehicle);
 
-/* Somebody alive from the street: nobody from a mission or the menu, no police, no animal, and no passenger of the
+/* Somebody alive from the street: nobody from a mission or the menu, no police, no animal, no friend, and no passenger of the
  * player. */
 bool isStranger(const ol::Person &person);
 

@@ -20,14 +20,6 @@ bool Process::write(uint64_t address, Bytes bytes) const {
     return true;
 }
 
-bool Process::writeVerified(uint64_t address, Bytes bytes) const {
-    return write(address, bytes);
-}
-
-bool Process::patch(uint64_t address, Bytes bytes) const {
-    return write(address, bytes);
-}
-
 /* Of the machine that the tests run on, in the steps of its clock. A process that ended but is still listed is gone. */
 std::optional<uint64_t> Process::startedAt() const {
     std::ifstream file("/proc/" + std::to_string(id_) + "/stat");
@@ -47,4 +39,10 @@ std::optional<uint64_t> Process::startedAt() const {
     return fields >> start && state != "Z" && state != "X" ? std::optional(start) : std::nullopt;
 }
 
+std::string lastNotification;
+
 void ol::loader::detail::logLine(const char * /*line*/) {}
+
+void ol::loader::detail::showNotification(const char *message) {
+    lastNotification = message;
+}

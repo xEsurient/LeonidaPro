@@ -73,4 +73,4 @@ constexpr Setting settings[] = {{"no_crash_camera", noCrashCamera, false}};
 
 bool noCrashCamera;
 
-const Feature crashCameraFeature = {.settings = settings, .init = [] { isAllowed = false; }, .frame = frame};
+const Feature crashCameraFeature = {.settings = settings, .init = [] { isAllowed = false; }, .frame = frame, .switches = Switches::EndLooks};

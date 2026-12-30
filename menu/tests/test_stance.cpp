@@ -119,7 +119,7 @@ TEST(garageKeepsTheStance) {
     test::press(buttons::padRight);
     test::press(buttons::circle);
     CHECK(test::choose("Garage"));
-    CHECK(test::choose("Save current car here"));
+    CHECK(test::choose("Save my vehicle in this slot"));
     test::press(test::openCombo);
     const size_t at = test::game.saved.find("garage0=000007000000");
     CHECK(at != std::string::npos);

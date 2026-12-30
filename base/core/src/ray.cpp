@@ -8,11 +8,12 @@ namespace ol {
 namespace {
 
 constexpr int32_t done = 2;
+constexpr bool notTheWorld = true; /* or a building would be named as an entity too */
 constexpr float cameraStart = 0.5F; /* metres in front of it */
 
 } // namespace
 
-bool castRay(const Vec3 &from, const Vec3 &to, RayKind kind, const Entity &ignored, RayEnd &out) {
+bool castRay(const Vec3 &from, const Vec3 &to, RayKind kind, const Entity &ignored, RayEnd &out, RayPast past) {
     /* The game writes these, and expects them to stay in place. */
     static struct {
         int32_t hit = 0;
@@ -23,9 +24,10 @@ bool castRay(const Vec3 &from, const Vec3 &to, RayKind kind, const Entity &ignor
     if (!natives::rayStart.isKnown()) {
         return false;
     }
-    const auto ray = natives::rayStart.call<int64_t>(from, to, kind, ignored, 0);
+    const auto ray = natives::rayStart.call<int64_t>(from, to, kind, ignored, past);
     found = {};
-    if (natives::rayResult.call<int32_t>(ray, &found.hit, &found.end, &found.normal, &found.entity, 0) != done) {
+    if (natives::rayResult.call<int32_t>(ray, &found.hit, &found.end, &found.normal, &found.entity, notTheWorld) !=
+        done) {
         return false;
     }
     out = {.hit = found.hit != 0, .position = found.hit != 0 ? found.end : to, .entity = Entity(found.entity)};

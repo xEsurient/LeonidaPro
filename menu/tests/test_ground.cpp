@@ -1,3 +1,4 @@
+#include "core/tasks.hpp"
 #include "check.hpp"
 #include "fake_entities.hpp"
 #include "fake_keyboard.hpp"
@@ -78,6 +79,20 @@ TEST(givesUpWhenAWeaponCannotBeDropped) {
     CHECK(test::game.help.find("keep it") != std::string::npos);
     test::frames(100);
     CHECK_EQUAL(Drop::count, tries);
+}
+
+TEST(anotherSaveDropsNothing) {
+    start();
+    Has::result = 1;
+    dropWeapon(Weapon::Duke1922, 0);
+    test::frames(5);
+    test::game.loading = 1;
+    test::frames(3);
+    test::game.loading = 0;
+    held = Weapon::Duke1922;
+    test::frames(120);
+    CHECK_EQUAL(Equip::count, 0);
+    CHECK_EQUAL(Drop::count, 0);
 }
 
 TEST(dropsNothingWithEmptyHands) {
@@ -577,6 +592,22 @@ TEST(anotherSaveGetsNoMoreGuns) {
     CHECK_EQUAL(added, before);
 }
 
+TEST(turningEverythingOffEndsGivingGuns) {
+    startWithLoot();
+    ground::clear();
+    test::put(addresses::inventoryAdd, +[](uint32_t * /*request*/, void * /*contents*/, const void * /*item*/,
+                                           const void * /*options*/) {});
+    test::putRest(needs<Inventory::weaponNeeds>);
+    Has::result = 0;
+    test::openMenu();
+    CHECK(test::choose("Weapons"));
+    CHECK(test::choose("Give all guns"));
+    test::press(buttons::circle);
+    CHECK_EQUAL(repeatingTasks(), 1);
+    CHECK(test::choose("Turn everything off"));
+    CHECK_EQUAL(repeatingTasks(), 0);
+}
+
 /* The game has them in the order of numbers that say nothing. Favourites keep the numbers from there. */
 TEST(specialWeaponsAreSortedByName) {
     start();
@@ -928,6 +959,30 @@ TEST(anotherSaveCannotPickUpThePreviousSavesItems) {
     test::game.loading = 0;
     test::frames(70);
     CHECK_EQUAL(world.gives, 0);
+}
+
+TEST(anItemOnTheGroundGoesAtALoadingScreen) {
+    for (const bool isOtherSave : {false, true}) {
+        startWithItems();
+        static int32_t deleted;
+        deleted = 0;
+        test::put(addresses::entityDelete, +[](uintptr_t /*object*/) { deleted++; });
+        ground::put(someItem, 5);
+        test::frames(30);
+        CHECK(world.isThere);
+        test::game.loading = 1;
+        test::frames(5);
+        CHECK_EQUAL(deleted, 0);
+        if (isOtherSave) {
+            test::put(addresses::entityObject, fake::entityObject);
+        }
+        test::game.loading = 0;
+        test::frames(70);
+        CHECK_EQUAL(deleted, isOtherSave ? 0 : 1);
+        ground::put(someItem, 5); /* and the next one is like any other */
+        test::frames(30);
+        CHECK_EQUAL(deleted, isOtherSave ? 0 : 1);
+    }
 }
 
 TEST(clearingWhileAnItemLoadsCancelsThePickup) {

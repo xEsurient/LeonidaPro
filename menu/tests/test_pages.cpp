@@ -64,8 +64,8 @@ void startWith(const char *settings) {
 TEST(everyPageOpensInBothKindsOfGame) {
     /* Without any of the extra natives, as when the search fails, and then with all. */
     for (const bool isComplete : {false, true}) {
-        for (const char *page : {"Player", "Fitness and relationship", "Weapons", "Items", "Clothes and looks", "Vehicles", "Teleport", "Money", "People", "World", "Chaos",
-                                 "Display and sound", "Settings", "About"}) {
+        for (const char *page : {"Player", "Weapons", "Vehicles", "Teleport", "Collectibles", "Missions", "Money", "Items", "Clothes and looks", "People",
+                                 "World", "Chaos", "Camera", "Display", "Radio", "Settings", "About"}) {
             test::start();
             test::putRest(needs<menu::natives::pedInfiniteAmmo, menu::natives::vehicleTracker>);
             if (!isComplete) {
@@ -689,7 +689,7 @@ TEST(scansComeOneAfterTheOther) {
             context->result[0].u = 1;
         });
     test::openMenu();
-    CHECK(test::choose("Teleport"));
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Phone scans (WAiNK)"));
     for (int32_t i = 0; i < 2; i++) {
         const ScanTarget &target = scanLists[1][i];
@@ -707,7 +707,7 @@ TEST(scansComeOneAfterTheOther) {
     test::start(saved.c_str());
     test::putRest(needs<Player::teleportNeeds>);
     test::openMenu();
-    CHECK(test::choose("Teleport"));
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Phone scans (WAiNK)"));
     CHECK(test::select("Now"));
     CHECK(test::shows(scanLists[1][1].name));
@@ -739,7 +739,7 @@ TEST(anyListGoesOnFromTheLastPlace) {
             context->result[0].u = 1;
         });
     test::openMenu();
-    CHECK(test::choose("Teleport"));
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Go through a list"));
     CHECK(test::choose("Next place")); /* nothing to go on from */
     CHECK_EQUAL(Move::count, 0);
@@ -758,7 +758,7 @@ TEST(anyListGoesOnFromTheLastPlace) {
     test::putRest(needs<Player::teleportNeeds>);
     Move::use();
     test::openMenu();
-    CHECK(test::choose("Teleport"));
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Go through a list"));
     CHECK(test::select("Reached"));
     CHECK(test::shows(chosen->name));
@@ -780,7 +780,7 @@ bool reaches(const std::string &settings, const CatalogGroup &group, int32_t row
     test::start(settings.c_str());
     test::putRest(needs<Player::teleportNeeds>);
     test::openMenu();
-    const bool isThere = test::choose("Teleport") && test::choose("Go through a list") && test::select("Reached");
+    const bool isThere = test::choose("Collectibles") && test::choose("Go through a list") && test::select("Reached");
     const std::string count = std::to_string(row) + " of " + std::to_string(group.entries.size());
     return isThere && test::shows(group.name) &&
            (test::shows(count.c_str()) || test::shows((count + ": " + group.entries[row - 1].name).c_str()));
@@ -855,7 +855,7 @@ TEST(whatIsDoneIsMarkedAndSkipped) {
         }
     };
     test::openMenu();
-    CHECK(test::choose("Teleport"));
+    CHECK(test::choose("Collectibles"));
     openList("Messages in Bottles (6)");
     CHECK(test::choose(bottles->entries[1].name));
     goBack();
@@ -897,7 +897,7 @@ TEST(aListCollectsItself) {
                 context->result[0].u = 1;
             });
         test::openMenu();
-        CHECK(test::choose("Teleport"));
+        CHECK(test::choose("Collectibles"));
         CHECK(test::choose("Places and collectibles"));
         CHECK(test::choose("Collecting"));
         const CatalogGroup *flamingos = nullptr;
@@ -987,7 +987,7 @@ TEST(cratesAreCollectedAndEasterEggsAreNot) {
             test::frames(1500);
             CHECK(!Player::isTeleporting());
             test::openMenu();
-            CHECK(test::choose("Teleport"));
+            CHECK(test::choose("Collectibles"));
             CHECK(test::choose("Go through a list"));
             CHECK(test::shows(group.name));
             CHECK(test::choose("Collect by itself"));
@@ -1144,7 +1144,7 @@ void startScanning(const char *settings, bool isInverted) {
             context->result[0].u = 1;
         });
     test::openMenu();
-    CHECK(test::choose("Teleport"));
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Phone scans (WAiNK)"));
     CHECK(test::choose("Scan with my phone"));
     test::press(test::openCombo);
@@ -1181,7 +1181,8 @@ TEST(tellsAboutANewVersion) {
     CHECK(shown(newest::notKnownYet, "Looking..."));
     CHECK(shown(newest::notReached, "GitHub did not answer"));
     CHECK(shown(newest::notAsked, version::updateUrl[0] == '\0' ? "Not in this build" : "Not looked for"));
-    CHECK(shown(own, (std::string(version::menu) + ", you have it").c_str()));
+    const bool canGetRelease = !isReleaseBuild(version::build) && version::releaseUrl[0] != '\0';
+    CHECK(shown(own, (std::string(version::menu) + (canGetRelease ? ", see above" : ", you have it")).c_str()));
     CHECK(shown(999'000'001, version::releaseUrl[0] == '\0' ? "999.0.1, get it on GitHub" : "999.0.1, see above"));
     CHECK(shown(1, "0.0.1, yours is newer"));
     CHECK(test::select("Author") && test::shows("xEsurient"));
@@ -1212,7 +1213,7 @@ TEST(newerVersionIsToldOnceInTheHelpBox) {
     test::game.helpEnabled = 1;
     test::frame();
     CHECK(isTold());
-    CHECK(test::game.help.find("999.0.1 is out. You have " + std::string(version::menu) + ".") != std::string::npos);
+    CHECK(test::game.help.find("999.0.1 is out.~n~You have " + std::string(version::menu) + ".") != std::string::npos);
     for (int32_t i = 0; i < 100; i++) {
         test::game.clock += 1'000'000; /* so the help box would take the same text again */
         test::frame();
@@ -1244,18 +1245,37 @@ TEST(installsANewerVersionOnlyWhenAskedTwice) {
         CHECK(!openAbout(999'000'001));
         return;
     }
+    /* A test build can become the release with its version, but nothing asks for that by itself. */
+    openAbout(versionNumber(version::menu));
+    const std::string released = std::string("Install the released ") + version::menu;
+    CHECK_EQUAL(test::select(released.c_str()), !isReleaseBuild(version::build));
+    CHECK(test::game.help.find("is out") == std::string::npos);
+    if (!isReleaseBuild(version::build)) {
+        CHECK(std::string(selectedItem()->explanation()).starts_with("You have a test build of it."));
+        test::press(buttons::cross);
+        test::press(buttons::cross);
+        CHECK_EQUAL(box.wanted.number, 1U);
+        CHECK_EQUAL(box.wanted.version, versionNumber(version::menu));
+    }
+
     CHECK(openAbout(999'000'001));
     test::press(buttons::cross);
     CHECK_EQUAL(box.wanted.number, 0U);
-    CHECK(test::game.help.find("999.0.1 from GitHub") != std::string::npos);
-    CHECK(test::game.help.find("Press again") != std::string::npos);
+    test::frame();
+    CHECK(test::shows("Press again to install 999.0.1"));
+    CHECK(test::game.help.find("Press again") == std::string::npos); /* the game would show it for too long */
     test::frames(200); /* too late for the second press */
+    CHECK(test::shows("Install version 999.0.1 now"));
+    CHECK(!test::shows("Press again to install 999.0.1"));
     test::press(buttons::cross);
     CHECK_EQUAL(box.wanted.number, 0U);
     test::press(buttons::cross);
     CHECK_EQUAL(box.wanted.number, 1U);
     CHECK_EQUAL(box.wanted.version, 999'000'001);
+    CHECK_EQUAL(box.wanted.isKept, 0U);
     test::frame();
+    CHECK(test::shows("Install version 999.0.1 now"));
+    CHECK(test::game.help.find("Downloading") != std::string::npos);
     CHECK(test::shows("Starting the download..."));
 
     /* Not twice at the same time. */
@@ -1283,6 +1303,17 @@ TEST(installsANewerVersionOnlyWhenAskedTwice) {
         CHECK_EQUAL(box.wanted.number, 2U);
     }
 
+    /* A file of its own only for who had turned that on. */
+    startWith("update_keep_file=1\n");
+    test::game.newestVersion = 999'000'001;
+    test::openMenu();
+    CHECK(test::choose("About"));
+    CHECK(test::select("Install version 999.0.1 now"));
+    test::press(buttons::cross);
+    test::press(buttons::cross);
+    CHECK_EQUAL(box.wanted.number, 1U);
+    CHECK_EQUAL(box.wanted.isKept, 1U);
+
     /* The loader was closed. */
     CHECK(openAbout(999'000'001));
     test::press(buttons::cross);
@@ -1290,6 +1321,106 @@ TEST(installsANewerVersionOnlyWhenAskedTwice) {
     test::game.clock += 11'000'000;
     test::frames(2);
     CHECK(test::shows("The loader does not answer"));
+}
+
+TEST(updatesTheStoredCopyOnlyWhenAskedTwice) {
+    StoreBox &box = test::game.host.shared->store;
+    const auto answer = [&box](const char *row, const char *text, const char *places, bool canUpdate = false) {
+        TextWriter(box.texts.row).append(row);
+        TextWriter(box.texts.text).append(text);
+        TextWriter(box.texts.places).append(places);
+        TextWriter(box.texts.followers).append(std::string(row) == "None found" ? "" : "/data/menu.elf"); /* the loader names it for all but a new one */
+        box.texts.canUpdate = canUpdate ? 1 : 0;
+        box.answer = {.number = box.wanted.number, .stage = StoreBox::Stage::Known};
+        test::frame();
+    };
+    const auto explained = [] { return std::string(selectedItem()->explanation()); };
+    startWith("");
+    test::openMenu();
+    CHECK_EQUAL(box.wanted.number, 0U); /* only for who looks at the page */
+    CHECK(test::choose("About"));
+    CHECK_EQUAL(box.wanted.number, 1U);
+    CHECK(box.wanted.what == StoreBox::What::Look);
+    CHECK(test::select("Stored copy"));
+    CHECK(test::shows("Looking..."));
+    CHECK(test::choose("Stored copy"));
+    CHECK(test::game.help.find("Still looking") != std::string::npos);
+    CHECK_EQUAL(box.wanted.number, 1U);
+
+    /* Nothing to update: it says why. */
+    answer("Payload Manager, by hand", "Payload Manager: added by hand.", "");
+    CHECK(test::select("Stored copy"));
+    CHECK(test::shows("Payload Manager, by hand"));
+    CHECK_EQUAL(explained(), "The copy of the menu that starts next time. Payload Manager: added by hand.");
+    CHECK(test::choose("Stored copy"));
+    CHECK_EQUAL(test::game.help, "Payload Manager: added by hand.");
+    test::press(buttons::cross);
+    CHECK_EQUAL(box.wanted.number, 1U);
+
+    /* The first press names what it changes, and only the second one soon after it counts. */
+    answer("1.51.5, menu.elf", "/data/menu.elf: 1.51.5.", "/data/menu.elf", true);
+    CHECK_EQUAL(explained(), "The copy of the menu that starts next time. /data/menu.elf: 1.51.5. Press to update it.");
+    test::press(buttons::cross);
+    test::frame();
+    CHECK(test::shows("Press again"));
+    CHECK_EQUAL(explained(), "Puts " + std::string(version::menu) + " here: /data/menu.elf.");
+    test::frames(200);
+    CHECK(test::shows("Stored copy"));
+    CHECK(!test::shows("Press again"));
+    test::press(buttons::cross);
+    CHECK_EQUAL(box.wanted.number, 1U);
+    test::press(buttons::cross);
+    CHECK_EQUAL(box.wanted.number, 2U);
+    CHECK(box.wanted.what == StoreBox::What::Update);
+    CHECK_EQUAL(box.wanted.keepsFile, 0U);
+    box.answer = {.number = 2, .stage = StoreBox::Stage::Updating};
+    test::frame();
+    CHECK(test::shows("Updating, keep playing"));
+    test::press(buttons::cross);
+    test::press(buttons::cross);
+    CHECK_EQUAL(box.wanted.number, 2U);
+    answer("999.0.0, menu.elf", "/data/menu.elf: done.", "");
+    test::frame();
+    CHECK_EQUAL(test::game.help, "/data/menu.elf: done.");
+
+    /* Nothing there yet: the same two presses make the first one. */
+    answer("None found", "There is no copy on this console. Press to save one for an autoloader: /data/leonidapro/LeonidaPro.elf.", "/data/leonidapro/LeonidaPro.elf");
+    CHECK_EQUAL(explained(), "There is no copy on this console. Press to save one for an autoloader: /data/leonidapro/LeonidaPro.elf.");
+    test::press(buttons::cross);
+    CHECK_EQUAL(box.wanted.number, 2U);
+    test::press(buttons::cross);
+    CHECK_EQUAL(box.wanted.number, 3U);
+    CHECK(box.wanted.what == StoreBox::What::Update);
+
+    /* No loader. */
+    test::game.clock += 11'000'000;
+    test::frames(2);
+    CHECK(test::shows("The loader does not answer"));
+}
+
+TEST(installingSaysWhatElseItReplaces) {
+    if (version::releaseUrl[0] == '\0') {
+        return;
+    }
+    StoreBox &box = test::game.host.shared->store;
+    startWith("");
+    test::game.newestVersion = 999'000'001;
+    test::openMenu();
+    CHECK(test::choose("About"));
+    CHECK(test::select("Install version 999.0.1 now"));
+    const auto explained = [] { return std::string(selectedItem()->explanation()); };
+    test::frame();
+    CHECK(explained().find("Still looking") != std::string::npos);
+    box.answer = {.number = 1, .stage = StoreBox::Stage::Known};
+    test::frame();
+    CHECK(explained().find("lasts until you close the game") != std::string::npos);
+    TextWriter(box.texts.followers).append("Payload Manager, /data/menu.elf");
+    test::frame();
+    CHECK(explained().ends_with("replaces the copy that starts next time: Payload Manager, /data/menu.elf"));
+    box.answer.stage = StoreBox::Stage::Updating;
+    test::press(buttons::cross);
+    test::press(buttons::cross);
+    CHECK_EQUAL(test::game.host.shared->install.wanted.number, 0U);
 }
 
 /* What the player turned on is off, saved, and leads nowhere into the menu. */
@@ -1324,7 +1455,7 @@ TEST(whatToScanIsToldSomeSecondsAfterTheArrival) {
         return count;
     };
     test::openMenu();
-    CHECK(test::choose("Teleport"));
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Phone scans (WAiNK)"));
     for (int32_t i = 0; i < 4; i++) { /* starting at even and odd counts */
         const ScanTarget &target = scanLists[1][i];
@@ -1481,6 +1612,127 @@ TEST(thePhoneScansAWholeListByItself) {
     const int32_t before = phone.scans;
     runScan(500);
     CHECK(phone.scans > before); /* goes on without R1 */
+}
+
+namespace {
+
+/* Another save: the features stand still meanwhile. */
+void loadSave() {
+    test::game.loading = 1;
+    test::frames(3);
+    test::game.loading = 0;
+    test::frames(40);
+}
+
+} // namespace
+
+TEST(anotherSaveIsNotScanned) {
+    startScanning("teleport_scan_kind=1\nteleport_scan_wait=1\nteleport_phone_button=1\n", false);
+    for (int32_t i = 0; i < 1900 && phone.scans < 1; i++) {
+        runScan(1);
+    }
+    CHECK(phone.scans > 0);
+    loadSave();
+    walker = {};
+    const int32_t before = phone.openings;
+    CHECK_EQUAL(runScan(1500), 0);
+    CHECK_EQUAL(phone.openings, before);
+    CHECK_EQUAL(walker.horizontalLength(), 0.0F);
+}
+
+TEST(anotherSaveIsNotCollected) {
+    const CatalogGroup *const list = listWith(sectionNamed("Crates and Containers")->groups[0].entries[0].id);
+    startWith("");
+    test::putRest(needs<Player::teleportNeeds>);
+    test::frame();
+    goToPlace(list->entries[0].id);
+    test::frames(1500);
+    test::openMenu();
+    CHECK(test::choose("Collectibles"));
+    CHECK(test::choose("Go through a list"));
+    CHECK(test::choose("Collect by itself"));
+    CHECK(test::choose("Start or stop"));
+    test::press(test::openCombo);
+    test::frames(60); /* it is on its way */
+    CHECK(Player::isTeleporting());
+    loadSave();
+    test::frames(1500); /* the base ends its own teleport */
+    const int32_t before = Move::count;
+    test::frames(1500);
+    CHECK_EQUAL(Move::count, before);
+    CHECK(test::game.help.find("Went to") == std::string::npos);
+}
+
+TEST(anotherSaveIsNotToldWhatToScan) {
+    startWith("teleport_scan_kind=1\n");
+    test::putRest(needs<Player::teleportNeeds>);
+    test::openMenu();
+    CHECK(test::choose("Collectibles"));
+    CHECK(test::choose("Phone scans (WAiNK)"));
+    CHECK(test::choose("Next one"));
+    test::press(test::openCombo);
+    for (int32_t i = 0; i < 1500 && Player::isTeleporting(); i++) {
+        test::frame();
+    }
+    test::game.help.clear();
+    loadSave();
+    test::frames(600);
+    CHECK(test::game.help.find("scan ") == std::string::npos);
+}
+
+TEST(anotherSaveHasNotVisitedThePlace) {
+    for (const bool isLoaded : {false, true}) {
+        startWith("");
+        test::putRest(needs<Player::teleportNeeds>);
+        const CatalogEntry &entry = placeSections[0].groups[0].entries[0];
+        static Vec3 there;
+        there = spotOf(entry);
+        test::put(
+            natives::entityPosition, +[](NativeContext *context) { std::memcpy(context->result, &there, sizeof there); });
+        test::frame();
+        goToPlace(entry.id);
+        test::frames(1500);
+        CHECK(!Player::isTeleporting());
+        if (isLoaded) {
+            loadSave();
+        }
+        for (int32_t i = 0; i < 600; i++) {
+            test::game.clock += 16'667;
+            test::frame();
+        }
+        test::openMenu();
+        test::press(test::openCombo); /* saves */
+        const std::string key = "teleport_visited=";
+        const size_t at = test::game.saved.find(key);
+        const size_t mark = test::game.saved.find_first_not_of('0', at + key.size());
+        CHECK(at != std::string::npos && mark != std::string::npos);
+        CHECK_EQUAL(test::game.saved[mark] == '\n', isLoaded);
+    }
+}
+
+/* The game may use that number for a mark of its own now. */
+TEST(anotherSaveHasNoMarkOfOurs) {
+    static int32_t added;
+    static int32_t moved;
+    added = moved = 0;
+    startWith("");
+    test::putRest(needs<Player::teleportNeeds>);
+    test::put(menu::natives::mapMarkAdd, +[](NativeContext *context) { context->result[0].u = 70 + ++added; });
+    test::put(menu::natives::mapMarkMove, +[](NativeContext *context) {
+        moved++;
+        context->result[0].u = 1;
+    });
+    test::put(menu::natives::markRemove, +[](NativeContext * /*context*/) { CHECK(false); });
+    test::frame();
+    markSpot({.x = 1.0F});
+    markSpot({.x = 2.0F});
+    CHECK_EQUAL(added, 1);
+    CHECK_EQUAL(moved, 1);
+    loadSave();
+    unmarkSpot();
+    markSpot({.x = 3.0F});
+    CHECK_EQUAL(added, 2);
+    CHECK_EQUAL(moved, 1);
 }
 
 /* The game keeps a record of the first curiosity. */

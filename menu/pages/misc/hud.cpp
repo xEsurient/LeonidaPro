@@ -178,6 +178,8 @@ const Feature hudFeature = {
             updateHud();
             keepZoom();
         },
+    .stop = resetMinimap,
+    .switches = Switches::EndLooks,
 };
 
 const Page hudPage = {.title = "HUD and map", .items = items};

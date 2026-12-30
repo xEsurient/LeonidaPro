@@ -8,11 +8,14 @@ using namespace ol;
 
 /* From OpenLeonidaMenu (MIT). */
 
+bool secrets::masterKey;
+
 namespace {
+
+using secrets::masterKey;
 
 /* --- Doors ----------------------------------------------------------------------------------- */
 
-bool masterKey;
 
 using DoorId = uint64_t;
 
@@ -248,26 +251,9 @@ class MapRevealer {
 
 MapRevealer revealer;
 
-/* --- The page -------------------------------------------------------------------------------- */
 
 constexpr Setting settings[] = {
     {"world_master_key", masterKey, false},
-};
-
-constexpr Item items[] = {
-    Section("Doors and safes"),
-    Toggle("Master key", masterKey)
-        .needs(
-            needs<nearbyNeeds, menu::natives::doorLocked, menu::natives::doorSetLocked, menu::addresses::objectMapName,
-                  menu::addresses::doorNumber, menu::addresses::doorFind, menu::values::doorWish>)
-        .about("Unlocks doors within 6 m; switching it off locks them again."),
-    Action("Learn all safe codes (for good)", [] { safeCodes.press(); })
-        .needs(needs<menu::natives::safeCodeKnown, menu::natives::safeCodeLearn, menu::addresses::safeCodes>)
-        .about("It stays in your save, so you have to press it twice."),
-    Section("Map"),
-    Action("Reveal the whole map (for good)", [] { revealer.press(); })
-        .needs(needs<menu::natives::mapReveal>)
-        .about("It stays in your save, so you have to press it twice."),
 };
 
 /* The next save must not get the rest. */
@@ -291,6 +277,13 @@ const Feature secretsFeature = {
             revealer.update();
         },
     .events = &events,
+    .stop = events.playEnded,
 };
 
-const Page secretsPage = {.title = "Doors, safes and map", .items = items};
+void secrets::learnSafeCodes() {
+    safeCodes.press();
+}
+
+void secrets::revealMap() {
+    revealer.press();
+}

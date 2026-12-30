@@ -8,7 +8,7 @@
  *
  *     const ScriptScope script;
  *     if (script) {
- *         menu::natives::cameraCreate.call(...);
+ *         menu::natives::soundCreate.call(...);
  *     }
  *
  * Keep it short, and only call natives in it.

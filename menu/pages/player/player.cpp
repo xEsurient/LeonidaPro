@@ -2,6 +2,7 @@
 
 #include "camera/camera.hpp"
 #include "common/common.hpp"
+#include "fitness/fitness.hpp"
 #include "player/ignored.hpp"
 #include "player/moves.hpp"
 #include "player/moving.hpp"
@@ -18,6 +19,7 @@ bool superJump;
 int32_t jumpHeight;
 bool fliesFree;
 int32_t flySpeed;
+bool walksDrunk;
 
 } // namespace moving
 
@@ -96,15 +98,17 @@ class FreeFlight {
     }
 
     void stop() {
-        if (moved_.handle()) {
+        if (moved_) {
             menu::natives::entityCollision.call(moved_, true, 0, 1);
             if (!Player::isTeleporting()) { /* a teleport holds them still itself, and lets go at its end */
                 moved_.setFrozen(false);
             }
             moved_.setVelocity({});
-            protectLanding();
-            moved_ = {};
         }
+        if (moved_.handle()) { /* also when it is gone, as the player falls then */
+            protectLanding();
+        }
+        moved_ = {};
     }
 
   private:
@@ -161,6 +165,29 @@ void cleanAll(const Player &player) {
     menu::natives::pedCleanDirt.call(player);
     menu::natives::pedDry.call(player);
 }
+
+/* Only once for each person, as it starts the walk over. */
+class DrunkWalk {
+  public:
+    static void update(const Player &player) {
+        const Entity wanted = walksDrunk ? Entity(player) : Entity();
+        if (wanted == whose_ || !menu::natives::pedDrunk.isKnown()) {
+            return;
+        }
+        if (whose_) {
+            menu::natives::pedDrunk.call(whose_, false, 0.0F);
+        }
+        if (wanted) {
+            menu::natives::pedDrunk.call(wanted, true, 1.0F);
+        }
+        whose_ = wanted;
+    }
+
+    static void forget() { whose_ = {}; }
+
+  private:
+    static inline Entity whose_;
+};
 
 /* --- Every frame ------------------------------------------------------------------------------- */
 
@@ -221,6 +248,7 @@ void frame() {
     upright.update(player);
     hasAir = endlessBreath || sinks;
     breath.update(player);
+    DrunkWalk::update(player);
     updateIgnored(player);
     if (isEvery(keepUpFrames) && player.isAlive()) {
         keepUp(player);
@@ -266,54 +294,71 @@ constexpr Setting settings[] = {
     {"player_run_speed", runSpeed, runSpeedRange},
     {"player_jump_height", jumpHeight, jumpRange},
     {"player_fly_speed", flySpeed, flySpeedRange},
+    {"player_drunk", walksDrunk, false},
+    {"player_police", policeChoice, policeNames, 0},
 };
 
 constexpr auto cleanNeeds = listOf<menu::natives::pedCleanBlood, menu::natives::pedCleanMarks,
                                    menu::natives::pedCleanDirt, menu::natives::pedDry>;
 
 constexpr Item items[] = {
+    Section("Lucia and Jason"),
+    Submenu("Fitness and relationship", fitnessPage)
+        .icon(icons::heart)
+        .about("Their fitness levels and training, the criminal profile, and how well they get on."),
     Section("Health"),
     Toggle("God mode", godMode).icon(icons::heart).needs(needs<Entity::invincibleNeeds>),
-    Action("Heal and refill armour", healAll).needs(needs<Person::healthNeeds>),
+    Action("Heal and refill armour", healAll).icon(icons::plus).needs(needs<Person::healthNeeds>),
     Toggle("Always full armour", keepsArmour)
+        .icon(icons::lock)
         .about("Works while you wear armour.")
         .needs(needs<Person::armourNeeds>),
-    Toggle("No fall damage", safeFalls).needs(needs<Entity::invincibleNeeds, natives::entityHeight>),
+    Toggle("No fall damage", safeFalls).icon(icons::arrowDown).needs(needs<Entity::invincibleNeeds, natives::entityHeight>),
     Toggle("No ragdoll", staysUpright)
+        .icon(icons::person)
         .about("Hits, crashes and falls do not knock you over.")
         .needs(needs<menu::natives::pedCanRagdoll>),
-    Toggle("Endless stamina", endlessStamina).needs(needs<menu::natives::pedFillStamina>),
+    Toggle("Endless stamina", endlessStamina).icon(icons::bolt).needs(needs<menu::natives::pedFillStamina>),
     Toggle("Endless focus", endlessFocus)
+        .icon(icons::crosshair)
         .about("Keeps the special ability full.")
         .needs(needs<menu::addresses::pedMeters, menu::natives::pedSetFocus, values::entityId>),
-    Toggle("Endless breath", endlessBreath).needs(needs<menu::natives::pedMaxBreath>),
+    Toggle("Endless breath", endlessBreath).icon(icons::boat).needs(needs<menu::natives::pedMaxBreath>),
     Section("Police and people"),
+    Toggle("Never wanted", neverWanted).icon(icons::star).needs(needs<Player::wantedNeeds>),
+    Number("Wanted level", wantedStars, starRange, " stars")
+        .icon(icons::starOutline)
+        .about("Press Cross to use it. Missions may set their own.")
+        .onConfirm(applyStars)
+        .needs(needs<Player::wantedNeeds>),
     Toggle("The world ignores me", worldIgnores)
         .icon(icons::people)
         .about("People, animals and police do not mind you, nothing is a crime, and your stars go away.")
         .needs(needs<worldIgnoresNeeds>),
-    Toggle("Never wanted", neverWanted).icon(icons::star).needs(needs<Player::wantedNeeds>),
-    Number("Wanted level", wantedStars, starRange, " stars")
-        .about("Press Cross to use it. Missions may set their own.")
-        .onConfirm(applyStars)
-        .needs(needs<Player::wantedNeeds>),
     Toggle("Crimes give no stars", noCrimes)
+        .icon(icons::mask)
         .about("The stars you already have stay.")
         .needs(needs<menu::natives::crimesIgnore>),
     Toggle("Police ignore me", policeIgnores)
+        .icon(icons::policeStation)
         .about("New crimes give no stars either. The stars you already have stay.")
         .needs(needs<policeIgnoresNeeds>),
+    Choice("Police difficulty", policeChoice, policeNames)
+        .icon(icons::policeStation)
+        .about("How quickly the police notice, recognize and find you: Very easy to Very hard. Normal changes nothing.")
+        .needs(needs<policeSkillNeeds>),
     Section("Moves and powers"),
     Submenu("Moves", movesPage)
         .icon(icons::person)
         .id("more_moves")
-        .about("Super run, super jump, flying, gliding, walking through walls and under water."),
+        .about("Super run, super jump, flying, gliding, walking through walls and under water, and a drunk walk."),
     Submenu("Special powers", powersPage).icon(icons::bolt).about("Hulk and a forcefield."),
     Section("Looks"),
     Toggle("Invisible", invisible).icon(icons::eye).needs(needs<natives::entityVisible>),
     Action("Clean blood, dirt and water", clean)
+        .icon(icons::brush)
         .needs(needs<cleanNeeds>),
-    Toggle("Always clean", staysClean).needs(needs<cleanNeeds>),
+    Toggle("Always clean", staysClean).icon(icons::brush).needs(needs<cleanNeeds>),
 };
 
 } // namespace
@@ -329,14 +374,22 @@ void bracePlayer() {
     menu::natives::pedCanRagdoll.call(Player::current(), false);
 }
 
+void forgetPerson() {
+    forgetPoliceSkill();
+    DrunkWalk::forget();
+}
+
+/* The person is gone with the save. */
 constexpr Events playerEvents = {.playEnded = [] {
+    forgetPerson();
     flight.stop();
     fliesFree = false;
     isLanding = false;
     isBraced = false;
 }};
 
-const Feature playerFeature = {.settings = settings, .frame = frame, .events = &playerEvents};
+const Feature playerFeature = {.settings = settings, .init = forgetPerson, .frame = frame, .events = &playerEvents, .stop = stopFlying,
+                               .clear = [] { policeChoice = 0; }};
 
 const Page playerPage = {.title = "Player", .items = items};
 

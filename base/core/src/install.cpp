@@ -30,13 +30,14 @@ InstallState installState() {
     return {.stage = stage, .percent = __atomic_load_n(&box.answer.percent, __ATOMIC_RELAXED)};
 }
 
-bool installVersion(int32_t version) {
+bool installVersion(int32_t version, bool keepsFile) {
     if (!host() || !host()->shared || isBusy(installState().stage)) {
         return false;
     }
     InstallBox &box = host()->shared->install;
     box.askedAt = clockMicroseconds();
     box.wanted.version = version;
+    box.wanted.isKept = keepsFile ? 1 : 0;
     __atomic_store_n(&box.wanted.number, box.wanted.number + 1, __ATOMIC_RELEASE);
     log("[ol] install: asked the loader for a newer version");
     return true;

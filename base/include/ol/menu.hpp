@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ol/box.hpp"
 #include "ol/offsets.hpp"
 #include "ol/text.hpp"
 #include "ol/types.hpp"
@@ -72,7 +73,7 @@ class ItemFunction {
 struct Icon {
     uint32_t texture = 0; /* one of icons:: */
     uint32_t color = 0;   /* 0xRRGGBB, or 0 for its own */
-    uint32_t back = 0;    /* another texture to draw behind it, such as a round badge, or 0 */
+    uint32_t back = 0;    /* another texture to draw behind it, such as a round badge, or 0. A disc on a disc shows its edge */
     uint32_t isMark = 0;  /* 1 for a small one right before the name, such as a check mark */
 };
 
@@ -225,6 +226,9 @@ class Item {
 
     template <typename T> [[nodiscard]] const T &context() const { return *static_cast<const T *>(context_); }
 
+    /* What with() got, or nullptr, for who has to find out first what it is. */
+    [[nodiscard]] constexpr const void *target() const { return context_; }
+
     /* Whether the running game version has its offsets. */
     [[nodiscard]] bool isSupported() const { return areKnown(needs_); }
 
@@ -336,8 +340,10 @@ struct Info : Item {
 
 /* One of the game's textures. */
 struct Texture {
-    uint64_t name = 0;   /* 0 for none */
-    bool square = false; /* or else twice as wide as high */
+    uint64_t name = 0;      /* 0 for none */
+    bool square = false;    /* or else twice as wide as high */
+    bool ownShape = false;  /* as wide and high as it is in the game, which is known once it is loaded */
+    bool isOfUsual = false; /* what is selected has a special look, which the picture does not show. The card says so */
 };
 
 /* For a list that changes while the game runs, make the page and its items non-const and update them
@@ -366,6 +372,9 @@ struct Page {
 };
 
 bool isMenuOpen();
+
+/* Where the menu is on the stage, with its explanation and its card. For what is drawn above it, see drawing.hpp. */
+List<const Box> menuBoxes();
 
 /* Goes one page back after the row that calls it was used, for a page on which the player picks something. */
 void requestBack();

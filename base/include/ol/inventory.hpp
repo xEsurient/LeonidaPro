@@ -9,6 +9,8 @@
 
 namespace ol {
 
+struct Texture; /* see menu.hpp */
+
 /* The hash of something that is not a weapon. */
 enum class ItemId : uint32_t { None = 0, Parachute = 0x2874ce7, StashBag = 0x8c703474 };
 
@@ -17,6 +19,9 @@ uint64_t modelOf(ItemId item);
 
 /* Drugs and jewelry only have a place inside a stash bag. Needs addresses::itemCatalog. */
 bool goesInBag(ItemId item);
+
+/* What the game shows for it in a bag or a shop, or one without a name. */
+Texture pictureOf(ItemId item);
 
 /* The stash bags of Lucia and Jason, also those in trunks and homes. */
 struct StashBags {
@@ -29,6 +34,15 @@ struct StashBags {
 
 /* Whose wardrobe. */
 enum class Wearer : uint8_t { Jason, Lucia };
+
+/* A weapon that somebody has with them. */
+struct CarriedWeapon {
+    Weapon weapon = Weapon::None;
+    bool isOwned = false; /* or else it was only added for now */
+    Handle id;            /* as scripts have it */
+    uint32_t look = 0;    /* the item inside it that shows now: WeaponVariant::item for a special one */
+    bool hasParts = false; /* whether that look is the one with parts to change, see Gun */
+};
 
 /* What the game keeps about it. */
 struct InventoryData;
@@ -52,6 +66,14 @@ class Inventory {
 
     /* Takes a weapon that they have in the hands. */
     void equip(Weapon weapon) const;
+
+    /* All weapons and tools that they have with them, and not what is stored. They are written to `room`, and the result is
+     * what was used of it. */
+    [[nodiscard]] List<CarriedWeapon> carriedWeapons(List<CarriedWeapon> room) const;
+
+    /* A weapon may have several looks inside it, of which one shows. This changes to another one, which takes some frames;
+     * call it again until it returns true. `isThere` tells whether the weapon has that look at all. */
+    bool useLook(Weapon weapon, uint32_t look, bool &isThere) const;
 
     /* One of their guns, to change its parts. */
     [[nodiscard]] Gun gun(Weapon weapon) const;

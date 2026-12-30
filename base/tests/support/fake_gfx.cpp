@@ -1,11 +1,12 @@
 #include "fake_gfx.hpp"
 
+#include "check.hpp"
 #include "game.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <map>
-#include <numeric>
 #include <set>
 #include <string_view>
 
@@ -29,6 +30,7 @@ constexpr size_t valueSize = 0x30;
 
 uint64_t lastObject;
 std::set<uint64_t> loaders;
+std::map<uint64_t, uint64_t> transformed; /* from the transform of an object to that object */
 
 /* The engine links the values it returns objects in by address, so they must stay where they are. */
 std::map<const uint8_t *, uint64_t> linked;
@@ -107,17 +109,32 @@ int32_t countMovedValues() {
     return moved;
 }
 
-double textWidthOf(std::string_view html) {
-    if (fakeGfx.letterWidth == 0.0) {
-        return fakeGfx.textWidth;
-    }
-    int32_t letters = 0;
+/* The letters without the tags. */
+std::string lettersOf(std::string_view html) {
+    std::string letters;
     bool isTag = false;
     for (const char letter : html) {
         isTag = isTag || letter == '<';
-        letters += isTag ? 0 : 1;
+        letters.append(isTag ? 0 : 1, letter);
         isTag = isTag && letter != '>';
     }
+    return letters;
+}
+
+double textWidthOf(std::string_view html) {
+    if (fakeGfx.widthOf) {
+        double width = 0.0;
+        for (size_t at = html.find("size=\""); at != std::string_view::npos; at = html.find("size=\"", at + 1)) {
+            const size_t start = html.find('>', at) + 1;
+            width += fakeGfx.widthOf(std::string(html.substr(start, html.find("</font>", start) - start)),
+                                     std::atoi(html.data() + at + 6));
+        }
+        return width;
+    }
+    if (fakeGfx.letterWidth == 0.0) {
+        return fakeGfx.textWidth;
+    }
+    const auto letters = static_cast<int32_t>(lettersOf(html).size());
     const size_t size = html.find("size=\"");
     if (fakeGfx.sizeOfLetterWidth != 0.0 && size != std::string_view::npos) {
         return letters * fakeGfx.letterWidth * std::atoi(html.data() + size + 6) / fakeGfx.sizeOfLetterWidth;
@@ -131,6 +148,9 @@ uint8_t invoke(void *context, void *result, const char *name, const void * /*arg
         return 0;
     }
     returnObject(result);
+    if (fakeGfx.isRecording) {
+        fakeGfx.objects[lastObject].kind = name;
+    }
     if (std::string_view(name) == "flash.display.Loader") {
         loaders.insert(lastObject);
         fakeGfx.loaders++;
@@ -149,6 +169,20 @@ uint8_t setMember(void *context, uint64_t object, const char *member, void *valu
     if (type == numberType) {
         fakeGfx.objects[object].numbers[member] = readData<double>(value);
     }
+    if (name == "visible") {
+        fakeGfx.objects[object].isVisible = readData<uint8_t>(value) != 0;
+    } else if (name == "mask") {
+        fakeGfx.objects[object].mask = readData<uint64_t>(value);
+    } else if (fakeGfx.isRecording && name == "url") {
+        fakeGfx.objects[object].url = readData<const char *>(value);
+    }
+    if (name == "colorTransform" && transformed.contains(object)) {
+        auto &numbers = fakeGfx.objects[transformed[object]].numbers;
+        for (const char *const part : {"redMultiplier", "greenMultiplier", "blueMultiplier"}) {
+            numbers[part] = fakeGfx.objects[readData<uint64_t>(value)].numbers[part];
+        }
+    }
+    fakeGfx.sets++;
     if (name == "redMultiplier") {
         fakeGfx.tint[0] = readData<double>(value);
     } else if (name == "greenMultiplier") {
@@ -192,6 +226,9 @@ uint8_t getMember(void *context, uint64_t object, const char *member, void *out,
         returnOldObject(out, object); /* its calls are kept with the shape */
     } else {
         returnObject(out);
+        if (name == "transform") {
+            transformed[lastObject] = object;
+        }
     }
     fakeGfx.lastContext = context;
     return success;
@@ -221,8 +258,32 @@ void release(void *value, uint64_t /*data*/) {
     updateList();
 }
 
-uint8_t invokeMember(void *context, uint64_t object, void *result, const char *member, void *args, uint32_t /*count*/) {
+/* Keeps a call with its numbers. */
+void record(uint64_t object, std::string_view name, const void *args, uint32_t count) {
+    FakeObject &target = fakeGfx.objects[object];
+    if (name == "clear") {
+        target.calls.clear();
+        return;
+    }
+    if (name == "load") {
+        target.url = fakeGfx.objects[readData<uint64_t>(args)].url;
+    }
+    FakeCall call = {.name = std::string(name), .numbers = {}};
+    for (uint32_t i = 0; i < count; i++) {
+        const uint8_t *const value = static_cast<const uint8_t *>(args) + (i * valueSize);
+        uint32_t type = 0;
+        std::memcpy(&type, value + typePlace, sizeof type);
+        call.numbers.push_back(type == numberType ? readData<double>(value) : 0.0);
+    }
+    target.calls.push_back(std::move(call));
+}
+
+uint8_t invokeMember(void *context, uint64_t object, void *result, const char *member, void *args, uint32_t count) {
     const std::string_view name = member;
+    fakeGfx.calls++;
+    if (fakeGfx.isRecording && !name.ends_with("Child") && !name.starts_with("addChild")) {
+        record(object, name, args, count);
+    }
     if (name == "getChildAt") {
         const auto place = static_cast<size_t>(readData<double>(args));
         const std::vector<uint64_t> &children = fakeGfx.objects[object].children;
@@ -246,6 +307,103 @@ uint8_t invokeMember(void *context, uint64_t object, void *result, const char *m
     fakeGfx.gradients += name == "beginGradientFill" ? 1 : 0;
     fakeGfx.lastContext = context;
     return success;
+}
+
+/* A text that the menu shows, and where its letters are for sure. */
+struct ShownText {
+    std::string letters;
+    double x;
+    double y;
+};
+
+/* Each only once, as a menu is rendered many times. */
+void failOnce(const std::string &message) {
+    static std::set<std::string> known;
+    if (known.insert(message).second) {
+        check::fail(__FILE__, __LINE__, message);
+    }
+}
+
+/* The engine draws no letter that does not fit into the height of its field, and says nothing: a menu whose fields had a
+ * height of 0 was blank on the console. Its width of the text is right all the same. */
+double heightNeeded(std::string_view html) {
+    constexpr double lineHeight = 1.3; /* the note box, which shows on the console, gives it 1.45 */
+    double height = 0.0;
+    for (size_t line = html.find("<p "); line != std::string_view::npos; line = html.find("<p ", line + 1)) {
+        const std::string_view rest = html.substr(line, html.find("</p>", line) - line);
+        double largest = 0.0;
+        for (size_t at = rest.find("size=\""); at != std::string_view::npos; at = rest.find("size=\"", at + 1)) {
+            largest = std::max(largest, std::atof(rest.data() + at + 6));
+        }
+        height += largest * lineHeight;
+    }
+    return height;
+}
+
+/* What is drawn after a text, in the same menu, may not be on its letters. */
+void checkNotCovered(const FakeObject &shape, const std::vector<ShownText> &texts) {
+    constexpr double seeThrough = 0.5;
+    double alpha = 0.0;
+    for (const FakeCall &call : shape.calls) {
+        const std::vector<double> &n = call.numbers;
+        if (call.name == "beginFill") {
+            alpha = n.at(1);
+        } else if (call.name == "beginGradientFill") {
+            alpha = 0.0;
+        } else if (call.name == "drawRoundRect" && alpha > seeThrough) {
+            for (const ShownText &text : texts) {
+                if (text.x > n[0] && text.x < n[0] + n[2] && text.y > n[1] && text.y < n[1] + n[3]) {
+                    failOnce('"' + text.letters + "\" is behind a shape that was drawn after it");
+                }
+            }
+        }
+    }
+}
+
+/* Goes through what is on the screen, from back to front. */
+void checkTexts(uint64_t number, const std::set<uint64_t> &masks, std::vector<ShownText> &texts) {
+    const auto found = fakeGfx.objects.find(number);
+    if (found == fakeGfx.objects.end() || !found->second.isVisible || masks.contains(number)) {
+        return;
+    }
+    const FakeObject &object = found->second;
+    const std::string letters = lettersOf(object.html);
+    if (letters.find_first_not_of(' ') != std::string::npos) {
+        const auto numberOf = [&](const char *name) {
+            const auto place = object.numbers.find(name);
+            return place == object.numbers.end() ? 0.0 : place->second;
+        };
+        const double height = numberOf("height");
+        const double width = numberOf("width");
+        const double needed = heightNeeded(object.html);
+        if (height < needed - 1.0 || width <= 0.0) {
+            failOnce('"' + letters + "\" cannot be seen: its field is " + std::to_string(width) + " wide and " +
+                     std::to_string(height) + " high, and needs " + std::to_string(needed));
+        }
+        constexpr double inside = 5.0;
+        const bool isRight = object.html.find("align=\"right\"") != std::string::npos;
+        const bool isCenter = object.html.find("align=\"center\"") != std::string::npos;
+        texts.push_back({.letters = letters,
+                         .x = numberOf("x") + (isRight ? width - inside : isCenter ? width / 2.0 : inside),
+                         .y = numberOf("y") + (needed / 2.0)});
+    }
+    checkNotCovered(object, texts);
+    for (const uint64_t child : object.children) {
+        checkTexts(child, masks, texts);
+    }
+}
+
+/* The menu may be in front of what the features show, so each has its own list. */
+void checkTexts() {
+    std::set<uint64_t> masks;
+    for (const auto &[number, object] : fakeGfx.objects) {
+        masks.insert(object.mask);
+    }
+    masks.erase(0);
+    for (const uint64_t child : fakeGfx.objects[0].children) {
+        std::vector<ShownText> texts;
+        checkTexts(child, masks, texts);
+    }
 }
 
 /* The layout of the fake objects, the same as in the game. */
@@ -293,7 +451,13 @@ void FakeMovie::render(int32_t times) {
     for (int32_t i = 0; i < times; i++) {
         fakeGfx.text.clear();
         fakeGfx.gradients = 0;
+        fakeGfx.calls = fakeGfx.sets = 0;
         ol_core_render(holder_);
+        BannerBox &banner = test::game.host.shared->banner;
+        if (test::game.bringsBanners) {
+            banner.there = banner.wanted;
+        }
+        checkTexts();
     }
     fakeGfx.movedValues = countMovedValues();
     fakeGfx.keptValues = static_cast<int32_t>(linked.size());
@@ -316,11 +480,17 @@ uint64_t addFakeObject(uint64_t parent, const FakeObject &object) {
 
 void installFakeGfx(Host &host) {
     /* Four pixels, each with a colour of its own. */
-    static uint8_t data[(Picture::colors * 3) + (2 * 2)] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
-    std::iota(std::end(data) - 4, std::end(data), uint8_t{0});
+    static uint8_t data[(Picture::colors * 3) + 9] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+    constexpr uint8_t stored[] = {1, 4, 0, 0xFB, 0xFF, 0, 1, 2, 3}; /* the last block, not packed, 4 bytes */
+    std::ranges::copy(stored, std::end(data) - 9);
+    const bool isRecording = fakeGfx.isRecording; /* these two are for the test, which sets them before it starts */
+    double (*const widthOf)(const std::string &text, int32_t size) = fakeGfx.widthOf;
     fakeGfx = {};
+    fakeGfx.isRecording = isRecording;
+    fakeGfx.widthOf = widthOf;
     lastObject = 0;
     loaders.clear();
+    transformed.clear();
     forgetLinked();
     test::put(addresses::gfxInvoke, invoke);
     test::put(addresses::gfxSetMember, setMember);
@@ -329,8 +499,9 @@ void installFakeGfx(Host &host) {
     test::put(addresses::gfxInvokeMember, invokeMember);
     test::put(addresses::gfxRelease, release);
     putLayout();
-    host.header = {.data = data, .width = 2, .height = 2};
-    host.footer = host.header;
+    for (int32_t i = 0; i < bannerCount; i++) {
+        host.headers[i] = host.footers[i] = {.data = data, .size = sizeof data, .width = 2, .height = 2};
+    }
 }
 
 std::pair<uint64_t, uint64_t> linkedPlaces() {

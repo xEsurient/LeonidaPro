@@ -23,6 +23,7 @@ TEST(asksTheLoaderForAVersionOnce) {
     CHECK_EQUAL(box().wanted.version, 1'051'000);
     CHECK_EQUAL(box().wanted.number, 1U);
     CHECK(installState().stage == InstallStage::Asked);
+    CHECK_EQUAL(box().wanted.isKept, 0U);
     CHECK(!installVersion(1'052'000));
     CHECK_EQUAL(box().wanted.version, 1'051'000);
 
@@ -32,7 +33,8 @@ TEST(asksTheLoaderForAVersionOnce) {
     CHECK(!installVersion(1'051'000));
 
     box().answer.stage = InstallStage::CutOff;
-    CHECK(installVersion(1'051'000));
+    CHECK(installVersion(1'051'000, true));
+    CHECK_EQUAL(box().wanted.isKept, 1U);
     CHECK_EQUAL(box().wanted.number, 2U);
     CHECK(installState().stage == InstallStage::Asked); /* the answer is about the first time */
 }

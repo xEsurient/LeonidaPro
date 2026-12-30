@@ -18,6 +18,14 @@ class ExplanationText {
     /* Returns the place of the strip to draw behind it. Its height is 0 when there is no text, or no room for it. */
     Box show(const char *text, const Panel &panel, const Theme &theme);
 
+    /* The same in another size and color, with other room at the sides. */
+    struct Look {
+        float size;
+        float side;
+        uint32_t color;
+    };
+    Box show(const char *text, const Panel &panel, const Theme &theme, const Look &look);
+
   private:
     static constexpr int32_t mostLines = 2;
 

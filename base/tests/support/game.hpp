@@ -87,6 +87,8 @@ struct State {
     FakeMovie *hud = nullptr;
     bool isHudVisible = false; /* while false, frames pass without a render of the HUD */
 
+    bool bringsBanners = true; /* as the loader does */
+
     /* The last settings that the menu saved, and how often it did. */
     std::string saved;
     int32_t saves = 0;

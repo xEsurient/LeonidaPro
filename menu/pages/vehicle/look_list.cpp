@@ -1,10 +1,17 @@
 #include "vehicle/looks.hpp"
 
+#include "ol/packed_names.hpp"
+
 /* Made by a tool from the tables of the game. Every entry was compared with them. */
 
 using ol::hashOf;
 
 namespace {
+
+struct NamedLook {
+    const char *name = "";
+    ol::VehicleVariant variant;
+};
 
 struct LookRange {
     uint64_t model;
@@ -14,8 +21,9 @@ struct LookRange {
 
 constexpr uint32_t whole = ol::VehicleVariant::whole;
 
-// NOLINTBEGIN(modernize-use-designated-initializers): in the order of the fields
-constexpr VehicleLook looks[] = {
+/* Only for the build, which packs it below.
+ * NOLINTBEGIN(modernize-use-designated-initializers): in the order of the fields */
+constexpr NamedLook looks[] = {
     {"Standard look", {0xb3af01d1, whole}},
     {"Any colour, clean", {0xe1db43a4, 0}},
     {"Any colour, used", {0x9242a0ca, 0}},
@@ -6886,12 +6894,54 @@ constexpr NamedVersion named[] = {
 };
 // NOLINTEND(modernize-use-designated-initializers)
 
+constexpr ol::NamePlaces places = ol::placesOf(looks);
+constexpr ol::NameText names = ol::textOf<places.size>(looks, places);
+static_assert(places.size <= 0x10000, "a VehicleLook has 16 bits for the place of its name");
+
+/* Most have no detail or are whole models, which are the first two in the list of details. */
+constexpr int32_t detailCount = [] {
+    int32_t found = 2;
+    for (const NamedLook &look : looks) {
+        found += look.variant.detail != 0 && look.variant.detail != whole ? 1 : 0;
+    }
+    return found;
+}();
+
+/* 8 bytes for each look instead of 16. */
+struct PackedLooks {
+    VehicleLook list[ol::count(looks)];
+    uint32_t details[detailCount] = {0, whole};
+};
+
+constexpr PackedLooks packed = [] {
+    PackedLooks all;
+    int32_t used = 2;
+    for (int32_t i = 0; i < ol::count(looks); i++) {
+        const auto &[variant, detail] = looks[i].variant;
+        int32_t number = detail == whole ? 1 : 0;
+        if (detail != 0 && detail != whole) {
+            number = used++;
+            all.details[number] = detail;
+        }
+        all.list[i] = {variant, static_cast<uint16_t>(places.at[i]), static_cast<uint16_t>(number)};
+    }
+    return all;
+}();
+
 } // namespace
+
+const char *VehicleLook::name() const {
+    return names.at(name_);
+}
+
+ol::VehicleVariant VehicleLook::variant() const {
+    return {.variant = variant_, .detail = packed.details[detail_]};
+}
 
 ol::List<const VehicleLook> looksOf(uint64_t model) {
     for (const LookRange &range : ranges) {
         if (range.model == model) {
-            return {&looks[range.first], range.count};
+            return {&packed.list[range.first], range.count};
         }
     }
     return {};

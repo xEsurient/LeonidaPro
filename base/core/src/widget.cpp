@@ -9,7 +9,6 @@ namespace ol {
 namespace {
 
 constexpr uint32_t outlineColor = 0x29282F;
-constexpr uint32_t offColor = 0x706F7B;
 
 uint32_t mixChannel(uint32_t from, uint32_t to, uint32_t shift, float amount) {
     const auto a = static_cast<float>((from >> shift) & 0xFFU);
@@ -35,9 +34,9 @@ void RowPainter::drawArrow(int32_t row, float distance, float width, float heigh
     shape_.drawArrow(x, y, width * size, height * size, thickness * size, colors_.arrows, 1.0);
 }
 
-void RowPainter::drawOutline(const Box &box, float radius) const {
+void RowPainter::drawOutline(const Box &box, float radius, uint32_t color) const {
     const float edge = panel_.scale * 1.6F;
-    shape_.drawRound(box.grown(edge), radius + edge, outlineColor);
+    shape_.drawRound(box.grown(edge), radius + edge, color);
 }
 
 void RowPainter::drawGradient(const Box &box, float radius, float turn) const {
@@ -67,11 +66,11 @@ void RowPainter::drawSwitch(int32_t row, bool on) const {
         .width = width,
         .height = height,
     };
-    drawOutline(box, radius);
+    drawOutline(box, radius, on ? outlineColor : colors_.details.offEdge);
     if (on) {
         drawGradient(box, radius);
     } else {
-        shape_.drawRound(box, radius, offColor);
+        shape_.drawRound(box, radius, colors_.details.off);
     }
 }
 
@@ -84,7 +83,7 @@ float RowPainter::drawChangedDot(int32_t row, float labelEnd) const {
         .width = size,
         .height = size,
     };
-    drawOutline(dot, size * 0.5F);
+    drawOutline(dot, size * 0.5F, outlineColor);
     shape_.drawRound(dot, size * 0.5F, colors_.accent);
     return dot.right();
 }
@@ -99,8 +98,9 @@ void RowPainter::drawSlider(int32_t row, float labelEnd, float fill) const {
     const float radius = height * 0.5F;
     const float width = clamp(right - labelEnd - (scale * gap), scale * shortest, scale * longest);
     const Box box = {.x = right - width, .y = middleOf(row) - radius, .width = width, .height = height};
-    drawOutline(box, radius);
-    shape_.drawRound(box, radius, trackColor(colors_.accent));
+    drawOutline(box, radius, outlineColor);
+    const uint32_t track = colors_.details.track;
+    shape_.drawRound(box, radius, track != 0 ? track : trackColor(colors_.accent));
     if (fill <= 0.0F) {
         return;
     }
@@ -126,8 +126,15 @@ void RowPainter::drawHeadingLines(int32_t row, float textWidth) const {
         return;
     }
     const Box line = {.x = left, .y = middleOf(row) - (height * 0.5F), .width = width, .height = height};
+    const ThemeDetails &details = colors_.details;
+    if (details.lineLeft != 0) {
+        gradient_.setColors({.left = details.lineLeft, .right = details.lineRight}, 1.0);
+    }
     drawGradient(line, height * 0.5F);
     drawGradient(line.moved(right - width - left, 0.0F), height * 0.5F, pi);
+    if (details.lineLeft != 0) {
+        gradient_.setColors(colors_.controls, 1.0);
+    }
 }
 
 void RowPainter::drawScrollbar(int32_t scroll, int32_t total) const {

@@ -290,7 +290,7 @@ void end() {
             left.putOnGround();
         }
         if (!isOwn) { /* not while they fly on in it */
-            Scheduler::later({.frames = timeToLeave, .cancelOnLoad = true}, [left] { left.remove(); });
+            Scheduler::later({.frames = timeToLeave}, [left] { left.remove(); });
         }
     } else if (!isOwn) {
         left.remove();
@@ -521,9 +521,16 @@ constexpr Events ufoEvents = {.playEnded = [] {
     if (step == Step::Flying) {
         saucer.takeOff();
     }
+    if (helicopter && !isOwn) { /* no other save, so it would stand there for ever. Waits until the player is back */
+        Scheduler::later({.frames = 1}, [left = helicopter] {
+            if (left != Player::current().vehicle()) {
+                left.remove();
+            }
+        });
+    }
     reset();
 }};
 
 const Feature ufoFeature = {.settings = settings, .init = reset, .frame = frame, .events = &ufoEvents, .isBusy = [] {
                                 return step != Step::None || hum.isOn();
-                            }};
+                            }, .stop = stopUfo};

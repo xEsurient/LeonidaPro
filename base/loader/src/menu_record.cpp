@@ -8,6 +8,7 @@
 
 #include "core/shared.hpp"
 #include "ol_loader/files.hpp"
+#include "ol_build.hpp"
 #include "ol_version.hpp"
 
 namespace ol::loader {
@@ -53,6 +54,14 @@ std::array<uint64_t, 3> slotsOf(const Game &game) {
     return {read(addresses::padSlot), read(addresses::acquireSlot), read(addresses::imageSlot)};
 }
 
+std::array<char, 24> namesOfThis() {
+    std::array<char, 24> names = {};
+    static_assert(sizeof version::menu < names.size());
+    TextWriter(names.data(), names.size()).append(version::menu);
+    TextWriter(names.data() + sizeof version::menu, names.size() - sizeof version::menu).append(version::build);
+    return names;
+}
+
 } // namespace
 
 MenuRecord MenuRecord::of(const Game &game, uint64_t shared) {
@@ -62,8 +71,18 @@ MenuRecord MenuRecord::of(const Game &game, uint64_t shared) {
     record.slots = slotsOf(game);
     record.shared = shared;
     record.sharedSize = sizeof(SharedBlock);
-    TextWriter(record.version.data(), record.version.size()).append(version::menu);
+    record.version = namesOfThis();
     return record;
+}
+
+const char *MenuRecord::build() const {
+    const size_t length = std::string_view(version.data()).size();
+    return length + 1 < version.size() ? version.data() + length + 1 : "";
+}
+
+bool MenuRecord::isSame() const {
+    const MenuRecord own = {.version = namesOfThis()};
+    return std::string_view(version.data()) == own.version.data() && std::string_view(build()) == own.build();
 }
 
 bool MenuRecord::isOf(const Game &game) const {

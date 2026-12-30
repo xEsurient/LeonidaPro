@@ -57,6 +57,7 @@ constexpr int32_t nothing = -1;
 int32_t wanted = nothing;
 bool isTakingBack;
 Person wantedFor;
+bool isForPlayer = true;
 uint32_t busyAt;
 uint32_t fittedFor; /* the jacket that the tie was last put on with */
 
@@ -93,10 +94,16 @@ uint32_t markOf(const ClothesPiece &jacket) {
     return jacket.id ^ jacket.style;
 }
 
-bool putOn(int32_t tie) {
-    const Clothes clothes = Player::current().clothes();
+bool isPlayer(const Person &person) {
+    return person == Person(Player::current().handle());
+}
+
+bool putOn(int32_t tie, const Person &person) {
+    const Clothes clothes = person.clothes();
     const ClothesPiece jacket = clothes.pieceIn(ClothesSlot::Jackets);
-    fittedFor = markOf(jacket);
+    if (isPlayer(person)) {
+        fittedFor = markOf(jacket);
+    }
     busyAt = pacedFrames();
     return clothes.putOn({.id = at(tie).id,
                           .slot = ClothesSlot::Neckwear,
@@ -106,8 +113,7 @@ bool putOn(int32_t tie) {
 
 void putOnWanted() {
     constexpr uint32_t mostLoadFrames = 300;
-    const Player player = Player::current();
-    if (Person(player.handle()) != wantedFor) {
+    if (!wantedFor || (isForPlayer && !isPlayer(wantedFor))) {
         wanted = nothing;
         return;
     }
@@ -128,9 +134,10 @@ void putOnWanted() {
         }
     }
     if (loan.outfit.isLoaded()) {
-        if (!putOn(wanted)) {
+        if (!putOn(wanted, wantedFor)) {
             showHelp("The game refused it.");
         }
+        loan.wearer = wantedFor;
         wanted = nothing;
     } else if (pacedFrames() - loan.start > mostLoadFrames) {
         giveBack(loan);
@@ -179,7 +186,7 @@ void refit() {
     if (markOf(jacket) != fittedFor) {
         fittedFor = markOf(jacket);
         if (worn.style != static_cast<uint32_t>(styleWith(tie, jacket))) {
-            putOn(tie);
+            putOn(tie, Person(Player::current().handle()));
         }
     }
 }
@@ -214,13 +221,18 @@ int32_t find(uint32_t id) {
 }
 
 void wear(int32_t tie) {
-    isTakingBack = false;
-    wanted = tie;
-    wantedFor = Person(Player::current().handle());
-    if (tie < 0 && !Player::current().clothes().takeOff(ClothesSlot::Neckwear)) {
+    if (!wear(tie, Person(Player::current().handle()))) {
         showHelp("The game refused it.");
     }
+}
+
+bool wear(int32_t tie, const Person &person) {
+    isTakingBack = false;
+    wanted = tie;
+    wantedFor = person;
+    isForPlayer = isPlayer(person);
     busyAt = pacedFrames();
+    return tie >= 0 || person.clothes().takeOff(ClothesSlot::Neckwear);
 }
 
 bool isWaiting() {

@@ -4,6 +4,7 @@
 #include "clothes/lent_ties.hpp"
 #include "clothes/street_list.hpp"
 #include "common/common.hpp"
+#include "common/double.hpp"
 #include "common/fixed_list.hpp"
 
 using namespace ol;
@@ -76,7 +77,7 @@ void writeRows() {
         return; /* the wardrobe uses them now */
     }
     static ClothesPiece room[mostClothesOnPerson];
-    const List<ClothesPiece> worn = clothesNow().pieces(room);
+    const List<ClothesPiece> worn = shownClothes().pieces(room);
     for (int32_t i = 0; i < shownCount; i++) {
         const ClothesPiece &piece = clothesRows::pieces[i];
         const char *const label = clothesRows::labels[i];
@@ -99,6 +100,10 @@ void choose(const Item &item) {
     const int32_t person = storyPersonNow();
     if (!isFromStreet(shownKind, person, piece.id)) {
         showHelp("Open this page again: these are for the other one.");
+        return;
+    }
+    if (isOnSomebodyElse()) { /* with the player's model, so what fits the player fits them */
+        showing::clothes(piece, false, writeRows);
         return;
     }
     if (!canChange()) {
@@ -193,17 +198,33 @@ int32_t tieNumbers[ties::count];
 bool wasWaiting;
 
 void writeTies() {
-    const uint32_t worn = clothesNow().pieceIn(ClothesSlot::Neckwear).id;
+    const uint32_t worn = shownClothes().pieceIn(ClothesSlot::Neckwear).id;
     for (int32_t i = 0; i < ties::count; i++) {
         Item &row = tieRows[i];
         row = row.icon(worn == ties::idOf(i) ? icons::check : icons::none);
     }
 }
 
+int32_t tieToShow;
+
+/* The game has to load it first, so it comes some frames later. */
+bool showTie(const Person &person) {
+    const bool isOn = person.clothes().pieceIn(ClothesSlot::Neckwear).id == ties::idOf(tieToShow);
+    wasWaiting = !isOn;
+    return ties::wear(isOn ? -1 : tieToShow, person);
+}
+
 void chooseTie(const Item &item) {
     const auto tie = item.context<int32_t>();
     if (storyPersonNow() != jason) {
         showHelp("Ties are only for Jason.");
+        return;
+    }
+    if (isOnSomebodyElse()) {
+        if (!ties::isWaiting()) {
+            tieToShow = tie;
+            showing::clothes(showTie, writeTies);
+        }
         return;
     }
     if (!canChange()) {
@@ -377,7 +398,14 @@ constexpr Setting settings[] = {
 
 Page streetClothesPage = {.title = "From people in the street", .opened = open, .keepsRows = true};
 
-const Feature streetClothesFeature = {.settings = settings, .init = init, .frame = frame, .events = &events, .isBusy = ties::isBusy};
+const Feature streetClothesFeature = {.settings = settings, .init = init, .frame = frame, .events = &events, .isBusy = ties::isBusy,
+                                      .stop = returnTies};
+
+void wearTie(int32_t tie) {
+    keptTie[0] = ties::idOf(tie);
+    isSeen = false;
+    ties::wear(tie);
+}
 
 /* The other pieces stay on, like all clothes. A tie only is there because of what the menu borrowed. */
 void returnTies() {

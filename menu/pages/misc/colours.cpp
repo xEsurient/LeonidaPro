@@ -109,6 +109,6 @@ void resetColours() {
     red = green = blue = percentRange.initial;
 }
 
-const Feature coloursFeature = {.settings = settings, .init = [] { change.reset(); }, .frame = frame};
+const Feature coloursFeature = {.settings = settings, .init = [] { change.reset(); }, .frame = frame, .stop = resetColours};
 
 const Page coloursPage = {.title = "Colours", .items = items};

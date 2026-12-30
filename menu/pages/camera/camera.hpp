@@ -6,6 +6,19 @@
 extern const ol::Page cameraMenuPage;
 extern const ol::Feature shakeFeature;
 
+/* Its two rows are on the first page of the camera. */
+namespace shaking {
+
+inline constexpr const char *names[] = {"Off", "Hand", "Drunk", nullptr};
+extern int32_t kind;
+extern int32_t amount;
+inline constexpr ol::IntRange amountRange = {.min = 1, .max = 30, .step = 1, .initial = 10};
+void stop(); /* the game starts it again as it is wanted now */
+
+inline constexpr auto needs = ol::listOf<menu::natives::cameraShake, menu::natives::cameraShaking, menu::natives::cameraStopShake>;
+
+} // namespace shaking
+
 /* Other views on the player: free, from above, around them and from the front. */
 extern const ol::Page cameraPage;
 extern const ol::Feature cameraFeature;
@@ -37,7 +50,6 @@ inline constexpr auto cameraHookNeeds =
     ol::listOf<menu::addresses::gameCamera, menu::addresses::gameCameraClass, menu::values::gameCameraView>;
 
 /* Field of view, first person and the camera behind vehicles */
-extern const ol::Page playerCameraPage;
 extern const ol::Feature playerCameraFeature;
 
 /* Without the slow-motion view of a crash. */

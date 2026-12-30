@@ -7,6 +7,8 @@
 
 namespace ol {
 
+struct Texture; /* see menu.hpp */
+
 /* Where a part goes. The game has many more: these are the ones that a player may want to change. */
 enum class PartSlot : uint32_t {
     None = 0,
@@ -170,5 +172,8 @@ List<VehiclePart> partsIn(List<const PartSlot> slots, List<VehiclePart> room);
 /* In the player's language when the game has it, or else in English, or nullptr: many parts have no name. Do not keep
  * it, like any gameText. */
 const char *nameOf(const VehiclePart &part);
+
+/* What the game's shops show for it, or one without a name: many parts have none. */
+Texture pictureOf(const VehiclePart &part);
 
 } // namespace ol

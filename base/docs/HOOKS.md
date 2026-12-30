@@ -4,9 +4,12 @@ What is known about the addresses in `base/offsets/01.003.001.json`, and how to 
 another version. The files of the other versions have the same names. Byte patterns were found exactly
 once in both 01.002.001 and 01.003.001. `??` stands for any byte. Facts marked *guess* come from reading the code only.
 
-## Frame: `frame_hook`, `second_frame_hook`
+## Frame, not used now
 
-The call to `lock_acquire` inside the native `player_handle` (`0x6f98eb0`; `0x707c1d0` in 01.002.001).
+Versions before 1.52 hooked these two calls in the code of the game. The menu now works from the controller hook, so
+their addresses are only here: `0x6f98edb` and `0x6e7eb51` (`0x707c1fb` and `0x6f5d311` in 01.002.001).
+
+The call to `0x401040` (`0x401050`) inside the native `player_handle` (`0x6f98eb0`; `0x707c1d0` in 01.002.001).
 
 - The native reads the player from `player_ped`, calls `0xb40400(entity, &out, 2)` for its handle and
   returns zeros without a player.

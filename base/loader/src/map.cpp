@@ -10,6 +10,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <sys/mman.h>
@@ -19,17 +20,18 @@
 
 #include "core/host.hpp"
 #include "core_image.hpp"
+#include "ol_loader/banners.hpp"
 #include "ol_loader/direct_memory.hpp"
 #include "ol_loader/errand.hpp"
 #include "ol_loader/files.hpp"
 #include "ol_loader/log.hpp"
+#include "ol_loader/own_look.hpp"
 #include "ol_loader/relocations.hpp"
 #include "ol_loader/strays.hpp"
 #include "ol_loader/stub.hpp"
 #include "ol_loader/system_memory.hpp"
 #include "ol_loader/verify.hpp"
 #include "ol_version.hpp"
-#include "ui_images.hpp"
 
 namespace ol::loader {
 
@@ -38,9 +40,7 @@ namespace {
 /* The game has 3.4 to 4 MB left for this, depending on its version. Some of it stays free, for the settings file and
  * for the game. */
 constexpr size_t mostMemory = 0x350000;
-static_assert(image::memorySize + sizeof(Host) + sizeof(SharedBlock) + sizeof artwork::headerData +
-                      sizeof artwork::footerData <
-                  mostMemory,
+static_assert(image::memorySize + sizeof(Host) + sizeof(SharedBlock) + bannerRoom < mostMemory,
               "the menu needs more memory than the game has: make its arrays or images smaller");
 
 /* Gives out parts of the region one after the other. */
@@ -69,22 +69,27 @@ struct Layout {
     size_t version;
     size_t title;
     size_t shared;
-    size_t header;
-    size_t footer;
+    size_t pictures;
+    size_t picturesSize;
     size_t size;
 
-    static Layout of(const Game &game) {
+    static Layout of(const Game &game, size_t ownHeaderSize) {
         RegionPlan plan(image::memorySize);
         Layout at = {};
         at.host = plan.reserve(sizeof(Host));
         at.version = plan.reserve(std::strlen(game.build->version) + 1);
         at.title = plan.reserve(game.title.size() + 1);
         at.shared = plan.reserve(sizeof(SharedBlock));
-        at.header = plan.reserve(sizeof artwork::headerData);
-        at.footer = plan.reserve(sizeof artwork::footerData);
+        at.picturesSize = roomWith(ownHeaderSize);
+        at.pictures = plan.reserve(at.picturesSize);
         at.size = plan.pages();
         return at;
     }
+
+    /* What a header of the player may take. */
+    static size_t mostInOwnHeader(const Game &game) { return mostMemory - of(game, 0).pictures - footerRoom; }
+
+    [[nodiscard]] size_t ownRoom() const { return picturesSize - footerRoom; }
 };
 
 /* The routines that the menu's hooks lead to first, and the slots that get their addresses. */
@@ -106,6 +111,7 @@ struct Plan {
     Layout at;
     Slots slots;
     std::string settings;
+    OwnLook own;
     uint64_t clock;
     uint64_t queryMemory;    /* or 0 */
     uint64_t describeMemory; /* or 0 */
@@ -195,10 +201,21 @@ std::unique_ptr<Host> hostFor(const Game &game, const Plan &plan, uint64_t regio
     host->clock = reinterpret_cast<uint64_t (*)()>(plan.clock);
     host->queryMemory = reinterpret_cast<decltype(host->queryMemory)>(plan.queryMemory);
     host->describeMemory = reinterpret_cast<decltype(host->describeMemory)>(plan.describeMemory);
-    host->header = artwork::header;
-    host->header.data = reinterpret_cast<const uint8_t *>(region + at.header);
-    host->footer = artwork::footer;
-    host->footer.data = reinterpret_cast<const uint8_t *>(region + at.footer);
+    for (int32_t i = 0; i < bannerCount; i++) {
+        host->headers[i] = artwork::headers[i];
+        host->footers[i] = artwork::footers[i];
+        host->headers[i].data = reinterpret_cast<const uint8_t *>(region + at.pictures);
+        host->footers[i].data = reinterpret_cast<const uint8_t *>(footerPlace(region + at.pictures, at.picturesSize, i));
+    }
+    host->ownThemeCount = static_cast<int32_t>(std::min(plan.own.themes.size(), std::size(host->ownThemes)));
+    std::copy_n(plan.own.themes.begin(), host->ownThemeCount, host->ownThemes);
+    if (!plan.own.header.empty()) {
+        host->ownHeader = {.data = reinterpret_cast<const uint8_t *>(region + at.pictures),
+                           .size = static_cast<uint32_t>(at.ownRoom()),
+                           .width = OwnLook::headerWidth,
+                           .height = OwnLook::headerHeight};
+    }
+    plan.own.problem.copy(host->ownLookProblem, sizeof host->ownLookProblem - 1);
     host->gameVersion = reinterpret_cast<const char *>(region + at.version);
     host->gameTitle = reinterpret_cast<const char *>(region + at.title);
     host->shared = reinterpret_cast<SharedBlock *>(region + at.shared);
@@ -225,14 +242,22 @@ std::vector<uint8_t> regionFor(const Game &game, Plan &plan, uint64_t region) {
     shared->magic = SharedBlock::expectedMagic;
     shared->leave.region = region;
     shared->leave.size = at.size;
+    constexpr int32_t firstBanner = 0; /* until the core asks for another one */
+    shared->banner = {.room = region + at.pictures,
+                      .size = static_cast<uint32_t>(at.picturesSize),
+                      .wanted = firstBanner,
+                      .there = firstBanner,
+                      .ownRoom = plan.own.header.empty() ? 0 : static_cast<uint32_t>(at.ownRoom()),
+                      .isOwnGone = 0};
     /* The core reads them once, before it saves its own there. */
     std::ranges::copy(plan.settings, shared->settings);
     put(bytes, at.host, *hostFor(game, plan, region));
     put(bytes, at.version, std::string(game.build->version));
     put(bytes, at.title, game.title);
     put(bytes, at.shared, *shared);
-    put(bytes, at.header, artwork::headerData);
-    put(bytes, at.footer, artwork::footerData);
+    std::ranges::copy(pictureBytes(artwork::headers[firstBanner]), bytes.begin() + static_cast<ptrdiff_t>(at.pictures));
+    std::ranges::copy(pictureBytes(artwork::footers[firstBanner]),
+                      bytes.begin() + static_cast<ptrdiff_t>(footerPlace(at.pictures, at.picturesSize, firstBanner)));
     put(bytes, image::bootHost, region + at.host); /* with this, the core starts on the first call */
     return bytes;
 }
@@ -314,12 +339,12 @@ LoadedMenu loadMenu(const Game &game) {
         log("map: something the loader needs is missing; nothing was changed");
         return {.result = LoadResult::NotTried};
     }
-    Plan plan = {.at = {}, .slots = *slots, .settings = readFile(files::settings).value_or(""),
+    Plan plan = {.at = {}, .slots = *slots, .settings = readFile(files::settings).value_or(""), .own = readOwnLook(files::folder, Layout::mostInOwnHeader(game)),
                  .clock = game.process.systemFunction("sceKernelGetProcessTime"),
                  .queryMemory = game.process.systemFunction("sceKernelQueryMemoryProtection"),
                  .describeMemory = game.process.systemFunction("sceKernelVirtualQuery")};
     plan.settings.resize(std::min(plan.settings.size(), size_t{SharedBlock::settingsCapacity}));
-    plan.at = Layout::of(game);
+    plan.at = Layout::of(game, plan.own.header.size());
     if (plan.clock == 0) {
         log("map: sceKernelGetProcessTime not found, and without a clock the menu cannot tell a pause");
         return {.result = LoadResult::NotTried};
@@ -358,6 +383,7 @@ LoadedMenu loadMenu(const Game &game) {
     }
     log("map: core at ", Hex{memory.region}, ", settings ", plan.settings.size(), " bytes; controller, render and image hooks in place");
     LoadedMenu menu = {.result = LoadResult::Loaded, .shared = memory.region + plan.at.shared};
+    menu.ownHeader = std::move(plan.own.header);
     menu.place = {.region = memory.region, .size = plan.at.size, .shared = menu.shared,
                   .leave = menu.shared + offsetof(SharedBlock, leave), .settings = menu.shared + offsetof(SharedBlock, settingsSequence),
                   .settingsCapacity = SharedBlock::settingsCapacity, .slots = {}};

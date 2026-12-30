@@ -43,7 +43,9 @@ constexpr bool isBusy(InstallStage stage) {
 
 InstallState installState();
 
-/* Asks the loader for it. Ask the player first. Returns false while an earlier one is still on its way. */
-bool installVersion(int32_t version);
+/* Asks the loader for it. Ask the player first. Once the new version runs, it also updates the copies that storedCopy() told
+ * about, so that the next start has it: tell the player that too. With `keepsFile`, there is one as /data/<id>/<name>.elf as
+ * well. Returns false while an earlier one is still on its way. */
+bool installVersion(int32_t version, bool keepsFile = false);
 
 } // namespace ol

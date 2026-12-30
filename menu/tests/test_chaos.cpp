@@ -168,7 +168,6 @@ void begin() {
 void openToys() {
     test::openMenu();
     CHECK(test::choose("Chaos"));
-    CHECK(test::choose("Chaos toys"));
 }
 
 void openZombies() {
@@ -340,7 +339,7 @@ TEST(notEverybodyFightsAtOnce) {
     }
     CHECK(most <= 4);
     CHECK_EQUAL(fighting(), 10);
-    backToMain();
+    test::press(buttons::circle);
     CHECK(test::choose("Turn everything off"));
     test::frames(3);
     CHECK_EQUAL(fighting(), 0);
@@ -490,7 +489,6 @@ TEST(chaosIsGreyWithoutItsNatives) {
     CHECK(test::choose("Lightning storm"));
     test::frames(200);
     CHECK_EQUAL(blasts.size(), 0U);
-    test::press(buttons::circle);
     CHECK(test::choose("Zombies"));
     CHECK(test::choose("Zombies"));
     test::frames(200);

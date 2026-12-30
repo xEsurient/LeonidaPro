@@ -342,6 +342,38 @@ void Shape::drawArrow(float x, float y, float width, float height, float thickne
     graphics_.call("endFill");
 }
 
+void Shape::drawCheck(float x, float y, float size, float thickness, uint32_t color) const {
+    constexpr float along[][2] = {{-0.4F, 0.03F}, {-0.11F, 0.34F}, {0.43F, -0.34F}};
+    const float half = thickness * 0.72F; /* up and down, as the lines are slanted */
+    graphics_.call("beginFill", color, 1.0);
+    for (int32_t i = 0; i < 6; i++) {
+        const auto &[right, down] = along[i < 3 ? i : 5 - i];
+        graphics_.call(i == 0 ? "moveTo" : "lineTo", x + (right * size), y + (down * size) + (i < 3 ? -half : half));
+    }
+    graphics_.call("endFill");
+}
+
+/* Around the outside and back along the inside, with round corners of short straight lines. */
+void Shape::drawFrame(const Box &box, float radius, float thickness, uint32_t color, double alpha) const {
+    constexpr int32_t lines = 5; /* of a corner */
+    graphics_.call("beginFill", color, alpha);
+    bool isFirst = true;
+    for (int32_t side = 0; side < 2; side++) {
+        const Box edge = side == 0 ? box : box.grown(-thickness);
+        const float round = side == 0 ? radius : (radius > thickness ? radius - thickness : 0.0F);
+        for (int32_t i = 0; i <= 4 * (lines + 1); i++) {
+            const int32_t step = (side == 0 ? i : (4 * (lines + 1)) - i) % (4 * (lines + 1));
+            const int32_t corner = step / (lines + 1); /* clockwise from the top right one */
+            const float angle = (static_cast<float>(corner) + (static_cast<float>(step % (lines + 1)) / lines)) * 90.0F * degree;
+            const float x = corner < 2 ? edge.right() - round : edge.x + round;
+            const float y = corner == 1 || corner == 2 ? edge.bottom() - round : edge.y + round;
+            graphics_.call(isFirst ? "moveTo" : "lineTo", x + (sin(angle) * round), y - (cos(angle) * round));
+            isFirst = false;
+        }
+    }
+    graphics_.call("endFill");
+}
+
 bool MaskedLayer::create(const Object &parent) {
     if (!Object::create("flash.display.Sprite") || !parent.addChild(*this) || !mask_.create(parent)) {
         return false;

@@ -3,6 +3,7 @@
 #include "common/common.hpp"
 #include "items/giving.hpp"
 #include "items/ground.hpp"
+#include "items/item_model.hpp"
 
 using namespace ol;
 
@@ -71,6 +72,10 @@ const char *gameNameOf(const CatalogEntry &entry) {
     return nameOf(ClothesPiece{.id = static_cast<uint32_t>(entry.id)}); /* the same for every item that is no garment */
 }
 
+Texture pictureOfRow(const Item &item) {
+    return itemPicture(static_cast<ItemId>(item.context<CatalogEntry>().id));
+}
+
 constexpr Item amountItem = Choice("How many", amount, amountNames).withoutPosition().about("When there is no room for all, you get as many as fit.");
 
 void putDown(const CatalogEntry &entry) {
@@ -88,6 +93,7 @@ void fillList(Page &page, void (*chosen)(const CatalogEntry &entry), const Offse
         .needs = needed,
         .above = &amountItem,
         .gameNameOf = gameNameOf,
+        .pictureOf = pictureOfRow,
     };
     catalog.open(page);
 }
@@ -135,11 +141,12 @@ constexpr Item items[] = {
         .about("Stand next to a car: the game hands it to you there. Drugs and jewelry go in it.")
         .needs(needs<Inventory::itemNeeds, Gun::partNeeds>),
     Action("Take away the stuck stash bag", clearBag)
+        .icon(icons::cross)
         .about("For the bag that version 1.28 gave, which nobody sees.")
         .needs(needs<Inventory::itemNeeds, Gun::partNeeds>),
     Section("On the ground"),
-    Submenu("Put an item on the ground", groundPage).about("Walk up to it to get it. Items without a look of their own lie there as a bag."),
-    Action("Take away what lies there", ground::clear),
+    Submenu("Put an item on the ground", groundPage).icon(icons::arrowDown).about("Walk up to it to get it. Items without a look of their own lie there as a bag."),
+    Action("Take away what lies there", ground::clear).icon(icons::cross),
 };
 
 } // namespace

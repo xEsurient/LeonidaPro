@@ -312,8 +312,8 @@ TEST(stopsWhenTheGameDoesNotCount) {
 TEST(theRangePageAsksBeforeEverything) {
     startGame();
     test::openMenu();
-    CHECK(test::choose("Weapons"));
-    CHECK(test::choose("Gold medals"));
+    CHECK(test::choose("Missions"));
+    CHECK(test::choose("Gold medals at the shooting ranges"));
     CHECK(test::choose("Win every gold medal"));
     test::frames(60);
     CHECK_EQUAL(begun.size(), 0U);
@@ -344,8 +344,8 @@ TEST(anotherSaveGetsNoMedalsAndNoSecondPress) {
 
     startGame();
     test::openMenu();
-    CHECK(test::choose("Weapons"));
-    CHECK(test::choose("Gold medals"));
+    CHECK(test::choose("Missions"));
+    CHECK(test::choose("Gold medals at the shooting ranges"));
     CHECK(test::choose("Win every gold medal"));
     loadASave();
     test::openMenu(); /* on the same page */
@@ -355,12 +355,22 @@ TEST(anotherSaveGetsNoMedalsAndNoSecondPress) {
     CHECK(Winner::one().isOn());
 }
 
+TEST(turningEverythingOffEndsTheRounds) {
+    startGame();
+    Winner::one().start(-1, ranges::allRounds);
+    test::frames(20);
+    CHECK(Winner::one().isOn());
+    test::openMenu();
+    CHECK(test::choose("Turn everything off"));
+    CHECK(!Winner::one().isOn());
+}
+
 TEST(goldAtOneCourseAsksFirst) {
     for (const char *const row : {"Win one gold here", "Win all gold here"}) {
         startGame();
         test::openMenu();
-        CHECK(test::choose("Weapons"));
-        CHECK(test::choose("Gold medals"));
+        CHECK(test::choose("Missions"));
+        CHECK(test::choose("Gold medals at the shooting ranges"));
         CHECK(test::choose(row));
         test::frames(20);
         CHECK_EQUAL(begun.size(), 0U);

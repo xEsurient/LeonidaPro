@@ -77,7 +77,7 @@ using MinimapZoom = test::Recorded<menu::natives::minimapZoom>;
 
 void openHudPage() {
     test::openMenu();
-    CHECK(test::choose("Display and sound"));
+    CHECK(test::choose("Display"));
     CHECK(test::choose("HUD and map"));
 }
 

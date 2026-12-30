@@ -136,7 +136,7 @@ TEST(marksWhatWasFound) {
     test::putRest(needs<Player::teleportNeeds>);
     fillFinds();
     test::openMenu();
-    CHECK(test::choose("Teleport"));
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Check marks"));
     CHECK(test::choose("Update the check marks"));
     test::frames(2);
@@ -307,6 +307,7 @@ TEST(tellsWhatIsNotInTheGamesList) {
 
     fillForUnlock(mark);
     test::openMenu();
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Unlock collectibles"));
     CHECK(test::choose("Unlock every list"));
     CHECK(test::choose("Unlock every list"));
@@ -339,6 +340,7 @@ TEST(unlocksOneAndThenEverything) {
     test::start("unlock_shows_each=0");
     fillForUnlock(mark);
     test::openMenu();
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Unlock collectibles"));
     CHECK(test::choose("Unlock the next one"));
     const int32_t first = marks;
@@ -360,9 +362,11 @@ TEST(turningEverythingOffEndsTheUnlocking) {
     test::start("unlock_shows_each=1");
     fillForUnlock(mark);
     test::openMenu();
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Unlock collectibles"));
     CHECK(test::choose("Unlock every list"));
     CHECK(test::choose("Unlock every list"));
+    test::press(buttons::circle);
     test::press(buttons::circle);
     CHECK(test::choose("Turn everything off"));
     const int32_t before = marks;
@@ -379,6 +383,7 @@ TEST(stopsAtTheFirstThatFails) {
     fillForUnlock(mark);
     isStubborn = true;
     test::openMenu();
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Unlock collectibles"));
     CHECK(test::choose("Unlock every list"));
     CHECK(test::choose("Unlock every list"));
@@ -530,7 +535,7 @@ void fillTags(int32_t found) {
 
 std::string newMarks() {
     test::openMenu();
-    CHECK(test::choose("Teleport"));
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Check marks"));
     CHECK(test::choose("Update the check marks"));
     test::frames(2);
@@ -635,6 +640,7 @@ TEST(unlocksAWholeKind) {
     test::start("unlock_shows_each=0");
     fillTags(2);
     test::openMenu();
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Unlock collectibles"));
     CHECK(test::choose("Unlock every list"));
     CHECK(test::choose("Unlock every list"));
@@ -746,6 +752,7 @@ TEST(givesTheMeteoritesThatCountAsFound) {
     fillShop(SaleKind::Meteorite, 60);
     shop.has[0x11fc3a9d] = 5; /* picked up themselves */
     test::openMenu();
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Unlock collectibles"));
     CHECK(test::choose("Give me the meteorites"));
     play(900);
@@ -762,6 +769,7 @@ TEST(fillsTheRoomThereIsForMeteorites) {
     const int32_t all = fillShop(SaleKind::Meteorite, 1000);
     shop.room = 99;
     test::openMenu();
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Unlock collectibles"));
     CHECK(test::choose("Give me the meteorites"));
     play(1500);
@@ -781,6 +789,7 @@ TEST(aSoldTreasureIsNotGivenAgain) {
     CHECK_EQUAL(countFinds().found, 41);
     CHECK_EQUAL(countFinds().sold, 40);
     test::openMenu();
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Unlock collectibles"));
     CHECK(test::choose("Give me Kenton's treasures"));
     play(300);
@@ -791,6 +800,7 @@ TEST(givesEachTreasureOnce) {
     test::start("");
     const int32_t all = fillShop(SaleKind::Treasure, 1000);
     test::openMenu();
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Unlock collectibles"));
     CHECK(test::choose("Give me Kenton's treasures"));
     play(1500);
@@ -803,6 +813,7 @@ TEST(unlockingAlsoGivesTheItem) {
     test::start("unlock_shows_each=0");
     const int32_t all = fillShop(SaleKind::Doubloon, 10);
     test::openMenu();
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Unlock collectibles"));
     CHECK(test::choose("Unlock every list"));
     CHECK(test::choose("Unlock every list"));
@@ -818,6 +829,7 @@ TEST(aCardWithTwoPinsCountsOnce) {
     test::start("");
     fillShop(SaleKind::Card, 1000);
     test::openMenu();
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Unlock collectibles"));
     bool seesManatees = false;
     bool seesHookers = false;
@@ -1047,6 +1059,7 @@ void checkClothes(int32_t first, int32_t end) {
 
 void openUnlockPage() {
     test::openMenu();
+    CHECK(test::choose("Collectibles"));
     CHECK(test::choose("Unlock collectibles"));
 }
 

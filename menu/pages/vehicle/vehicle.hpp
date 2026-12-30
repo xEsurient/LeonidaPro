@@ -26,3 +26,6 @@ uint32_t iconOf(ol::VehicleKind kind);
  * Without a look, the game picks one. */
 void spawnVehicle(ol::VehicleModel model, ol::List<const ol::VehiclePart> parts = {},
                   const ol::VehicleVariant &look = {}, const HandlingPreset &preset = {});
+
+/* How far from the player it is made. */
+float distanceOf(ol::VehicleModel model);

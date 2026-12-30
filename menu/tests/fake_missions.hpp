@@ -25,7 +25,15 @@ class FakeMissions {
         uint32_t record;
         uint32_t unknown[7];
         float start[3];
+        uint8_t unknown2[0x44];
+        const void *const *conditions;
+        uint16_t conditionCount;
     };
+
+    static_assert(offsetof(Script, conditions) == 0x80);
+
+    static constexpr uint32_t jason = 0x257e5bac;
+    static constexpr uint32_t lucia = 0x2fe5af54;
 
     FakeMissions() { update(); }
 
@@ -43,6 +51,9 @@ class FakeMissions {
             .record = record,
             .unknown = {},
             .start = {start.x, start.y, start.z},
+            .unknown2 = {},
+            .conditions = nullptr,
+            .conditionCount = 0,
         });
         known_.slots[scriptOf(record)] = {.key = scriptOf(record), .pointer = &scripts_.back()};
         update();
@@ -80,6 +91,24 @@ class FakeMissions {
         update();
     }
 
+    /* The mission added last only starts in these hours, with one of these characters. */
+    void need(int32_t fromHour, int32_t untilHour, const std::vector<uint32_t> &names) {
+        const Hours hours = {.kind = &hoursClass_, .unknown = 4, .from = fromHour, .until = untilHour, .rest = {}};
+        hours_.push_back(hours);
+        for (const uint32_t name : names) {
+            characters_.push_back({.name = name, .use = 1});
+        }
+        who_ = {.kind = &whoClass_,
+                .unknown = 4,
+                .count = static_cast<uint32_t>(characters_.size()),
+                .list = characters_.data()};
+        conditions_ = {&otherClass_, &hours_.back(), &who_};
+        scripts_.back().conditions = conditions_.data();
+        scripts_.back().conditionCount = static_cast<uint16_t>(conditions_.size());
+        ol::test::put(menu::addresses::missionHoursClass, &hoursClass_);
+        ol::test::put(menu::addresses::missionWhoClass, &whoClass_);
+    }
+
     [[nodiscard]] int32_t locks() const { return lock_; }
 
   private:
@@ -89,6 +118,26 @@ class FakeMissions {
         const uint32_t *parent;
         uint32_t flags;
         uint32_t unknown2[0x2d];
+    };
+
+    struct Hours {
+        const void *kind;
+        uint32_t unknown;
+        int32_t from;
+        int32_t until;
+        uint32_t rest[3];
+    };
+
+    struct Character {
+        uint32_t name;
+        uint32_t use;
+    };
+
+    struct Who {
+        const void *kind;
+        uint64_t unknown;
+        uint32_t count;
+        const Character *list;
     };
 
     struct Pointer {
@@ -191,4 +240,11 @@ class FakeMissions {
     Catalogue catalogue_ = {};
     const Catalogue *cataloguePointer_ = &catalogue_;
     int32_t lock_ = 0;
+    uint64_t hoursClass_ = 0;
+    uint64_t whoClass_ = 0;
+    uint64_t otherClass_[4] = {};
+    std::deque<Hours> hours_;
+    std::vector<Character> characters_;
+    Who who_ = {};
+    std::vector<const void *> conditions_;
 };

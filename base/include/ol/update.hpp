@@ -54,6 +54,20 @@ inline TextWriter &appendVersion(TextWriter &out, int32_t number) {
     return out.append(number / each / each, '.', number / each % each, '.', number % each);
 }
 
+/* Whether the build ID is that of a commit, as every release has it. A build from a computer has another one, such as
+ * "local" or one with -changed, and can be older or newer than the release with the same version. */
+constexpr bool isReleaseBuild(const char *build) {
+    constexpr int32_t shortest = 7;
+    int32_t length = 0;
+    for (; build[length] != '\0'; length++) {
+        const char letter = build[length];
+        if (!(letter >= '0' && letter <= '9') && !(letter >= 'a' && letter <= 'f')) {
+            return false;
+        }
+    }
+    return length >= shortest;
+}
+
 /* As a number, or one of `newest`. */
 int32_t newestVersion();
 

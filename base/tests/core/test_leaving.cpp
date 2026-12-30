@@ -76,12 +76,19 @@ TEST(staysUntilItIsAskedToLeave) {
 }
 
 TEST(theFeaturesStopFirst) {
+    static int32_t stopped;
+    stopped = 0;
+    test::plainFeature.stop = [] { stopped++; };
+    test::usePlainSwitch(true);
     start();
     box().isAsked = 1;
     test::frame();
     CHECK(box().stage == Stage::Leaving);
     CHECK_EQUAL(stops, 1);
+    CHECK_EQUAL(stopped, 1);
     CHECK_EQUAL(leftHud, 0);
+    test::plainFeature.stop = nullptr;
+    test::usePlainSwitch(false);
 
     test::frameCalls = 0;
     test::frames(30);
@@ -104,6 +111,20 @@ TEST(leavesNothingInTheHud) {
     CHECK_EQUAL(test::game.blurRequests, 0);
     CHECK_EQUAL(fake::textureReleases, fake::textureRequests);
     test::useShortcuts(false);
+}
+
+TEST(thePreciseDesignLeavesNothingInTheHudEither) {
+    start();
+    config.theme.design = static_cast<int32_t>(MenuDesign::Precise);
+    test::openMenu();
+    test::choose("Pictures");
+    test::frames(3);
+    CHECK(test::shows("Nothing is on"));
+    leave();
+    CHECK(box().stage == Stage::Gone);
+    CHECK_EQUAL(objectsInHud(), 0);
+    CHECK_EQUAL(fakeGfx.keptValues, 0);
+    CHECK_EQUAL(fake::textureReleases, fake::textureRequests);
 }
 
 /* The engine leads to the values of the menu from its own memory. */
@@ -266,14 +287,6 @@ TEST(aLoadingScreenIsNotCounted) {
     test::frames(enough);
     CHECK(box().stage == Stage::Gone);
     CHECK_EQUAL(box().pointersLeft, 0U);
-}
-
-TEST(aHookInTheCodeOfTheGameIsToldOf) {
-    start();
-    test::game.host.shared->codeHooks.requests[0].state = CodeHookBox::State::Installed;
-    leave();
-    CHECK(box().pointersLeft > 0);
-    test::game.host.shared->codeHooks.requests[0].state = CodeHookBox::State::Free;
 }
 
 TEST(aThreadOnAVisitIsCounted) {

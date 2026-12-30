@@ -1,8 +1,9 @@
 #pragma once
 
-#include "core/code_hook_box.hpp"
+#include "core/banner_box.hpp"
 #include "core/install_box.hpp"
 #include "core/music_box.hpp"
+#include "core/store_box.hpp"
 #include "ol/text.hpp"
 #include "ol/types.hpp"
 
@@ -55,13 +56,14 @@ struct SharedBlock {
     volatile int32_t fanSpeed; /* in percent, 0 while not known */
     volatile int32_t newestVersion; /* of the menu, see ol/update.hpp */
     MusicBox music;
-    CodeHookBox codeHooks;
     /* For the loader's log, to tell where the menu stands still. */
     volatile uint32_t controllerCalls;
     volatile uint32_t ticksStarted;
     volatile uint32_t ticksDone;
     LeaveBox leave;
     InstallBox install;
+    StoreBox store;
+    BannerBox banner;
 
     void log(const char *message);
     /* `write` returns the length of what it wrote. */

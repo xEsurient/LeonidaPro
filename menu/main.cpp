@@ -3,9 +3,11 @@
 #include "chaos/chaos.hpp"
 #include "clothes/clothes.hpp"
 #include "common/common.hpp"
+#include "common/double.hpp"
 #include "common/second_press.hpp"
 #include "fitness/fitness.hpp"
 #include "items/ground.hpp"
+#include "items/item_model.hpp"
 #include "items/items.hpp"
 #include "misc/frame_rate.hpp"
 #include "misc/minimap_shape.hpp"
@@ -20,6 +22,7 @@
 #include "radio/radio_options.hpp"
 #include "radio/radio_page.hpp"
 #include "settings/settings.hpp"
+#include "teleport/collectibles.hpp"
 #include "teleport/teleport.hpp"
 #include "teleport/unlock.hpp"
 #include "vehicle/garage.hpp"
@@ -28,12 +31,16 @@
 #include "vehicle/stance.hpp"
 #include "vehicle/vehicle.hpp"
 #include "weapons/drop.hpp"
+#include "weapons/esp.hpp"
+#include "weapons/loadouts.hpp"
 #include "weapons/ranges.hpp"
 #include "weapons/recoil.hpp"
+#include "weapons/row_weapon.hpp"
 #include "weapons/weapons.hpp"
 #include "world/density.hpp"
 #include "world/secrets.hpp"
 #include "world/snow.hpp"
+#include "world/wind.hpp"
 #include "world/world.hpp"
 #include "player/moves.hpp"
 #include "player/powers.hpp"
@@ -47,87 +54,43 @@ using namespace ol;
 
 namespace {
 
-/* Their switches change the game. */
-const Feature *const switches[] = {&playerFeature, &weaponsFeature, &vehicleFeature, &worldFeature,
-                                   &fitnessFeature, &movesFeature, &secretsFeature, &aimbotFeature,
-                                   &recoilFeature, &snowFeature, &peopleFeature, &radioFeature,
-                                   &handlingFeature};
-
-/* These only change how it looks, so they come back after a load. */
-const Feature *const viewSwitches[] = {&playerCameraFeature, &crashCameraFeature, &frameRateFeature,
-                                       &cleanPictureFeature, &hudFeature, &areaNamesFeature};
-
-/* Only the variables, so this also works before play has begun. */
-void turnSwitchesOff() {
-    for (const Feature *const feature : switches) {
-        turnOff(*feature);
-    }
-    stopExplosiveShots(); /* a choice and no switch */
-    forgetBodies();       /* numbers that would be written over those of the save */
-}
-
-void turnAllOff() {
-    turnSwitchesOff();
-    for (const Feature *const feature : viewSwitches) {
-        turnOff(*feature);
-    }
-    resetPicture(); /* these three have numbers and choices */
-    resetColours();
-    resetMinimap();
-    stopChaos();
-    stopScreenEffect();
-    giveWeatherBack();
-    stopFlying();
-    moves::stop();
-    powers::stop();
-    stopUfo();
-    stopAutoDrive();
-    stopHandling();
-    turnVehicleDevicesOff();
-    hasConvoy = false;
-    changeConvoy();
-    resetCamera();
-    returnTies();
-    stopEveryCar();
-    snowfall = 0;
-    trafficPercent = densityRange.max;
-    peoplePercent = densityRange.max;
-    stopTeleportHelpers();
-    stopWayToMission();
-    stopUnlocking();
-}
-
+/* First what is used most, then the world around the player, and at the end the menu itself. Up from the first row leads to the
+ * last one. */
 constexpr Item items[] = {
-    Submenu("Player", playerPage).icon(icons::person),
-    Submenu("Fitness and relationship", fitnessPage).icon(icons::heart),
-    Submenu("Clothes and looks", clothesPage).icon(icons::hanger),
-    Submenu("Money", moneyPage).icon(icons::moneyBox),
-    Submenu("Weapons", weaponsPage).icon(icons::gun),
-    Submenu("Items", itemsPage).icon(icons::backpack),
-    Submenu("Vehicles", vehiclePage).icon(icons::car),
-    Submenu("Teleport", teleportPage).icon(icons::pin),
-    Submenu("Unlock collectibles", unlockPage)
-        .icon(icons::lock)
-        .about("The game marks them as found, and you stay where you are. Cannot be undone."),
+    Submenu("Player", playerPage).icon(icons::person).about("The fitness and relationship of Lucia and Jason, health, police, moves and powers."),
+    Submenu("Weapons", weaponsPage).icon(icons::gun).about("Get weapons, endless ammo, aimbot, no recoil, and marks on people and vehicles."),
+    Submenu("Vehicles", vehiclePage).icon(icons::car).about("Get a vehicle, the garage, repairs, driving, the UFO, and all that can be changed."),
+    Submenu("Teleport", teleportPage).icon(icons::pin).about("To the waypoint, to any place in the lists, to places of your own, and back."),
+    Submenu("Collectibles", collectiblesPage)
+        .icon(icons::cards)
+        .about("Go to them one after the other, scan them, see what is left, or unlock them."),
     Submenu("Missions", missionsPage)
         .icon(icons::trophy)
-        .about("Which are open, done or locked, and the way to their start."),
-    Submenu("People", peoplePage).icon(icons::people),
-    Submenu("World", worldPage).icon(icons::umbrella),
-    Submenu("Chaos", chaosPage).icon(icons::bomb),
-    Submenu("Camera", cameraMenuPage).icon(icons::cctv),
-    Submenu("Display and sound", miscPage).icon(icons::screen).about("60 FPS, resolution, the picture, the HUD and minimap, the overlay and the radio."),
+        .about("Which are open, done or locked, and the way to their start. Also gold medals and help for some jobs."),
+    Submenu("Money", moneyPage).icon(icons::moneyBox).about("Add cash or money in the bank, or take it away."),
+    Submenu("Items", itemsPage).icon(icons::backpack).about("Get anything for the backpack, or put it on the ground."),
+    Submenu("Clothes and looks", clothesPage).icon(icons::hanger).about("Clothes, hair, tattoos, saved outfits, and the shape of the body."),
+    Submenu("People", peoplePage).icon(icons::people).about("Bodyguards, and any person or animal of the game."),
+    Submenu("World", worldPage).icon(icons::umbrella).about("Weather, snow, time, slow motion, traffic, locked doors, safe codes and the whole map."),
+    Submenu("Chaos", chaosPage).icon(icons::bomb).about("Zombies, explosions, lightning, riots and more. It waits while you are on a mission."),
+    Submenu("Camera", cameraMenuPage).icon(icons::cctv).about("Field of view, first person, free camera, from above and around you."),
+    Submenu("Display", miscPage)
+        .id("display_and_sound")
+        .icon(icons::screen)
+        .about("60 FPS, resolution, the picture, the HUD and minimap, and the overlay."),
+    Submenu("Radio", radioPage).icon(icons::disc).about("Choose a station or a song, on foot and in every vehicle."),
     Submenu("Quick access", quickAccessPage)
         .icon(icons::star)
         .about("Your own page with rows from anywhere. Triangle on a row adds it."),
-    Submenu("Settings", settingsPage).icon(icons::toolbox),
+    Submenu("Settings", settingsPage).icon(icons::toolbox).about("How the menu looks, where it stands, its buttons, hotkeys and the quick wheel."),
+    Submenu("About", aboutPage).icon(icons::starWrench).about("Version, updates, and the copy of the menu that starts next time."),
     Action("Turn everything off",
            [] {
-               turnAllOff();
+               turnFeaturesOff();
                showHelp("Everything is off.");
            })
-        .icon(icons::cross),
-    Submenu("About", aboutPage).icon(icons::starWrench),
+        .icon(icons::cross)
+        .about("All that changes the game. How the menu and the picture look stays."),
 };
 
 constexpr Page mainPage = {.title = "Main Menu", .items = items};
@@ -139,10 +102,10 @@ constexpr Events startEvents = {.playEnded = SecondPress::forgetAll};
 
 const Feature startFeature = {.settings = startSettings, .init = [] {
                                   if (startsAllOff) {
-                                      turnSwitchesOff();
+                                      turnSwitchesOff(false); /* how it looks comes back */
                                   }
                               },
-                              .events = &startEvents};
+                              .events = &startEvents, .stop = SecondPress::forgetAll, .switches = Switches::Stay};
 
 const Feature *const features[] = {
     &startFeature, /* the first, so that no other feature sees a switch on */
@@ -155,11 +118,49 @@ const Feature *const features[] = {
     &resolutionFeature, &densityFeature, &huntingFeature, &autoDriveFeature, &bodyShapeFeature, &streetClothesFeature, &frameLogFeature, &missionsFeature,
     &cleanPictureFeature, &pictureFeature, &coloursFeature, &hudFeature, &minimapShapeFeature, &areaNamesFeature, &screenEffectsFeature,
     &handlingFeature, &stanceFeature, &plateFeature, &aboutFeature,
+    &outfitsFeature, &loadoutsFeature, &windFeature, &showing::feature, &rowWeaponFeature, &itemModelFeature, &wardrobeFeature,
+    &espFeature, /* the last, so that its names only take the lines of text that the others leave */
+};
+
+/* For the list of what is on. */
+constexpr ActiveName activeNames[] = {
+    {.label = "ESP", .name = nullptr, .rule = ActiveName::Rule::Always},
+    {.label = "Show the speed", .name = nullptr, .rule = ActiveName::Rule::Never},
+    {.label = "Story missions too (experimental)", .name = nullptr, .rule = ActiveName::Rule::Never},
+    {.label = "Free cam (Square: land there)", .name = "Free cam"},
+    {.label = "Look at yourself (right stick)", .name = "Look at yourself"},
+    {.label = "Orbit cam (360)", .name = "Orbit cam"},
+    {.label = "Use the numbers below", .name = "Own handling"},
+    {.label = "Unbreakable", .name = "Unbreakable vehicle"},
+    {.label = "Repairs itself", .name = "Vehicle repairs itself"},
+    {.label = "Drive through other vehicles", .name = "Drive through vehicles"},
+    {.label = "Aimbot (hold L2)", .name = "Aimbot"},
+    {.label = "Silent aim (shots find the target)", .name = "Silent aim"},
+    {.label = "Target animals", .name = "Aims at animals", .with = {"Aimbot (hold L2)", "Aim snap", "Silent aim (shots find the target)"}},
+    {.label = "Enemies only", .name = "Aims at enemies only", .with = {"Aimbot (hold L2)", "Aim snap", "Silent aim (shots find the target)"}},
+    {.label = "Bodyguards cannot be hurt", .name = "Safe bodyguards"},
+    {.label = "Keep the training time open", .name = "Training time open"},
+    {.label = "No break between trainings", .name = "No training breaks"},
+    {.label = "Lock the criminal profile", .name = "Locked profile"},
+    {.label = "Freeze the relationship", .name = "Frozen relationship"},
+};
+
+/* Where rows of 1.51.5 and of the test builds of 1.52.0 are now. */
+constexpr MovedRow movedRows[] = {
+    {"fitness_and_relationship/strength", "player/fitness_and_relationship/strength_stamina_and_focus/strength"},
+    {"fitness_and_relationship", "player/fitness_and_relationship"},
+    {"unlock_collectibles", "collectibles/unlock_collectibles"},
+    {"teleport/go_through_a_list", "collectibles/go_through_a_list"},
+    {"teleport/phone_scans", "collectibles/phone_scans"},
+    {"teleport/check_marks", "collectibles/check_marks"},
+    {"display_and_sound/radio", "radio"},
+    {"world/doors_safes_and_map", "world"},
+    {"chaos/chaos_toys", "chaos"},
+    {"camera/field_of_view_and_first_person", "camera"},
 };
 
 } // namespace
 
 const MenuDefinition ol::menuDefinition = {.firstPage = mainPage, .features = features, .turnOff = [] {
-    turnAllOff();
     radioVolume = radioVolumeRange.initial; /* a control of the game, which the next version adds again */
-}};
+}, .credit = "Made by xEsurient", .activeNames = activeNames, .movedRows = movedRows};

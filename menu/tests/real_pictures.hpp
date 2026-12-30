@@ -1,0 +1,238 @@
+#pragma once
+
+#include <cstdint>
+
+/* What version 01.003.001 of the game has, read from its memory: the pictures that its catalog names for the items of the menu, and
+ * all of those textures that are really there. So a wrong or missing name fails a test. */
+
+namespace real {
+
+struct Item {
+    uint32_t id;
+    uint64_t picture; /* the icon that the catalog names, or 0. Not all of them exist, see `textures` */
+    uint64_t model;   /* 0 for none */
+};
+
+// clang-format off
+constexpr Item items[] = {
+    /* Health and boosts */
+    {0x11b52f05, 0xfc16b7518b1a81ed, 0x610992765c5c3f44}, /* Adrenaline */
+    {0xbfd0c5c4, 0xab2244216a38f777, 0xd0712070127161e7}, /* Ammo Pack */
+    {0x3c9c3511, 0xb0910c7c0f341b2b, 0x8d0d515e6493c977}, /* Cigarettes */
+    {0x86c4f67d, 0xc6ddabbd3e83f4c0, 0x0000000000000000}, /* Coke Baggie */
+    {0xdbeca8c0, 0xd8d35eb7b833b151, 0x062c98419a15f437}, /* Driip Vape */
+    {0x71368dcf, 0xadd3cad4d967f4ea, 0x63e67ef163119dee}, /* Energy Bar */
+    {0x083e46a4, 0x9ab0ac980d99a739, 0x13d628c109d8afdf}, /* Explosives Pack */
+    {0xd2801c3f, 0xfefbe5f97044b7ef, 0x2045b7d8ebc24b7f}, /* First Aid Kit */
+    {0x9323dac4, 0x0000000000000000, 0x0000000000000000}, /* Hors d'Oeuvres */
+    {0xa1de5a95, 0x3b37ac20239387f4, 0x954972cc61470de4}, /* Joint */
+    {0x2c9435b6, 0xb706aeaf872d14be, 0xc3fd797a0fa6a16c}, /* Macizo Cigar */
+    {0x98c9086d, 0x0000000000000000, 0x0000000000000000}, /* Pet Snacks x10 */
+    {0x38586be1, 0x35f127ec86e7f88a, 0x84fd6a84993c26de}, /* Pure Manifestick */
+    {0x5d2bdb2e, 0x650dc3fcc6db49e4, 0x2045b7d8ebc24b7f}, /* Trauma Kit */
+    {0xa6d437af, 0xb26983c4a7b37083, 0x106ca9157bbed3a4}, /* Veterinary Pills */
+    {0x06210773, 0xe2bca32e4977d735, 0x9677d6fa73d6235f}, /* Vitality Manifestick */
+    {0x2d06662e, 0x39accb159fbe5e6d, 0xb1dbbdcb99195042}, /* Zombix */
+    /* Food and drink */
+    {0x8c89f165, 0x0000000000000000, 0xd9d2453a1a28b62e}, /* Angel-Os */
+    {0xf7680b7a, 0xb09607be585bdbc1, 0x69e30e7fa7364863}, /* Apple */
+    {0xef98fd0e, 0xc29e5ac5ea80ad16, 0xa9a064b14966fe3a}, /* Bam's Buns */
+    {0xe7db948f, 0x0000000000000000, 0xb53c4450509382f0}, /* Barracho 6-Pack */
+    {0x9a004546, 0xa3a56c947619a2c5, 0x1450ea743a5583a9}, /* Barracho Beer */
+    {0xa73aaf14, 0x0000000000000000, 0x5e9d301a7319873a}, /* Belial Hot Sauce */
+    {0x24e8ffc5, 0x0000000000000000, 0x5b1fe133b841ca87}, /* Blitz Berry Smoothie */
+    {0xb6332257, 0x0000000000000000, 0xad6934fc68b478ed}, /* Blitz Green Smoothie */
+    {0x590ff684, 0x3ce40f142c286776, 0x3959129fbc478945}, /* Bocadillos Chips */
+    {0x40e3c482, 0x0000000000000000, 0xe370cbfd697a9f41}, /* CBD Soda */
+    {0x016f1802, 0x604461981ba5da2b, 0xf111a56d59b9260a}, /* Candybox Milk Chocolate */
+    {0xb1162090, 0x0000000000000000, 0x3a704bd50b8631c6}, /* Cappuccino */
+    {0x507f402d, 0x0000000000000000, 0x284df2ee84c33bb3}, /* Champagne */
+    {0x084e4017, 0x0000000000000000, 0xe423c0ab7029fab9}, /* Cheese Pasta */
+    {0x08c43c79, 0x0000000000000000, 0x5e0d05f1fa64e09b}, /* Coffee */
+    {0x422829a1, 0x0000000000000000, 0x5e0d05f1fa64e09b}, /* Coffee (2) */
+    {0x980a7e5e, 0x0000000000000000, 0x5e0d05f1fa64e09b}, /* Coffee (3) */
+    {0xeb2f2d22, 0x0000000000000000, 0x3a704bd50b8631c6}, /* Coffee (4) */
+    {0xf6f998e4, 0x0000000000000000, 0x5e0d05f1fa64e09b}, /* Coffee (5) */
+    {0xa3e67035, 0xa3a56c947619a2c5, 0xeba1766a34a12f14}, /* Dreich Pilsner */
+    {0x835296dd, 0x0000000000000000, 0x9d3fa4f83a30ec23}, /* Empanada */
+    {0xaa685f49, 0x0000000000000000, 0xf9813b3216a9d619}, /* Fizzazz Soda */
+    {0xc2af49a0, 0x0000000000000000, 0x0819af5d6b47c29c}, /* Flaming O's Chili Chips */
+    {0x2beda44a, 0xadd3cad4d967f4ea, 0x19974147931f8c1c}, /* Fuel Tank Protein Bar */
+    {0xb8399391, 0x0000000000000000, 0xe1aaf843738bb8ed}, /* Glazed Donut */
+    {0x9acf60dc, 0x604461981ba5da2b, 0x63e67ef163119dee}, /* Granola Bar */
+    {0xdd0ac33a, 0x0000000000000000, 0x98ffb9e2f5613ddf}, /* La Nuit Étoilée Champagne */
+    {0x1b91fbfb, 0x0000000000000000, 0x3d8cc59d3040aa0a}, /* Lavazas 6-Pack */
+    {0xa8b4c17a, 0xa3a56c947619a2c5, 0x4024d3ad38ae6f91}, /* Lavazas Beer */
+    {0xaef4a2d2, 0x0000000000000000, 0x8f8252db856ed8f4}, /* Logger 6-Pack */
+    {0x1b00d542, 0xa3a56c947619a2c5, 0xfb635f8b4968ed0c}, /* Logger Beer */
+    {0x2a91a3b2, 0x0000000000000000, 0xc5e84297a0f683a4}, /* Macbeth Whiskey */
+    {0xf3b3957b, 0xf1cf7d54160348db, 0x54cff44e6d195bed}, /* Maize Balls */
+    {0x306775f6, 0x604461981ba5da2b, 0x1867bc106b694783}, /* Meteorite Bar */
+    {0x140fb29a, 0x0000000000000000, 0xf98d6f3e7df1bba2}, /* Mr Enigma Soda */
+    {0x24ef3d35, 0x0000000000000000, 0x13a99fb98a8a2374}, /* Mutated Strawberry */
+    {0x65f8d66f, 0x0000000000000000, 0x8f1f429493ab7c2b}, /* Médaillon Soda */
+    {0x0c6e5db4, 0x0000000000000000, 0x22cabb3e8390326e}, /* Patriot 6-Pack */
+    {0x367de062, 0xa3a56c947619a2c5, 0x2a96dd16c7bc27d2}, /* Patriot Beer */
+    {0x1bfbee46, 0x15f79ec6e283ebb2, 0x54cff44e6d195bed}, /* Phat Chips */
+    {0x5377ebc6, 0x0000000000000000, 0xb3169521dc556a0c}, /* Pindayho 6-Pack */
+    {0x644970a6, 0xa3a56c947619a2c5, 0x9636c37b92d8f2b4}, /* Pindayho Beer */
+    {0xa97b9828, 0x0000000000000000, 0x669133015ee23d27}, /* Pißwasser 6-Pack */
+    {0x6ce9804c, 0x0000000000000000, 0x5c56d5c3b03d3829}, /* Pißwasser Can */
+    {0xf6267653, 0xa3a56c947619a2c5, 0xa1bb9929e9154da1}, /* Pißwasser Pilsner */
+    {0x559c7b9f, 0x0000000000000000, 0x2b38a9516fc946ff}, /* Protein Shake */
+    {0xe4679774, 0x5b5879dafec1cfb9, 0x54cff44e6d195bed}, /* Quads Chips */
+    {0x69bc5388, 0x0000000000000000, 0x8007d21b0ea43a29}, /* Rainé Water */
+    {0xf4fb87a5, 0x0000000000000000, 0xe87dc4257d23c3d8}, /* Raw Meat */
+    {0x2e232a99, 0x0000000000000000, 0xede3ddaad73bf554}, /* Red: Crimson Harlot */
+    {0xb34b51f9, 0x0000000000000000, 0x4f341e90bf8cbb20}, /* Sandwich */
+    {0x258b0101, 0x0000000000000000, 0x0051d56338443191}, /* Smoothie */
+    {0xc16ec68a, 0x0000000000000000, 0x6de8c9967a5010ea}, /* Soda Bottle */
+    {0xf1141769, 0x0000000000000000, 0x41da059cd58ccb42}, /* Sprunk Fuel Soda */
+    {0x3f9c09b6, 0x4c968dec751d1746, 0x2eb3e4acf88e2382}, /* Sprunk Soda */
+    {0xbd76596e, 0xa3a56c947619a2c5, 0x6e6bbfbf28065b0d}, /* Stronzo Beer */
+    {0xfb46c2fd, 0xadd3cad4d967f4ea, 0x0632982217efe590}, /* Throb Protein Bar */
+    {0x74d97430, 0x4c968dec751d1746, 0xec82d40a1a6fd6e5}, /* eCola Soda */
+    /* Tools and gadgets */
+    {0x00829e1b, 0x0000000000000000, 0x0000000000000000}, /* Advanced Jammer */
+    {0x291f11d3, 0x0000000000000000, 0x0000000000000000}, /* Bolt Cutters */
+    {0xad4c3faf, 0xeabbee4325f97b26, 0x0000000000000000}, /* Cable Tie */
+    {0x4ffa2a05, 0x0000000000000000, 0x8584d530592fa01f}, /* Candy Cane Lure */
+    {0x4585125a, 0x965a4aaf8c012ccc, 0x0000000000000000}, /* Cut-Off Tool */
+    {0x8642d967, 0x0000000000000000, 0x0000000000000000}, /* Dye Pack Jammer */
+    {0xddfaae18, 0x0000000000000000, 0x0000000000000000}, /* Flash Drive */
+    {0x80718941, 0x0000000000000000, 0x0000000000000000}, /* Key Cloner */
+    {0x145128d1, 0x0000000000000000, 0xf60339bb710dd614}, /* Large Saltwater Lure */
+    {0x54e65fba, 0xe695461cd6507694, 0x0000000000000000}, /* Lockpick */
+    {0xd6bb7c59, 0x0000000000000000, 0xfcc08681a5d84ecf}, /* Medium Freshwater Lure */
+    {0x7ade4a3f, 0x0000000000000000, 0xbcb496219ffa23df}, /* Medium Saltwater Lure */
+    {0x02874ce7, 0x99ea7df277789c02, 0xc5a1b1aad79b45b7}, /* Parachute */
+    {0x2dec0628, 0x0000000000000000, 0x0000000000000000}, /* Plate Changer */
+    {0xcbbc1170, 0x0000000000000000, 0x0000000000000000}, /* Police Scanner */
+    {0x7f0af9fe, 0x0000000000000000, 0x3277b214739c9f68}, /* Prybar */
+    {0xc7b2d735, 0x0000000000000000, 0xfda1eb99939381ba}, /* Screwdriver */
+    {0xb1a3c751, 0xbdefb5c032613c19, 0x0000000000000000}, /* Slim Jim */
+    {0xfdff976a, 0x0000000000000000, 0xf353e14184c0eba0}, /* Small Freshwater Lure */
+    {0x0fd29421, 0x0000000000000000, 0x90199b638f00eacb}, /* Small Saltwater Lure */
+    {0xee916660, 0x0000000000000000, 0x5bad816de9c7add1}, /* Snap Gun */
+    {0x311b5b76, 0x0000000000000000, 0x0000000000000000}, /* Tracker Jammer */
+    /* Drugs */
+    {0x1447376b, 0x223d3b5771bd8d77, 0xd272163847a7e566}, /* Acid */
+    {0xb86e6a13, 0xc5611f943f838599, 0x4be895b7477aa36d}, /* Anabolics */
+    {0xb09043fb, 0xcf3270d9b69c86af, 0x0000000000000000}, /* Cannabis Vape Oil */
+    {0xe60d02f5, 0x30e488f5e9557ed0, 0x016d1aeb8a3e48d9}, /* Cocaine */
+    {0x446b2ffd, 0x3750040fe766678c, 0x4622341466e1fc28}, /* Crystal */
+    {0xed5fee9f, 0xa1ec5bf505de3a2f, 0x99b4d5245434442a}, /* Ecstasy */
+    {0xc4068de5, 0x8345fe1b4d5c075c, 0x0000000000000000}, /* Half Brick Cocaine */
+    {0xf7e34c21, 0x0000000000000000, 0x71074e6a719cbe05}, /* Molly */
+    {0x8f9d8cfa, 0xdb84e2eaeb0bbfca, 0x0000000000000000}, /* Pills */
+    {0x2344ad8c, 0x018b39b318c42f6f, 0x984f3de9f93ee2cd}, /* Purple Drank */
+    {0x849efa14, 0x3c63b2ad1ad99d79, 0xb70b0947ad626e7b}, /* Shrooms */
+    {0xd298fd10, 0x770956398db43901, 0x016d1aeb8a3e48d9}, /* Skimmed Brick of Cocaine */
+    {0xbefb879f, 0xd325aa599ed8d75a, 0x6617d8869e9fb710}, /* Weed */
+    /* Jewelry and valuables */
+    {0x2cfab88f, 0x0000000000000000, 0x360397fb34859800}, /* Amethyst Necklace */
+    {0xc1b6e209, 0x0000000000000000, 0x892fa7f8e9af9ca9}, /* Buffalo Skull Chain */
+    {0x1eb41c02, 0x0000000000000000, 0x38d594d67231b5e3}, /* Covgari Plate Chain */
+    {0xfb475529, 0x0000000000000000, 0x2035b2db76704308}, /* Crowex Watch */
+    {0x42356b56, 0x0000000000000000, 0x0000000000000000}, /* Diamond Chain */
+    {0xd8fa9db4, 0x0000000000000000, 0x43b79c4fe23ec459}, /* Diamond Ring */
+    {0xae3a3b10, 0x0000000000000000, 0x75e5091f00937dab}, /* Fuego Necklace */
+    {0xb47d4796, 0x0000000000000000, 0x88d08ec933d1a04c}, /* Fuego Necklace (2) */
+    {0xb705af17, 0x0000000000000000, 0x0000000000000000}, /* Gems */
+    {0x5dfb9ad8, 0x0000000000000000, 0xbe5df6901672317a}, /* Gold Blammer */
+    {0x8f07f1c7, 0x052611191306ed95, 0x0000000000000000}, /* Imitation Jewelry */
+    {0x961ede90, 0x68f9148e5c4d6549, 0x0000000000000000}, /* Jewelry */
+    {0xc7e59bac, 0x4f89d5b5d595403c, 0x0000000000000000}, /* Jewelry (2) */
+    {0xc79e8afa, 0x0000000000000000, 0x0000000000000000}, /* Necklace */
+    {0xd8010e9d, 0x0000000000000000, 0xd2cc05b1fd0c4990}, /* Novak Watch */
+    {0xf0c21b48, 0xbd20abdf40e4e74f, 0x0000000000000000}, /* Precious Jewelry */
+    {0x84648fa4, 0x0000000000000000, 0x27ff07a669b198f4}, /* Smart Phone */
+    {0x0984f1a4, 0x0000000000000000, 0xa3c3545cdecdaa3c}, /* Vangelico Ring */
+    {0x396f1939, 0x0000000000000000, 0xbaaa505d66034fd3}, /* Wallet */
+    /* Marked bills and cash */
+    {0xfaef2a6a, 0x9bed0e2736e68d77, 0x12ed3c80efe31982}, /* Marked Bills ($180) */
+    {0x4d394efd, 0x0ce7861c68bfd014, 0xbd2a16e130122f21}, /* Marked Bills ($360) */
+    {0x0e75d177, 0xb27706d53e84bcef, 0xcd618c56171950a2}, /* Marked Bills ($900) */
+    {0x38aa25df, 0x419765522d6da1bc, 0x96cbfc2474941578}, /* Marked Bills ($1,800) */
+    {0x20b875fc, 0xa58ffc57d25c6b07, 0xbdc9610ca967b2bb}, /* Marked Bills ($3,600) */
+    {0x661b9048, 0x0000000000000000, 0x0000000000000000}, /* Cash Stacks */
+    {0xb6fb86ed, 0x0000000000000000, 0x0000000000000000}, /* Gold */
+};
+
+/* Of items, all weapons and all vehicles, sorted. */
+constexpr uint64_t textures[] = {
+    0x006ddff2bb2b41f2, 0x007664933954b154, 0x00c5f554f797fb25, 0x00e4d44b9673e9bb, 0x01575ff7bc2afd7f, 0x0178ae3400f42223,
+    0x018b39b318c42f6f, 0x023c1a15ea019a24, 0x03245bac152460e1, 0x04514f31b1cf2288, 0x0484a1db4af846df, 0x052611191306ed95,
+    0x055171cfaf03bf02, 0x05fa1544347f2d21, 0x095c97e7401f872a, 0x0a2d92079c66b02c, 0x0aaa0f30ee326bac, 0x0ac6ef210606f494,
+    0x0af4efb6c20a0e02, 0x0c1172252ab59c12, 0x0d11c8236143a297, 0x0f1b9bf35a7f806d, 0x0fdbde65ea418f0c, 0x0fffd4b6d3a371d3,
+    0x109eaa8bd63bf1b6, 0x10c16efcc9dca08d, 0x11b50dd4179eca1d, 0x1289ed0c5e9ea714, 0x13e82077fda345f7, 0x149f71498d2a65e0,
+    0x1544feb7dcbf72e0, 0x15655578517ed372, 0x1594e53ea8ac7d61, 0x17f8f577dafcd23b, 0x189ca285992c730a, 0x18a79b369f4af4c2,
+    0x18eaa9cc84132056, 0x1900910ed7861535, 0x193adc17a8bdc898, 0x1a3f038acf2bd608, 0x1a49b5639db158fe, 0x1a94b9ffe8712a54,
+    0x1b8d1928ad999fda, 0x1c0632d580f7cd0a, 0x1d8d36576c77b53f, 0x1da8f9f5f51d275a, 0x1dd60a0adf98ebe1, 0x1e27bec08c5be4ec,
+    0x1e3a594acaa273e8, 0x1f3b3ea39307fd58, 0x1f5260669ae1cbb8, 0x1fb6cf299e47d033, 0x20ea1c37bcda2a37, 0x2174427a56ff6bca,
+    0x22253f26a934241b, 0x223d3b5771bd8d77, 0x22a839a614c9da78, 0x237635b1a097b72c, 0x23dcea5250091bbe, 0x2406b39f6a343a08,
+    0x24c8e34264944c58, 0x24d8944d7d9cf792, 0x2576316ea732fe1f, 0x25f7e15bb92e4f4a, 0x262573a0e878a0ed, 0x2854e940ce791294,
+    0x28a4d90cf4b05c12, 0x28a7ecf7735accec, 0x28c4c20d17bacb7f, 0x28cefc2e57d92b45, 0x298c691077215a0c, 0x29f45d1ca0261d0d,
+    0x2a18033e9b69b874, 0x2a3ac67b27a789c6, 0x2afce452b69ff5c2, 0x2c0fb1b1206440c4, 0x2d7d03fd721d0ec1, 0x2d8b15ba4c0b230e,
+    0x2de631e4959be9a1, 0x2e2ea7b404420292, 0x2e50f6b872d2a33b, 0x2e77f6f96a29ade1, 0x2e7f9e0200d7712f, 0x2eeb79f92c815492,
+    0x2fceffb2310f5bad, 0x3049c80da0ce7e14, 0x30e488f5e9557ed0, 0x319e627b8bab7b85, 0x32263b7a4b7698f1, 0x32973823b26242c6,
+    0x3386bbca0273b2d2, 0x34b25d8611dab705, 0x35033db14f5a016e, 0x368d623e298d70f6, 0x36f17a57a308011e, 0x3750040fe766678c,
+    0x376e3d8b79810991, 0x380182e26de9be69, 0x3853b5f5fe6869b9, 0x39accb159fbe5e6d, 0x39c1df701a8334e9, 0x3a18cbf462e46495,
+    0x3a99760567d08b64, 0x3ac59655b6ae8fe2, 0x3b37ac20239387f4, 0x3b4b26e757c11c38, 0x3b613984b5a78faf, 0x3b7d228373f31f84,
+    0x3bfb83cf9df3214d, 0x3c63b2ad1ad99d79, 0x3cdb1bd346bbf5d1, 0x3ce02300d5c8e8d3, 0x3d3f586c16662534, 0x3e135f3f74f00dc4,
+    0x3e4cbf457e7a76e1, 0x405eb52eb289f993, 0x40d7ed7920b9848e, 0x40ea16fc1e663a24, 0x4123c1146355777c, 0x418e173bd1f1477e,
+    0x419765522d6da1bc, 0x430623630d00d0d1, 0x448c1ada49161f3f, 0x44bfe17729806005, 0x457d00b6159906d2, 0x45bdb927943642cb,
+    0x464d2e0e08f74e13, 0x4682c9e7d535967d, 0x4705f9a4f47d3414, 0x486dc86c5d5c20a9, 0x4881acd5e4acea93, 0x49dddaca2dc040b6,
+    0x4a6d207aa7e9c858, 0x4a794af790cfcae2, 0x4ecf58387faf1ea2, 0x4f89d5b5d595403c, 0x4fbfd91978e44b12, 0x500cba3aab7bb130,
+    0x50437e356b071f77, 0x514ace6d9de0cabe, 0x51895ed160aa3b74, 0x51afcb471ddf2709, 0x51dae9904314692f, 0x534f0124a16be9dc,
+    0x53d68b4585299ce4, 0x5439e9f2b5569dd8, 0x54cecdfba76dae6e, 0x553321006931913b, 0x558dc01db750195d, 0x56403e51fc305fd9,
+    0x57e21ac6a764ea89, 0x58035b3fa0d36b6c, 0x583c180ad20632d7, 0x590fd14e6e4e7a24, 0x5959143d4071847a, 0x5973c6c68482d630,
+    0x5981500be7a16af6, 0x59dc9ebd26985f11, 0x5a431e2067ca6d95, 0x5a449e40013e8227, 0x5a6dc0a74c993307, 0x5a6e9c96bf3db89b,
+    0x5a87d86d145d8491, 0x5a8828d4de5b20c0, 0x5c7d88a340663474, 0x5d83d63f24bac900, 0x5db88ed5a78fce29, 0x5de62a6b0418c077,
+    0x6029ba0be491c80b, 0x60a63d3f771da9b2, 0x60d831f7ce23a0a5, 0x61a0f57149b92388, 0x61b52dc549c351d6, 0x6284ba226e5c3a29,
+    0x64c592969cd36da9, 0x650dc3fcc6db49e4, 0x67b9b9ba78f40de7, 0x68f9148e5c4d6549, 0x693066450f7f8f42, 0x69f4f05f23ec664e,
+    0x6ab445efc00127d8, 0x6ad5630e805de3e2, 0x6add33cf16bc626c, 0x6b20ea5f297ae86e, 0x6bad6797e951930b, 0x6ddfdd2827fabeed,
+    0x6df98f68818dcab7, 0x6e858db58f5a2bed, 0x6ecd94725e4d3878, 0x6f1688521f0494cb, 0x6f33c427052e94da, 0x6f7138c81e60baa8,
+    0x6ff6247219cc7612, 0x72073f00f89defad, 0x727f00b3cb5e4804, 0x732303335c72c5e2, 0x735985b517d3e3fb, 0x73b7175376f0ab33,
+    0x73e72509f3601bfb, 0x744da06784376c77, 0x7536c20c5082c193, 0x770956398db43901, 0x771e370b420ba952, 0x776be63cd3e8b89b,
+    0x779dad3593b9f8d7, 0x77ac16ef09d0a08d, 0x78174323d9ebe922, 0x781eedb06aec8141, 0x7821029302eebfbf, 0x7843979d3ac0517f,
+    0x7875c7574e1f90a3, 0x79ba11e014ba3b6f, 0x79ef1f43e5408a71, 0x7a20f213587fad86, 0x7a32ee7265bbd2cd, 0x7b5d1ecce954bb67,
+    0x7c4ccea8f85f9eaf, 0x7c85024a25967e75, 0x7cc39510df651868, 0x7ceb31568d396f95, 0x7d16612a59dc78c1, 0x7d4c6f847e91b3b4,
+    0x7dc19e9c1da5e666, 0x7f1c54eec04fbe2a, 0x7f3120fbe6c17119, 0x806f4ae05a557b93, 0x810c508b1c19910c, 0x8214d7daa4a409c9,
+    0x8285b5e0cfdca409, 0x82aa28447aa0a0a7, 0x8322cfb2342df1d1, 0x8345fe1b4d5c075c, 0x83d3cbf4ffa1291a, 0x84d519f2942cb271,
+    0x853c533a000297c5, 0x854c77144fd73170, 0x85de1b8a2d8dd8f8, 0x8628420cd1ce12ae, 0x86abb31fd9dfdb9a, 0x873bb9be58b1f5f7,
+    0x8743c86cda6ad42e, 0x875c789bc2a45658, 0x87f4ce6a6418b95e, 0x8881f24b3ac9fec8, 0x898ed811d69dca6c, 0x89b4defc20766852,
+    0x8b00f3f7690fad78, 0x8b60dce962589e28, 0x8c5a6d1c49d9bd36, 0x8cc23f3c45d751e7, 0x8dcaf737ba1eedc0, 0x8e9f3ebb5289b5b5,
+    0x91534a0cb8d2b283, 0x91ed6b03273c13c6, 0x93ab0629af378128, 0x9417c3fd560c702e, 0x9425710d0003d2e9, 0x94f22612f4be79b4,
+    0x95bae73d6b7c3d13, 0x95e4b6e18df4dc7c, 0x963a23713ccb1d03, 0x965a4aaf8c012ccc, 0x9678230fe6c3d7a9, 0x97e2f0503a9f91de,
+    0x97e7c783fe617b71, 0x987928894d1e2d2e, 0x99ea7df277789c02, 0x9ab0ac980d99a739, 0x9c1806b8b62e3bf4, 0x9c614c2015971b7c,
+    0x9c8f9d56c42882b5, 0x9cb00cb26dd8c128, 0x9d3964cf9bc82fdb, 0x9f121eb4f4020ab2, 0x9f9b1a7a4841ddc6, 0x9fb72255d7bbe28a,
+    0x9fd46b264fa6fa8d, 0x9fea4420c4a42429, 0xa065cbb863a2a541, 0xa0a363cc859c0a55, 0xa1e49ac290da8242, 0xa1ec5bf505de3a2f,
+    0xa214196a68dba913, 0xa255c1a9d806399b, 0xa263f3d7b0fc30fd, 0xa2cc04ce926e9e50, 0xa347dca7cd8948ce, 0xa350048b87202b51,
+    0xa35cf169267ca5ec, 0xa3f4506d4b50ce39, 0xa41721d77da63eee, 0xa42b01ff4e15c714, 0xa491a453bc5e0d15, 0xa6a22e3347a558b6,
+    0xa72bf84090cfa2fc, 0xa8977d3bdcc4662a, 0xa9ea4b826d2952d9, 0xaa8c63a1d6f91095, 0xab2244216a38f777, 0xabd8cdf6f3fb7394,
+    0xacfb638e4eae5bcf, 0xad6c7ef92bd5d213, 0xade834ac154a4417, 0xae8bd287a5d6183d, 0xaee49ef6eb7c61a7, 0xaef3a5a1a27e3590,
+    0xb0910c7c0f341b2b, 0xb18fed5d509cf737, 0xb1bf96a705d2544d, 0xb1e47556569199c3, 0xb2169b2a71f6d359, 0xb27e83fc64aebdb3,
+    0xb2d6997eba7d0625, 0xb3de70322eb43d6f, 0xb3e52eb86c1ce4b4, 0xb4ffa0a94152fa55, 0xb5d0341ee4172cf3, 0xb5f0e151f2b431a2,
+    0xb706aeaf872d14be, 0xb77d381b92e639ad, 0xb84bcb20677fbd48, 0xb938d0064a2097ac, 0xba112e47040fdbd6, 0xba208ef5fc4ad903,
+    0xbb19b32e7e3ee2f5, 0xbd20abdf40e4e74f, 0xbd826844dc65723a, 0xbdefb5c032613c19, 0xbf44e2be0c6332a2, 0xbf5cfcfee29fd081,
+    0xc0660595a8df5b46, 0xc0bfd40f313bca08, 0xc1770b2c34d20bcc, 0xc195488543e5143a, 0xc2f28d82ad38abdc, 0xc32ce95e31dae025,
+    0xc3699cb10f752c89, 0xc4bd3e5e103c3920, 0xc52cba11016da743, 0xc5611f943f838599, 0xc576e1f6d9b7656a, 0xc58eec78618dfb1c,
+    0xc7ea9bc5d7eee228, 0xcda49fdfaf5a280e, 0xcee835474b3fe2dc, 0xcf3270d9b69c86af, 0xd10a177c2a69b23b, 0xd10c3d2e29d30b1f,
+    0xd1643b18325888d5, 0xd2384d96d1bcce0d, 0xd325aa599ed8d75a, 0xd3bcc902cb930eaf, 0xd4088950dc370e89, 0xd556cfd92981ccd6,
+    0xd67c6be4b9734d6c, 0xd73e4b47e6268620, 0xd75b81c62f6a350f, 0xd88be6b046b055e2, 0xd8d35eb7b833b151, 0xd8e16398d7a2a2e9,
+    0xdb27db89d4a2a6c8, 0xdb84e2eaeb0bbfca, 0xdcbac36969d2de5a, 0xddf9fcaab86696a1, 0xde55216be51cac80, 0xdebb26b3ecdd1e10,
+    0xe1e6612ec40baba8, 0xe37070fbae1e9766, 0xe38f78e1196b2dac, 0xe493f173e8cf0d15, 0xe51eff0ec961425e, 0xe568dae7ab872b9b,
+    0xe5722a66ecb141c2, 0xe5994ab68c0d5c4b, 0xe66be3809c642890, 0xe695461cd6507694, 0xe6a1758463e42e95, 0xe6a4bdc58455201e,
+    0xe6a650e439897cbc, 0xe7af903ca0e4efd6, 0xe9103e5ab7b52195, 0xe95ef90aff3106ab, 0xe9828af1bc8a58c1, 0xea117c62dba42440,
+    0xea4675bdac07b013, 0xea598e5a69fc2461, 0xeabbee4325f97b26, 0xeaec6451d9e57175, 0xebbdab4fcaae4c9a, 0xed9453e424f718c9,
+    0xee33e7bd9aa5ef8d, 0xee8ef9672b32fd39, 0xeec416d748b8a810, 0xef4cf891bebf89d0, 0xefa213c6724397fe, 0xf1083ba4d35a48cc,
+    0xf19bdce10530c1dd, 0xf2d3f7dcedd09798, 0xf35f6d13097b50d3, 0xf482e9c8f6f2145b, 0xf50ea1fb9a705d46, 0xf539eda79b4ba5cd,
+    0xf58a649e2e0d28e3, 0xf5bd2fbb60b54a3e, 0xf600d42783bd65d3, 0xf608ba391808452d, 0xf75b5de6429e66fb, 0xf7ea9d3860b2ea81,
+    0xf8ac2f42d43bf9ed, 0xf94efa1f1fcf19c9, 0xfa8e98671003479c, 0xfb03b9530fe97961, 0xfc16b7518b1a81ed, 0xfc2def19a29235ee,
+    0xfc391e00bf6aaf06, 0xfcb93d9e4bc7ca87, 0xfd4eb2bcb2a8f1bd, 0xfe40a7af083690ec, 0xfefbe5f97044b7ef, 0xff8f11caae944731,
+    0xff98980774fe9c63,
+};
+// clang-format on
+
+} // namespace real

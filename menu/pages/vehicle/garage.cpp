@@ -1,5 +1,6 @@
 #include "vehicle/garage.hpp"
 
+#include "common/numbered_keys.hpp"
 #include "common/second_press.hpp"
 #include "vehicle/vehicle.hpp"
 
@@ -14,7 +15,6 @@ class SavedCar {
 
     char name[33] = {};
     HandlingPreset tune;
-    uint32_t favourite[1] = {};
 
     constexpr List<uint32_t> numbers() { return numbers_; }
 
@@ -25,8 +25,7 @@ class SavedCar {
     }
 
     void clear() {
-        name[0] = 0;
-        favourite[0] = 0;
+        name[0] = '\0';
         tune = {};
         for (uint32_t &number : numbers_) {
             number = 0;
@@ -66,9 +65,34 @@ int32_t bank;
 int32_t slot;
 SavedCar cars[banks.max * slots.max];
 
-SavedCar &chosen() {
-    return cars[((bank - 1) * slots.max) + slot - 1];
+int32_t chosenIndex() {
+    return ((bank - 1) * slots.max) + slot - 1;
 }
+
+SavedCar &chosen() {
+    return cars[chosenIndex()];
+}
+
+/* One bit for each slot. */
+class Favourites {
+  public:
+    [[nodiscard]] bool has(int32_t index) const { return (bits_[index / size] & bitOf(index)) != 0; }
+
+    void set(int32_t index, bool isOne) {
+        uint32_t &bits = bits_[index / size];
+        bits = isOne ? bits | bitOf(index) : bits & ~bitOf(index);
+    }
+
+    constexpr List<uint32_t> numbers() { return bits_; }
+
+  private:
+    static constexpr int32_t size = 32;
+    static constexpr uint32_t bitOf(int32_t index) { return 1U << static_cast<uint32_t>(index % size); }
+
+    uint32_t bits_[(count(cars) + size - 1) / size] = {};
+};
+
+Favourites favourites;
 
 void writeChosen(TextWriter &out) {
     const SavedCar &car = chosen();
@@ -116,6 +140,43 @@ void chooseSlot(int32_t index) {
     slot = (index % slots.max) + 1;
 }
 
+/* Puts the vehicle in the chosen slot, without the name and the star of what was there. When the file has no room for it,
+ * all stays as it was. */
+bool keep(const Vehicle &vehicle, uint64_t model) {
+    static SavedCar before;
+    before = chosen();
+    const bool wasFavourite = favourites.has(chosenIndex());
+    chosen().save(vehicle, model);
+    favourites.set(chosenIndex(), false);
+    if (doSettingsFit()) {
+        return true;
+    }
+    chosen() = before;
+    favourites.set(chosenIndex(), wasFavourite);
+    showHelp(settingsAreFull);
+    return false;
+}
+
+void saveInFreeSlot(const Vehicle &vehicle, uint64_t model) {
+    const int32_t start = chosenIndex();
+    for (int32_t i = 0; i < count(cars); i++) {
+        const int32_t index = (start + i) % count(cars);
+        if (!cars[index].isEmpty()) {
+            continue;
+        }
+        chooseSlot(index);
+        if (keep(vehicle, model)) {
+            char text[80];
+            TextWriter(text).append("Vehicle saved in bank ", bank, ", slot ", slot, ".");
+            showHelp(text);
+        } else {
+            chooseSlot(start);
+        }
+        return;
+    }
+    showHelp("All 100 slots are full. Nothing saved.");
+}
+
 void save(bool findFree) {
     const Vehicle vehicle = Player::current().lastVehicle();
     if (!vehicle) {
@@ -130,21 +191,8 @@ void save(bool findFree) {
     }
     if (findFree) {
         question = {};
-        const auto start = static_cast<int32_t>(&chosen() - cars);
-        for (int32_t i = 0; i < count(cars); i++) {
-            const int32_t index = (start + i) % count(cars);
-            if (cars[index].isEmpty()) {
-                chooseSlot(index);
-                chosen().save(vehicle, model);
-                char text[80];
-                TextWriter(text).append("Vehicle saved in bank ", bank, ", slot ", slot, ".");
-                showHelp(text);
-                return;
-            }
-        }
-        showHelp("All 100 slots are full. Nothing saved.");
-    } else if (chosen().isEmpty() || question.confirms(replaces)) {
-        chosen().save(vehicle, model);
+        saveInFreeSlot(vehicle, model);
+    } else if ((chosen().isEmpty() || question.confirms(replaces)) && keep(vehicle, model)) {
         showHelp("Vehicle saved.");
     }
 }
@@ -165,6 +213,7 @@ void clearChosen() {
         showHelp("This slot is empty.");
     } else if (question.confirms(deletes)) {
         chosen().clear();
+        favourites.set(chosenIndex(), false);
         showHelp("The slot is empty now.");
     }
 }
@@ -194,7 +243,13 @@ void renameCar() {
             while (used && name[used - 1] == ' ') {
                 name[--used] = 0;
             }
+            char before[sizeof editing->name];
+            copyText(before, editing->name);
             copyText(editing->name, name);
+            if (!doSettingsFit()) {
+                copyText(editing->name, before);
+                showHelp(settingsAreFull);
+            }
         })) {
         showHelp("The keyboard cannot open now.");
         return;
@@ -207,9 +262,9 @@ void toggleFavourite() {
         showHelp("Save a vehicle here first.");
         return;
     }
-    auto &flag = chosen().favourite[0];
-    flag = flag ? 0U : 1U;
-    showHelp(flag ? "Added to favourites." : "Removed from favourites.");
+    const bool isOne = !favourites.has(chosenIndex());
+    favourites.set(chosenIndex(), isOne);
+    showHelp(isOne ? "Added to favourites." : "Removed from favourites.");
 }
 
 /* --- The saved vehicles by name ----------------------------------------------------------------- */
@@ -224,12 +279,12 @@ void pickSaved(const Item &item) {
 }
 
 void spawnFavourite(const Item &item) {
-    const SavedCar &car = item.context<SavedCar>();
-    if (car.isEmpty() || !car.favourite[0]) {
+    const auto index = static_cast<int32_t>(&item.context<SavedCar>() - cars);
+    if (cars[index].isEmpty() || !favourites.has(index)) {
         showHelp("This vehicle is no longer a favourite.");
         return;
     }
-    chooseSlot(static_cast<int32_t>(&car - cars));
+    chooseSlot(index);
     spawn();
 }
 
@@ -237,10 +292,10 @@ extern Page savedPage;
 extern Page favouritesPage;
 
 void openSaved(const Page &page) {
-    const bool favourites = &page == &favouritesPage;
+    const bool onlyFavourites = &page == &favouritesPage;
     int32_t used = 0;
     for (int32_t i = 0; i < count(cars); i++) {
-        if (cars[i].isEmpty() || (favourites && !cars[i].favourite[0])) {
+        if (cars[i].isEmpty() || (onlyFavourites && !favourites.has(i))) {
             continue;
         }
         const VehicleInfo *const info = infoOf(cars[i].model());
@@ -249,14 +304,14 @@ void openSaved(const Page &page) {
                     cars[i].name[0] ? cars[i].name
                     : info          ? nameOf(*info)
                                     : "A vehicle");
-        savedItems[used] = Action(savedLabels[used], favourites ? spawnFavourite : pickSaved).with(&cars[i]);
+        savedItems[used] = Action(savedLabels[used], onlyFavourites ? spawnFavourite : pickSaved).with(&cars[i]);
         used++;
     }
     if (used == 0) {
         savedItems[used++] =
-            Info(favourites ? "No favourites yet" : "Nothing is saved yet", [](TextWriter & /*out*/) {});
+            Info(onlyFavourites ? "No favourites yet" : "Nothing is saved yet", [](TextWriter & /*out*/) {});
     }
-    (favourites ? favouritesPage : savedPage).items = {savedItems, used};
+    (onlyFavourites ? favouritesPage : savedPage).items = {savedItems, used};
 }
 
 Page favouritesPage = {.title = "Garage favourites", .opened = openSaved};
@@ -264,28 +319,9 @@ Page savedPage = {.title = "Saved vehicles", .opened = openSaved};
 
 /* --- Settings -------------------------------------------------------------------------------- */
 
-/* One for each vehicle: garage0 to garage99. */
-struct Keys {
-    char text[count(cars)][12] = {};
-
-    constexpr explicit Keys(const char *prefix) {
-        for (int32_t i = 0; i < count(cars); i++) {
-            char *out = text[i];
-            for (const char *name = prefix; *name; name++) {
-                *out++ = *name;
-            }
-            if (i >= 10) {
-                *out++ = static_cast<char>('0' + (i / 10));
-            }
-            *out = static_cast<char>('0' + (i % 10));
-        }
-    }
-};
-
-constexpr Keys keys("garage");
-constexpr Keys names("car_name");
-constexpr Keys favourites("car_fav");
-constexpr Keys tunes("car_tune");
+constexpr NumberedKeys<count(cars)> keys("garage");
+constexpr NumberedKeys<count(cars)> names("car_name");
+constexpr NumberedKeys<count(cars)> tunes("car_tune");
 
 template <typename T, T... i> struct Settings {
     // NOLINTNEXTLINE(readability-identifier-naming): a constant, which the linter does not see in a template
@@ -294,31 +330,32 @@ template <typename T, T... i> struct Settings {
         {"garage_slot", slot, slots},
         {keys.text[i], cars[i].numbers()}...,
         {names.text[i], cars[i].name}...,
-        {favourites.text[i], List<uint32_t>(cars[i].favourite)}...,
         {tunes.text[i], List<uint32_t>(cars[i].tune.data)}...,
+        {"garage_favourites", favourites.numbers()},
     };
 };
 
 using AllSettings = __make_integer_seq<Settings, int32_t, count(cars)>;
 
 constexpr Item items[] = {
-    Section("Slots (10 banks of 10)"),
+    Submenu("Favourites", favouritesPage)
+        .needs(needs<vehicleNeeds, Vehicle::partNeeds>)
+        .about("Choose one to get it at once."),
+    Submenu("Saved vehicles", savedPage).about("Choose one by its name. That only sets the bank and slot below."),
+    Action("Save in a free slot", [] { save(true); })
+        .needs(needs<Vehicle::partNeeds>)
+        .about("Saves the vehicle you are in, in the next free slot from the one below on. Never replaces another one."),
+    Section("One slot (10 banks of 10)"),
     Number("Garage bank", bank, banks).about("10 banks with 10 slots each: room for 100 vehicles."),
     Number("Garage slot", slot, slots),
     Info("In this slot", writeChosen),
-    Submenu("Favourites", favouritesPage)
-        .needs(needs<vehicleNeeds, Vehicle::partNeeds>)
-        .about("Choose a favourite to spawn it straight away."),
-    Submenu("Saved vehicles", savedPage).about("Pick one by name. It only chooses its bank and slot."),
-    Action("Save current car here", [] { save(false); })
+    Action("Get the vehicle in this slot", spawn).id("spawn_saved_car").needs(needs<vehicleNeeds, Vehicle::partNeeds>),
+    Action("Save my vehicle in this slot", [] { save(false); })
+        .id("save_current_car_here")
         .needs(needs<Vehicle::partNeeds>)
-        .about("Saves parts, paint, stance and handling. Replacing a car clears its name and favourite."),
-    Action("Save in a free slot", [] { save(true); })
-        .needs(needs<Vehicle::partNeeds>)
-        .about("Searches from this slot through all 10 banks. Never replaces a saved vehicle."),
-    Action("Spawn saved car", spawn).needs(needs<vehicleNeeds, Vehicle::partNeeds>),
-    Action("Rename saved vehicle", renameCar).needs(needs<typingNeeds>).about("Leave blank to use the model name."),
-    Info("Favourite", [](TextWriter &out) { out.append(chosen().favourite[0] ? "Yes" : "No"); }),
+        .about("Saves parts, paint, stance and handling. What was in the slot goes, with its name and favourite."),
+    Action("Give it a name", renameCar).id("rename_saved_vehicle").needs(needs<typingNeeds>).about("Leave it empty for the name of the model."),
+    Info("Favourite", [](TextWriter &out) { out.append(favourites.has(chosenIndex()) ? "Yes" : "No"); }),
     Action("Add or remove favourite", toggleFavourite),
     Action("Clear this slot", clearChosen).about("Asks once more before it deletes the saved vehicle."),
 };

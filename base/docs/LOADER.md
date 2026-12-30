@@ -12,6 +12,11 @@ game, and stays until the game closes to keep the log and the settings file, and
   saves log lines and settings    <------   shared block
 ```
 
+Before it touches the game, the loader also reads `themes.txt` and `header.bmp` from its folder (`own_look.cpp`). It checks
+their sizes and everything in them, turns the picture into 256 colors like the built-in ones, and leaves out what is wrong.
+The header stays with the loader, and goes to the room of the banners when the menu asks for it. That room is larger only when
+the header and the largest footer need more than the largest banner (`banners.hpp`), within the limit in `map.cpp`.
+
 The core runs inside the game, so a native call or a memory read is an ordinary call or read.
 
 Newer systems (seen on 14.42) let nobody read or change the game's code, and refuse the usual writes from outside while
@@ -99,14 +104,14 @@ its `InstallBox`, and the loader (`install.cpp`, `web.cpp`) does the rest, on a 
 3. It gets `<id>-v<version>/<name>-v<version>.elf.sha256` and then the ELF from the releases of the repository that `UPDATE_URL` belongs
    to. `gen_build.py` makes that address; for one that is not on `raw.githubusercontent.com` there is none, and no row. The tag and
    the names are those of the GitHub workflow. Redirects are followed by hand, at most three, to the same repository or
-   to `*.githubusercontent.com`. All of it may take three minutes, and the ELF may have 16 MB. It stays in memory, no file is written.
+   to `*.githubusercontent.com`. All of it may take three minutes, and the ELF may have 16 MB. It stays in memory.
 4. The checksum has to be right, and the file an ELF for x86-64 with all its parts and with the text of the version in it.
 5. It sends the ELF to `127.0.0.1:9021`, as a computer does. When it cannot send all of it, the connection ends
    with an error and not like a whole ELF. The memory is given back right after.
 6. The new loader takes the place of this one as above. It asks the menu to leave only after it is running, so by then everything
    is sent, and this loader can end at any moment. When it is still here after two minutes, About says so.
 
-Until 6 nothing in the game changes, and every failure leaves the menu as it is. The state goes back to the core through the same box: the
+Until 7 nothing in the game changes, and every failure leaves the menu as it is. The state goes back to the core through the same box: the
 core shows it in About and the help box, and also notices when the loader does not answer at all.
 
 **Every server here has to prove that it is GitHub**, for the checksum as well, as the checksum comes the same way. `web.cpp` turns on the
@@ -114,6 +119,39 @@ checks of `libSceHttp` for the authority, the name and both dates, and loads the
 brings none. When a server is refused, or the library does not take the checks, the menu says so and tells the player to send the
 ELF from a computer. There is no second try without the checks. A wrong date on the console is one reason, and the menu names it. Not
 checked: whether a certificate was revoked, and who may publish releases in the repository.
+
+## The stored copy
+
+Installing only changes what runs. The next start uses the copy that Payload Manager or an autoloader has, so that one follows
+(`store.cpp`). The new version does it, not the old one, and only after its menu has worked in the game for 30 seconds: a version that
+crashes never becomes the stored one.
+
+1. While the new version is on its way, the old loader writes what the player agreed to into `/data/<id>/loader.store`: the version and the
+   files that About showed. It takes that back when the new version does not come.
+2. After its 30 seconds the new loader reads it, adds that the version is proven, does the work on a thread of its own, and removes it. When
+   the console is turned off in between, the next loader goes on with it, also when that is the old version again.
+3. PS5 Payload Manager (`manager.cpp`) is asked at `127.0.0.1:8084` with our menu id: `info`, `status` with `refresh=1`, then `update` for each copy
+   that came from a list, and only when that list has the version that runs. It downloads the file itself, and its autoload and favourites stay.
+   When its list is late, it is busy or has no internet, it is asked again every 5 minutes, up to 12 times. `launch` is never used, as it
+   would start a second menu. Copies that were added by hand (`local`) cannot be updated that way; About says what to do.
+4. Files are looked for only in `payloadFolders()` (`keep.cpp`), without the folders inside them and without links. **Nothing reads or writes
+   the folders of Payload Manager or `ps5_autoloader`**: files there have checksums, and a broken one breaks every start.
+5. A file counts as ours by its content (`mark.cpp`). Since 1.52.0 each payload has a mark (`own_mark.cpp`) that leads to its own first instruction
+   and to a text like `leonidapro 1.52.0`, so a program that carries our payload in it is not taken for one. The 19 releases before
+   that are known by their SHA-256. Check-only builds have no mark.
+6. The release is downloaded and checked again as above, once for all files. It is written beside the old file as `.new` and read back, a copy
+   of the old one becomes `<name>.bak`, and one rename puts the new one in its place, with the same name and permissions. Whenever that
+   stops, there is a whole file. A `.bak` that is not ours stays, and then nothing is replaced.
+
+About looks when it is opened, at most once a minute, and changes nothing then. Pressing the row "Stored copy" twice does the same work for the
+running version, such as after sending a newer one from a computer. When there is surely no copy, that makes the first one as `/data/<id>/<name>.elf`, for who
+wants to point an autoloader at it. `update_keep_file=1`, which has no row, makes that one after each installation too.
+
+Two builds can have the same version. A build from a computer (`COMMIT` is not a commit, see `isReleaseBuild()`) is a test build, and its mark says so behind the
+version: `build=<COMMIT>`. When a release runs and a stored file has its version but another build ID or none, the SHA-256 of the release on GitHub decides: another
+one counts as older. Before anything with the same version is replaced, the download has to have the build ID of the menu that runs. A test build compares nothing,
+as it cannot tell which one is newer, but About lets the player install the release with its version, and that one may take its place in the game
+(`MenuRecord::isSame()`).
 
 ## The three hooks
 
@@ -134,9 +172,8 @@ The game goes on reading the controller in its pause menu, where its scripts sta
 (`paused_a` to `paused_e` in the offsets) and does not tick while all of them are set. Some are
 also set while the world loads. The log has a line each time the menu stops or goes on for this.
 
-The core still has the sound hook, music and [`CodeHook`](api/code-hooks.md), but the loader does not serve them any more:
-songs need writes while the game runs, and code hooks need changes to its code. The temperatures are asked for once, and
-given up when the system refuses the write.
+The core still has the sound hook and music, but the loader does not serve them any more: songs need writes while the game
+runs. The temperatures are asked for once, and given up when the system refuses the write.
 
 ## When the menu appears
 
@@ -176,8 +213,10 @@ one side only.
 ## Memory
 
 The game has 3.4 to 4 MB left for the menu, depending on its version, and an allocation above that fails. The core with
-all its arrays, the two images and the shared block have to fit; `base/loader/src/map.cpp` checks it when the menu is
-built. The images get 256 colours each, which `base/tools/embed_images.py` chooses.
+all its arrays, the images and the shared block have to fit; `base/loader/src/map.cpp` checks it when the menu is
+built. The images get 256 colours each, which `base/tools/embed_images.py` chooses, and their pixels are packed. The core
+unpacks one when the game asks for it (`base/core/src/unpack.cpp`), straight into the texture. A smooth picture without noise
+takes half the memory of a photo.
 
 ## When it does not work
 
@@ -203,5 +242,7 @@ the game version and each step.
 | `handover: the memory cannot be given back` | the same for a thread or a pointer that the core knows of |
 | `install: FAILED` | the line says at what; the error is of the system or the web server. The menu goes on |
 | `install: FAILED ... reasons` | why a server was refused, added up: 4 its name, 8 its certificate is over, 16 it has not begun, 32 nobody known signed. With 32 GitHub may have gone to another authority: add it to `authorities.hpp` |
+| `store: ... state` | a stored copy and how it stands, in the order of `StoredOne::State` in `store.hpp`: 0 as this one, 1 older, 2 added by hand, 6 the list is late, 7 busy, 8 no download, 9 updated |
+| `store: ... has our name, but` | a file that is no release of ours: a test build from before the mark, or damaged |
 | `nothing listens where payloads go` | no ELF loader on port 9021: start one, or send the menu from a computer |
 | `another loader is already running` | it was sent twice; the first one goes on |

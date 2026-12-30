@@ -100,6 +100,12 @@ void takeOff(const Item &item) {
     }
 }
 
+/* The last row takes a part off and has none. */
+Texture pictureOfRow(const Item &item) {
+    const auto *const part = &item.context<VehiclePart>();
+    return part >= room && part < room + mostFittingParts ? pictureOf(*part) : Texture{};
+}
+
 int32_t fittingIn(PartSlot slot) {
     int32_t found = 0;
     for (const VehiclePart &part : fitting) {
@@ -142,7 +148,7 @@ void openParts(const Page & /*page*/) {
             continue;
         }
         TextWriter(slotLabels[i]).append(slots[i].name, " (", found, ")");
-        slotPages[i] = {.title = slots[i].name, .opened = openSlot};
+        slotPages[i] = {.title = slots[i].name, .opened = openSlot, .picture = pictureOfRow};
         slotItems[used++] = Submenu(slotLabels[i], slotPages[i]);
     }
     if (used == 0) {

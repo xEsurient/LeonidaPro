@@ -45,7 +45,7 @@ void seconds(float time) {
 
 void spawnAs(int32_t slot) {
     CHECK(test::choose("Garage"));
-    CHECK(test::choose("Spawn saved car"));
+    CHECK(test::choose("Get the vehicle in this slot"));
     test::frames(5);
     putCar(slot);
     test::frames(3);
@@ -104,27 +104,22 @@ TEST(aCarMadeTheirsIsNeverRemovedForANewOne) {
     CHECK(isRemoved(1)); /* the usual way */
 
     last = 2;
+    CHECK(test::choose("New vehicles and trackers"));
     CHECK(test::choose("Make it mine"));
+    test::press(buttons::circle);
     spawnAs(3);
     seconds(5);
     CHECK(!isRemoved(2));
 
     spawnAs(4); /* the one before it now waits to be removed */
     last = 3;
+    CHECK(test::choose("New vehicles and trackers"));
     CHECK(test::choose("Make it mine"));
+    test::press(buttons::circle);
     test::press(test::openCombo);
-    loadASave();
+    loadASave(); /* such as after a death: the removal goes on after it */
     seconds(5);
     CHECK(!isRemoved(3));
-
-    test::openMenu();
-    spawnAs(5);
-    seconds(5);
-    CHECK(!isRemoved(4)); /* from before the load */
-    spawnAs(6);
-    loadASave();
-    seconds(5);
-    CHECK(!isRemoved(5)); /* a pending removal must not follow a load */
 }
 
 namespace {

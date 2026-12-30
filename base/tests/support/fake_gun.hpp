@@ -142,6 +142,9 @@ class FakeGun {
         const uint32_t *info; /* the third number is the id of the item */
         WeaponSlot slot;
         uint32_t state;
+        uint64_t unknown3[2];
+        uint32_t carrier;
+        uint32_t owner;
     };
 
     static_assert(sizeof(Entry) == 0x68);
@@ -188,6 +191,7 @@ class FakeGun {
         holder_.id[0] = 0x1122334455667788;
         gun_.children = &holderPointer_;
         gun_.childCount = 1;
+        gun_.carrier = inventoryId;
         bag_.owner = inventoryId;
         bag_.items = reinterpret_cast<uintptr_t>(&gunPointer_);
         bag_.count = 1;

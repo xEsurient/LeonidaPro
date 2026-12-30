@@ -1,8 +1,10 @@
 #pragma once
 
+#include "core/active_list.hpp"
 #include "core/explanation.hpp"
 #include "core/html.hpp"
 #include "core/nav.hpp"
+#include "core/panel.hpp"
 #include "core/preview.hpp"
 #include "ol/gfx.hpp"
 #include "ol/overlay.hpp"
@@ -68,11 +70,19 @@ struct View {
     ViewRow categories[mostRows];
     Hints hints;
     bool card = false; /* the picture of the selected row; see preview.hpp */
+    bool isCardOfUsual = false; /* see Texture::isOfUsual */
     bool hasPicture = false;
     Drawing picture = {};
     Overlay overlay;
     Theme theme = {};
+
+    /* Only for the precise design. */
+    char path[64]; /* the title of the page before this one; empty for none */
+    ActiveList active;
 };
+
+/* Which rows in sight are headings, for the panel. */
+RowShape shapeOf(const ViewRow *rows, int32_t count, int32_t total);
 
 void resetView();
 

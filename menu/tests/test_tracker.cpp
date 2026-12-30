@@ -23,6 +23,7 @@ void begin(const char *settings = nullptr) {
     test::putRest(needs<menu::natives::vehicleTracker, menu::natives::vehicleSetAlarm>);
     test::openMenu();
     CHECK(test::choose("Vehicles"));
+    CHECK(test::choose("New vehicles and trackers"));
 }
 
 } // namespace
@@ -85,8 +86,9 @@ void spawnSaved(const char *settings) {
         *answer = queued;
         return 9;
     });
+    test::press(buttons::circle);
     CHECK(test::choose("Garage"));
-    CHECK(test::choose("Spawn saved car"));
+    CHECK(test::choose("Get the vehicle in this slot"));
     test::frames(5);
     test::FakeEntities<1>::set(0, 0x9c, 4U); /* another one now */
     test::frames(5);
@@ -110,7 +112,8 @@ TEST(aNewVehicleCanKeepItsTracker) {
     CHECK(FakeCar::wears(tracker));
 
     test::press(buttons::circle); /* back from the garage */
-    CHECK(test::choose("Spawn with tracker"));
+    CHECK(test::choose("New vehicles and trackers"));
+    CHECK(test::choose("Leave the tracker on"));
     test::frames(70);
     CHECK(FakeCar::wears(tracker)); /* only the next one has none */
     CHECK(test::choose("Remove the tracker"));

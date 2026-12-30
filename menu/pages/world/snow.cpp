@@ -277,4 +277,5 @@ const Feature snowFeature = {
                 keepGroundCover();
             }
         },
+    .stop = [] { snowfall = 0; },
 };

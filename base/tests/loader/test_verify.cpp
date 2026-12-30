@@ -52,19 +52,6 @@ TEST(knowsAMenuByItsSlots) {
     CHECK(areFromOneMenu(base, Values{base + 0xe880040, base + 0xe880000, base + 0x200}));
 }
 
-TEST(findsRoomThatOtherToolsLeft) {
-    std::array<uint8_t, 0x100> code = {};
-    CHECK(findUnusedRoom(code, 0x40) == 0xc0);
-    code[0xff] = 1;
-    CHECK(findUnusedRoom(code, 0x40) == 0xb0);
-    code[0x40] = 1;
-    code[0xb8] = 1;
-    CHECK(findUnusedRoom(code, 0x40) == 0x70);
-    CHECK(findUnusedRoom(code, 0x60) == 0x50);
-    CHECK(!findUnusedRoom(code, 0x70));
-    CHECK(!findUnusedRoom(std::span(code).first(8), 0x10));
-}
-
 TEST(findsAUid) {
     constexpr uint64_t uid = 0x6471f11ff69d8a77;
     std::array<uint8_t, 32> code = {};
@@ -72,28 +59,6 @@ TEST(findsAUid) {
     CHECK(containsUid(code, uid));
     CHECK(!containsUid(code, 0x1122334455667788));
     CHECK(!containsUid(std::span(code).first(4), uid));
-}
-
-TEST(encodesJumps) {
-    CHECK((encodeJump(0x2000, 0x1000) == CallCode{0xe9, 0xfb, 0xef, 0xff, 0xff}));
-}
-
-TEST(encodesCalls) {
-    CHECK((encodeCall(0x1000, 0x1005) == CallCode{0xe8, 0, 0, 0, 0}));
-    CHECK((encodeCall(0x2000, 0x1000) == CallCode{0xe8, 0xfb, 0xef, 0xff, 0xff}));
-
-    CallCode code = encodeCall(0x1000, 0x1000);
-    CHECK(isCall(code, 0x1000, 0x1000));
-    CHECK(!isCall(code, 0x1000, 0x1005));
-    code[0] = 0xe9;
-    CHECK(!isCall(code, 0x1000, 0x1000));
-}
-
-TEST(knowsWhatACallCanReach) {
-    CHECK(isReachable(0x400000, 0x401000));
-    CHECK(isReachable(0, 0x80000004)); /* the largest distance */
-    CHECK(!isReachable(0, 0x80000005));
-    CHECK(!isReachable(0x100000000, 0));
 }
 
 TEST(keepsOnlyWholeSaves) {

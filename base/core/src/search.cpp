@@ -1,6 +1,7 @@
 #include "core/search.hpp"
 
 #include "core/keyboard.hpp"
+#include "core/page_set.hpp"
 #include "core/row_id.hpp"
 #include "ol/feature.hpp"
 #include "ol/text.hpp"
@@ -207,7 +208,7 @@ class Finder {
     /* Adds what it finds below the rows that are there already. */
     void visitAll(const Page &first, Rows wanted) {
         wanted_ = wanted;
-        seenCount_ = 0;
+        seen_.clear();
         listCount_ = 0;
         OpenedPages opened;
         if (first.opened && isSteady(first)) {
@@ -216,7 +217,7 @@ class Finder {
         visit(first, opened);
         for (int32_t i = 0; i < listCount_; i++) {
             const Page &list = *lists_[i];
-            forgetOpened();
+            seen_.forgetOpened(); /* each list goes to them again */
             OpenedPages listOpened;
             listOpened.add(list);
             list.opened(list);
@@ -234,20 +235,9 @@ class Finder {
         return wanted_ == Rows::All || (wanted_ == Rows::WithMoreWords) == (item.searchWords() != nullptr);
     }
 
-    /* Each list goes to the pages with an `opened` function again, as they have other rows then. */
-    void forgetOpened() {
-        int32_t kept = 0;
-        for (int32_t i = 0; i < seenCount_; i++) {
-            if (!seen_[i]->opened) {
-                seen_[kept++] = seen_[i];
-            }
-        }
-        seenCount_ = kept;
-    }
-
     // NOLINTNEXTLINE(misc-no-recursion): it goes to each page once for a list
     void visit(const Page &page, const OpenedPages &opened) {
-        if (!isNew(page)) {
+        if (!seen_.add(page)) {
             return;
         }
         addRowsOf(page, opened);
@@ -315,22 +305,8 @@ class Finder {
         origins[rows_++].picture = origin.page ? origin.page->picture : nullptr;
     }
 
-    bool isNew(const Page &page) {
-        for (int32_t i = 0; i < seenCount_; i++) {
-            if (seen_[i] == &page) {
-                return false;
-            }
-        }
-        if (seenCount_ == mostPages) {
-            return false;
-        }
-        seen_[seenCount_++] = &page;
-        return true;
-    }
-
-    static inline const Page *seen_[mostPages];
+    static inline PageSet<mostPages> seen_;
     static inline const Page *lists_[mostLists];
-    int32_t seenCount_ = 0;
     int32_t listCount_ = 0;
     bool isFull_ = false;
     Rows wanted_ = Rows::All;

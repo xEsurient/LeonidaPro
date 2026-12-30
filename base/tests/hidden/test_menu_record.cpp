@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <string_view>
 
 #include <unistd.h>
 
@@ -78,6 +79,22 @@ TEST(onlyTheSameVersionGoesOnForAnother) {
     CHECK(!other.isOwn(f.hidden.game()));
     f.shared->magic = 0;
     CHECK(!f.written.isOwn(f.hidden.game()));
+}
+
+TEST(aTestBuildAndItsReleaseAreNotTheSame) {
+    const GameWithMenu f;
+    CHECK(f.read().isSame());
+    CHECK(f.read().build()[0] != '\0');
+    MenuRecord other = f.written;
+    const size_t at = std::string_view(other.version.data()).size() + 1;
+    other.version[at] = other.version[at] == 'x' ? 'y' : 'x';
+    CHECK(!other.isSame());
+    for (size_t i = at; i < other.version.size(); i++) { /* as before 1.52.0 */
+        other.version[i] = '\0';
+    }
+    CHECK_EQUAL(other.build(), "");
+    CHECK(!other.isSame());
+    CHECK(other.isOwn(f.hidden.game())); /* its loader can still be replaced by this one */
 }
 
 TEST(tellsWhereTheMenuIs) {

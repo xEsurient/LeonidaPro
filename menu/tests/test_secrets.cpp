@@ -60,7 +60,6 @@ void setLocked(NativeContext *context) {
 void openLocks() {
     test::openMenu();
     CHECK(test::choose("World"));
-    CHECK(test::choose("Doors, safes and map"));
 }
 
 void startWithDoors() {

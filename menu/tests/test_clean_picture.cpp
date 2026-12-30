@@ -75,7 +75,7 @@ struct FakePicture {
 void openCleanPicture() {
     FakePicture::use();
     test::openMenu();
-    CHECK(test::choose("Display and sound"));
+    CHECK(test::choose("Display"));
     CHECK(test::choose("Clean picture"));
 }
 

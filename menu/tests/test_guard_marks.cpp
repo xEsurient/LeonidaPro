@@ -156,6 +156,36 @@ TEST(theMarksTakeTheChosenColour) {
     end();
 }
 
+/* The game may use their numbers for its own marks now. */
+TEST(anotherSaveForgetsTheMarks) {
+    begin();
+    frames(40);
+    CHECK(isAnyGuardMarked());
+    test::game.loading = 1;
+    test::frames(3);
+    test::put(addresses::entityObject, fake::entityObject); /* nobody of them is there any more */
+    test::game.loading = 0;
+    guards[0] = guards[1] = {};
+    test::frames(80);
+    CHECK(!isAnyGuardMarked());
+    CHECK(removed.empty());
+    end();
+}
+
+TEST(aDeathWithALoadingScreenTakesTheMarksAway) {
+    begin();
+    frames(40);
+    test::game.loading = 1;
+    test::frames(3);
+    CHECK(removed.empty()); /* not before the world is back */
+    test::game.loading = 0;
+    guards[0] = guards[1] = {};
+    test::frames(80);
+    CHECK((removed == std::vector<uint32_t>{101, 102}));
+    CHECK(!isAnyGuardMarked());
+    end();
+}
+
 /* A mark that is still there holds the other version up. */
 TEST(theMarksAreGoneBeforeAnotherVersionTakesOver) {
     begin();

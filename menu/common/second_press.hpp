@@ -7,15 +7,25 @@ class SecondPress {
   public:
     /* True for a press that comes soon after another one. Shows the question for the others. */
     bool confirms(const char *question) {
-        constexpr uint32_t patience = 150; /* frames */
-        if (askedAt_ != 0 && askedIn_ == save_ && ol::pacedFrames() - askedAt_ <= patience) {
-            askedAt_ = 0;
+        if (isSecond()) {
             return true;
         }
-        askedAt_ = ol::pacedFrames();
-        askedIn_ = save_;
         ol::showHelp(question);
         return false;
+    }
+
+    /* The same for who asks in another way. */
+    bool isSecond() {
+        const bool isIt = isWaiting();
+        askedAt_ = isIt ? 0 : ol::pacedFrames();
+        askedIn_ = save_;
+        return isIt;
+    }
+
+    /* Whether the next press counts as the second one. */
+    [[nodiscard]] bool isWaiting() const {
+        constexpr uint32_t patience = 150; /* frames */
+        return askedAt_ != 0 && askedIn_ == save_ && ol::pacedFrames() - askedAt_ <= patience;
     }
 
     /* When another save may be loaded: a first press only counts for the one it was made in. */

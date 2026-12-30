@@ -6,7 +6,7 @@ const char *const accentNames[] = {"Red", "Green", "Blue", nullptr};
 const Accent accents[] = {
     {.left = 0xFF0000, .right = 0x800000},
     {.left = 0x00FF00, .right = 0x008000},
-    {.left = 0x0000FF, .right = 0x000080},
+    {.left = 0x0000FF, .right = 0x000080, .light = 0x80FF40},
 };
 
 namespace test {
@@ -30,6 +30,9 @@ bool isFeatureBusy;
 void (*onTurnOff)();
 bool plainSwitch;
 uint64_t car;
+
+constexpr Setting plainSettings[] = {{"plain", plainSwitch, false}};
+Feature plainFeature = {.settings = plainSettings};
 
 namespace {
 
@@ -75,8 +78,6 @@ const Feature feature = {
     .isBusy = [] { return isFeatureBusy; },
 };
 
-constexpr Setting plainSettings[] = {{"plain", plainSwitch, false}};
-const Feature plainFeature = {.settings = plainSettings};
 const Feature emptyFeature = {};
 
 constexpr Item innerItems[] = {

@@ -1,8 +1,10 @@
 #include "ol/theme.hpp"
 
 #include "core/controls.hpp"
+#include "core/own_look.hpp"
 #include "ol/input.hpp"
 #include "ol/keyboard.hpp"
+#include "ol/made_theme.hpp"
 #include "ol/overlay.hpp"
 
 namespace ol {
@@ -36,13 +38,15 @@ constexpr OpenButton rightButtons[] = {
 
 } // namespace
 
-Config config;
+Config config = {};
 
 const char *const openLeftNames[] = {
     "D-pad Right", "D-pad Left", "D-pad Up", "D-pad Down", "L1", "L2", "L3", nullptr,
 };
 const char *const openRightNames[] = {"R3", "R1", "R2", "Square", "Triangle", nullptr};
+const char *const bannerNames[] = {"Map lines", "Wetlands", "City", nullptr};
 const char *const menuStyleNames[] = {"Classic", "Categories", nullptr};
+const char *const menuDesignNames[] = {"Present", "Precise", nullptr};
 const char *const anchorNames[] = {"Right", "Centre", "Left", nullptr};
 const char *const hintPlaceNames[] = {"Off", "Under menu", "Bottom of screen", nullptr};
 const char *const coloredPartNames[] = {
@@ -64,6 +68,7 @@ const char *const fontNames[] = {
     "Condensed", "Regular", "Bold", "Sans", "Sans bold", "Book", "Machine", "Headline", "Handwriting", nullptr,
 };
 
+static_assert(count(bannerNames) == bannerCount + 1, "every banner needs a name");
 static_assert(count(coloredPartNames) == coloredPartCount + 1, "every part needs a name");
 static_assert(count(fontNames) == static_cast<int32_t>(TextFont::Handwriting) + 2, "every font needs a name");
 static_assert(count(openLeftNames) == count(leftButtons) + 1, "every button needs a name");
@@ -76,6 +81,13 @@ constexpr Setting settings[] = {
     {"open_right", config.openRight, openRightNames, 0},
     {"search_r3", config.search, true},
     {"accent", config.theme.accent, accentNames, 0},
+    {"own_theme", config.theme.own, ownThemeNames, 0},
+    {"my_theme_1", madeThemes[0].colors},
+    {"my_theme_1_name", madeThemes[0].name},
+    {"my_theme_2", madeThemes[1].colors},
+    {"my_theme_2_name", madeThemes[1].name},
+    {"banner_scene", config.theme.banner, bannerNames, 0}, /* test builds of 1.52.0 had other ones as "banner" */
+    {"own_header", config.theme.showsOwnHeader, true},
     {"menu_style", config.theme.style, menuStyleNames, 0},
     {"menu_scale", config.theme.scale, layout::scale},
     {"menu_width", config.theme.width, layout::width},
@@ -109,6 +121,7 @@ constexpr Setting settings[] = {
     {"show_icons", config.theme.showsIcons, true},
     {"show_pictures", config.theme.showsPictures, true},
     {"show_explanations", config.theme.showsExplanations, true},
+    {"menu_design", config.theme.design, menuDesignNames, static_cast<int32_t>(MenuDesign::Present)},
 };
 
 } // namespace
@@ -118,6 +131,7 @@ const List<const Setting> baseSettings = settings;
 void resetLayout() {
     Theme &theme = config.theme;
     theme.style = static_cast<int32_t>(MenuStyle::Classic);
+    theme.design = static_cast<int32_t>(MenuDesign::Present);
     theme.scale = layout::scale.initial;
     theme.width = layout::width.initial;
     theme.rows = layout::rows.initial;
@@ -146,13 +160,22 @@ void resetColorsAndFonts() {
     config.theme.rowFont = static_cast<int32_t>(TextFont::Condensed);
 }
 
+const ThemeDetails &detailsOf(const Theme &theme) {
+    static constexpr ThemeDetails usual;
+    const ThemeDetails *const details = accentOf(theme).details;
+    return details ? *details : usual;
+}
+
 uint32_t colorOf(const Theme &theme, ColoredPart part) {
     constexpr uint32_t white = 0xFFFFFF;
     const uint32_t own = theme.colors[static_cast<int32_t>(part)];
     if (own != noColor) {
         return own;
     }
-    const Accent &accent = accents[theme.accent];
+    if (const uint32_t color = detailsOf(theme).parts[static_cast<int32_t>(part)]; color != 0) {
+        return color;
+    }
+    const Accent &accent = accentOf(theme);
     switch (part) {
     case ColoredPart::TitleBarLeft:
     case ColoredPart::SelectionLeft:

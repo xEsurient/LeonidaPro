@@ -3,6 +3,8 @@
 #include "game.hpp"
 #include "menu.hpp"
 
+#include "core/images.hpp"
+#include "core/own_look.hpp"
 #include "core/render.hpp"
 #include "core/view.hpp"
 #include "ol/gfx.hpp"
@@ -470,9 +472,283 @@ TEST(servesOnlyItsOwnImages) {
     CHECK(!requestImage("img://0/1936745588"));
     CHECK(!requestImage("img://0/18693754890"));
 
-    CHECK(requestImage("img://0/1869375489"));
+    for (const char *const url : {"img://0/1869375499", "img://0/1869375506", "img://0/186937550x", "img://1/1869375500", ""}) {
+        CHECK(!requestImage(url));
+    }
+
+    CHECK(requestImage("img://0/1869375500"));
     CHECK_EQUAL(pixelAt(0, 1), 0x070809);
     CHECK_EQUAL(pixelAt(1, 1), 0x0A0B0C);
+    CHECK_EQUAL(pixels[3], 255);
+}
+
+TEST(aMixedPictureHasTheColorsOfTheTheme) {
+    test::startWithoutHud();
+    test::put(addresses::gfxCreateImage, fakeCreateImage);
+    CHECK(requestImage("img://0/1869375504")); /* the third theme, from blue to dark blue */
+    CHECK_EQUAL(pixelAt(0, 1), 0x090914); /* 7/255 and 8/255 of the blues, and 9/255 of the color of the texts */
+    CHECK(requestImage("img://0/1869375505"));
+    CHECK_EQUAL(pixelAt(0, 1), 0x090914);
+}
+
+/* The third theme has blues, a light color and white texts. */
+TEST(eachBannerTakesTheColorsInItsOwnWay) {
+    test::startWithoutHud();
+    test::put(addresses::gfxCreateImage, fakeCreateImage);
+    BannerBox &banner = test::game.host.shared->banner;
+    banner.there = static_cast<int32_t>(Banner::MapLines);
+    CHECK(requestImage("img://0/1869375504")); /* the lines: 9/255 of the color of the texts */
+    CHECK_EQUAL(pixelAt(0, 1), 0x090914);
+    banner.there = static_cast<int32_t>(Banner::Wetlands);
+    CHECK(requestImage("img://0/1869375704")); /* 7/255 and 8/255 of the blues, and 9/255 of the light color */
+    CHECK_EQUAL(pixelAt(0, 1), 0x05090D);
+    banner.there = static_cast<int32_t>(Banner::City);
+    CHECK(requestImage("img://0/1869375904")); /* the city: a brightness of 7 is 1/255 of the left and 62/255 of the right */
+    CHECK_EQUAL(pixelAt(0, 1), 0x000020);
+    CHECK(requestImage("img://0/1869375900")); /* a theme without a light color shows it as it is */
+    CHECK_EQUAL(pixelAt(0, 1), 0x070809);
+}
+
+TEST(servesTheHeaderOfThePlayer) {
+    static uint8_t data[(Picture::colors * 3) + 9] = {0xAA, 0xBB, 0xCC};
+    data[Picture::colors * 3] = 1;
+    data[(Picture::colors * 3) + 1] = 4;
+    data[(Picture::colors * 3) + 3] = 0xFB;
+    data[(Picture::colors * 3) + 4] = 0xFF;
+    test::startWithoutHud();
+    test::put(addresses::gfxCreateImage, fakeCreateImage);
+    CHECK(!requestImage("img://0/1869385500")); /* look 5000 */
+    test::game.host.ownHeader = {.data = data, .size = sizeof data, .width = 2, .height = 2};
+    BannerBox &banner = test::game.host.shared->banner;
+    for (const int32_t there : {0, BannerBox::none, BannerBox::ownHeader + 1}) { /* both share a room with the banners */
+        banner.there = there;
+        CHECK(!requestImage("img://0/1869385500"));
+        CHECK(!requestImage("img://0/1869385501"));
+    }
+    banner.there = BannerBox::ownHeader;
+    CHECK(!requestImage("img://0/1869375500"));
+    CHECK(!requestImage("img://0/1869375501"));
+    CHECK(requestImage("img://0/1869385500"));
+    CHECK_EQUAL(pixelAt(0, 0), 0xAABBCC);
+    CHECK(requestImage("img://0/1869385501")); /* its footer is the one of the theme */
+    CHECK_EQUAL(pixelAt(0, 0), 0x010203);
+    test::game.host.ownHeader = {};
+}
+
+TEST(theHeaderOfThePlayerIsAskedForAndBackAgain) {
+    static constexpr Item items[] = {Info("A", nullptr)};
+    static constexpr Page page = {.title = "Letters", .items = items};
+    static const uint8_t data[(Picture::colors * 3) + 1] = {};
+    for (const int32_t design : {0, 1}) {
+        test::startWithoutHud();
+        test::game.host.ownHeader = {.data = data, .size = sizeof data, .width = 2, .height = 2};
+        config.theme.design = design;
+        config.theme.showsOwnHeader = false;
+        BannerBox &banner = test::game.host.shared->banner;
+        FakeMovie hud = makeHud();
+        show(page);
+        hud.render(ready + 1);
+        CHECK_EQUAL(banner.wanted, 0);
+        for (int32_t scene = 0; scene < bannerCount; scene++) {
+            config.theme.banner = scene;
+            for (const bool isOwn : {true, false}) {
+                config.theme.showsOwnHeader = isOwn;
+                const int32_t loads = fakeGfx.loads;
+                test::game.bringsBanners = false;
+                show(page);
+                hud.render(30);
+                CHECK_EQUAL(banner.wanted, scene + (isOwn ? BannerBox::ownHeader : 0));
+                CHECK(shows(">A</font>")); /* with what it had */
+                CHECK(fakeGfx.loads == loads || banner.wanted == banner.there);
+                test::game.bringsBanners = true;
+                hud.render(3);
+                CHECK_EQUAL(fakeGfx.loads, loads + 4);
+                CHECK_EQUAL(fakeGfx.url, footerUrl(lookOf(config.theme)).text());
+            }
+        }
+        for (int32_t i = 0; i < 21; i++) { /* faster than it settles: only the last one counts */
+            config.theme.showsOwnHeader = i % 2 == 0;
+            show(page);
+            hud.render(2);
+            CHECK_EQUAL(banner.wanted, bannerCount - 1);
+        }
+        hud.render(30);
+        CHECK_EQUAL(banner.there, bannerCount - 1 + BannerBox::ownHeader);
+        banner.isOwnGone = 1; /* the loader cannot bring it any more */
+        show(page);
+        hud.render(30);
+        CHECK_EQUAL(banner.there, bannerCount - 1);
+        CHECK(config.theme.showsOwnHeader && shows(">A</font>"));
+        CHECK_EQUAL(fakeGfx.url, footerUrl(lookOf(config.theme)).text());
+    }
+    test::startWithoutHud();
+    test::game.host.ownHeader = {};
+}
+
+TEST(withoutTheLoaderTheMenuHasNoHeaderOfThePlayer) {
+    static constexpr Item items[] = {Info("A", nullptr)};
+    static constexpr Page page = {.title = "Letters", .items = items};
+    static const uint8_t data[(Picture::colors * 3) + 1] = {};
+    test::startWithoutHud();
+    test::game.host.ownHeader = {.data = data, .size = sizeof data, .width = 2, .height = 2};
+    config.theme.showsOwnHeader = true;
+    test::game.bringsBanners = false;
+    FakeMovie hud = makeHud();
+    show(page);
+    hud.render(ready + 200);
+    CHECK(shows(">A</font>"));
+    CHECK_EQUAL(fakeGfx.loads, 1); /* the scene */
+    test::game.host.ownHeader = {};
+}
+
+TEST(aDamagedPictureIsNotShown) {
+    static int32_t released;
+    static void *functions[4] = {};
+    functions[3] = reinterpret_cast<void *>(+[](void * /*image*/) { released++; });
+    static uint8_t data[(Picture::colors * 3) + 7] = {};
+    data[Picture::colors * 3] = 1; /* two bytes, but four pixels are wanted */
+    data[(Picture::colors * 3) + 1] = 2;
+    data[(Picture::colors * 3) + 3] = 0xFD;
+    data[(Picture::colors * 3) + 4] = 0xFF;
+    test::startWithoutHud();
+    test::put(addresses::gfxCreateImage, fakeCreateImage);
+    putPointer(image, 0, functions);
+    released = 0;
+    test::game.host.headers[0] = {.data = data, .size = sizeof data, .width = 2, .height = 2};
+    CHECK(!requestImage("img://0/1869375500"));
+    CHECK_EQUAL(released, 1);
+}
+
+TEST(anotherThemeGetsItsPicturesWhileTheMenuStays) {
+    static constexpr Item items[] = {Info("A", nullptr)};
+    static constexpr Page page = {.title = "Letters", .items = items};
+    test::startWithoutHud();
+    FakeMovie hud = makeHud();
+    show(page);
+    hud.render(ready + 1);
+    CHECK_EQUAL(fakeGfx.loads, 5); /* two headers, two footers and the scene */
+
+    config.theme.accent = 1; /* only on the way to the next one */
+    show(page);
+    hud.render(5);
+    config.theme.accent = 2;
+    show(page);
+    hud.render(9);
+    CHECK_EQUAL(fakeGfx.loads, 5);
+    fakeGfx.imageWidth = 0.0; /* the game takes its time */
+    hud.render(1);
+    CHECK_EQUAL(fakeGfx.unloads, 4);
+    CHECK_EQUAL(fakeGfx.loads, 9);
+    CHECK_EQUAL(fakeGfx.url, "img://0/1869375505");
+    hud.render(3);
+    CHECK(shows(">A</font>"));
+    const int32_t resizes = fakeGfx.loaderResizes;
+    fakeGfx.imageWidth = 64.0;
+    hud.render(2);
+    CHECK(fakeGfx.loaderResizes > resizes);
+
+    config.theme.accent = 0;
+    show(page);
+    hud.render(3);
+    config.theme.accent = 2; /* and back before anything was loaded */
+    show(page);
+    hud.render(30);
+    CHECK_EQUAL(fakeGfx.unloads, 4);
+}
+
+/* Banner 1 stands for any other one. */
+TEST(aPictureIsOnlyTakenWhileItsBannerIsThere) {
+    test::startWithoutHud();
+    test::put(addresses::gfxCreateImage, fakeCreateImage);
+    BannerBox &banner = test::game.host.shared->banner;
+    for (const int32_t there : {1, BannerBox::none}) {
+        banner.there = there;
+        CHECK(!requestImage("img://0/1869375500"));
+        CHECK(!requestImage("img://0/1869375501"));
+    }
+    banner.there = 0;
+    CHECK(requestImage("img://0/1869375500"));
+}
+
+TEST(aPictureThatChangesWhileItIsReadIsNotShown) {
+    static int32_t released;
+    static void *functions[4] = {};
+    functions[3] = reinterpret_cast<void *>(+[](void * /*image*/) { released++; });
+    test::startWithoutHud();
+    test::put(addresses::gfxCreateImage, +[](uint64_t a, uint64_t b, void *size, uint64_t c, uint64_t d, uint64_t e) {
+        test::game.host.shared->banner.there = BannerBox::none; /* after the look at it, and before the pixels */
+        return reinterpret_cast<void *(*)(uint64_t, uint64_t, void *, uint64_t, uint64_t, uint64_t)>(fakeCreateImage)(a, b, size, c, d, e);
+    });
+    putPointer(image, 0, functions);
+    released = 0;
+    CHECK(!requestImage("img://0/1869375500"));
+    CHECK_EQUAL(released, 1);
+}
+
+TEST(theMenuWaitsForTheBanner) {
+    static constexpr Item items[] = {Info("A", nullptr)};
+    static constexpr Page page = {.title = "Letters", .items = items};
+    test::startWithoutHud();
+    test::game.bringsBanners = false;
+    BannerBox &banner = test::game.host.shared->banner;
+    banner.wanted = banner.there = 1;
+    FakeMovie hud = makeHud();
+    show(page);
+    hud.render(ready + 5);
+    CHECK_EQUAL(banner.wanted, 0);
+    CHECK_EQUAL(fakeGfx.loads, 1); /* the scene */
+    CHECK(!shows(">A</font>"));
+    banner.there = BannerBox::none;
+    hud.render(5);
+    CHECK_EQUAL(fakeGfx.loads, 1);
+    banner.there = 0;
+    hud.render(2);
+    CHECK_EQUAL(fakeGfx.loads, 5);
+    CHECK(shows(">A</font>"));
+}
+
+TEST(withoutTheLoaderTheMenuHasNoBanner) {
+    static constexpr Item items[] = {Info("A", nullptr)};
+    static constexpr Page page = {.title = "Letters", .items = items};
+    test::startWithoutHud();
+    test::game.bringsBanners = false;
+    BannerBox &banner = test::game.host.shared->banner;
+    banner.there = 1;
+    FakeMovie hud = makeHud();
+    show(page);
+    hud.render(ready + 100);
+    CHECK(!shows(">A</font>"));
+    hud.render(100);
+    CHECK(shows(">A</font>"));
+    CHECK_EQUAL(fakeGfx.loads, 1);
+    banner.there = 0; /* it comes after all */
+    hud.render(2);
+    CHECK_EQUAL(fakeGfx.loads, 5);
+    CHECK(shows(">A</font>"));
+}
+
+/* The old pictures stay until the new ones are there. */
+TEST(anotherBannerIsAskedForOnceItStaysChosen) {
+    static constexpr Item items[] = {Info("A", nullptr)};
+    static constexpr Page page = {.title = "Letters", .items = items};
+    test::startWithoutHud();
+    FakeMovie hud = makeHud();
+    show(page);
+    hud.render(ready + 1);
+    test::game.bringsBanners = false;
+    BannerBox &banner = test::game.host.shared->banner;
+    banner.wanted = banner.there = 1;
+    config.theme.accent = 1;
+    show(page);
+    hud.render(5);
+    CHECK_EQUAL(banner.wanted, 1);
+    hud.render(300);
+    CHECK_EQUAL(banner.wanted, 0);
+    CHECK_EQUAL(fakeGfx.unloads, 0);
+    CHECK(shows(">A</font>"));
+    banner.there = 0;
+    hud.render(1);
+    CHECK_EQUAL(fakeGfx.unloads, 4);
 }
 
 TEST(servesTheBlurredScene) {

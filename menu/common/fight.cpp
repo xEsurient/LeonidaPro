@@ -44,25 +44,28 @@ bool isEnemy(const Person &person) {
     return (group == PersonGroup::Zombies || group == PersonGroup::HatesPlayer) && person.isAlive();
 }
 
-bool isFriend(const Person &person) {
+Opinion opinionOf(PersonGroup name) {
     constexpr uint32_t mostOpinions = 300;
-    constexpr uint8_t respect = 1;
-    constexpr uint8_t like = 2;
+    const uintptr_t group = findGroup(name);
+    const uintptr_t player = findGroup(PersonGroup::Player);
+    if (!group || !player) {
+        return Opinion::None;
+    }
+    const auto index = memory::read<uint16_t>(player + menu::values::groupIndex.get());
+    return index < mostOpinions ? memory::read<Opinion>(group + menu::values::groupOpinions.get() + index)
+                                : Opinion::None;
+}
+
+bool isFriend(const Person &person) {
     const PersonGroup name = groupOf(person);
     if (name == PersonGroup::Player) {
         return true;
     }
-    const uintptr_t group = findGroup(name);
-    const uintptr_t player = findGroup(PersonGroup::Player);
-    if (!group || !player) {
-        return false;
+    if (name == PersonGroup::Police || name == PersonGroup::PoliceOfPlayer || name == PersonGroup::Military) {
+        return false; /* what they think of the player changes with the stars */
     }
-    const auto index = memory::read<uint16_t>(player + menu::values::groupIndex.get());
-    if (index >= mostOpinions) {
-        return false;
-    }
-    const auto opinion = memory::read<uint8_t>(group + menu::values::groupOpinions.get() + index);
-    return opinion == respect || opinion == like;
+    const Opinion opinion = opinionOf(name);
+    return opinion == Opinion::Respect || opinion == Opinion::Like;
 }
 
 void makeBrave(const Person &person) {

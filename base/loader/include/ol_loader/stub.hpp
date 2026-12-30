@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <vector>
 
 /* The machine code that the loader puts into the game, between the game's own calls and the core. */
@@ -16,11 +15,6 @@ MachineCode padTrampoline(uint64_t previous, uint64_t corePad, uint64_t inside);
 MachineCode renderTrampoline(uint64_t previous, uint64_t coreRender, uint64_t inside);
 MachineCode imageTrampoline(uint64_t previous, uint64_t coreImage, uint64_t inside);
 MachineCode soundTrampoline(uint64_t previous, uint64_t coreSound);
-
-/* Runs a routine of the menu in the middle of the game's code, with all registers as they were. `replaced` is the code
- * that made room for the jump to here. It runs next, and then the game goes on at `next`. When the routine returns 0,
- * the function of the game returns instead. */
-MachineCode codeTrampoline(uint64_t routine, std::span<const uint8_t> replaced, uint64_t next);
 
 /* What the routine that sets memory aside keeps. All zero at first. */
 struct MemoryRequest {

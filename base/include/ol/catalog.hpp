@@ -22,7 +22,7 @@ struct CatalogGroup {
 
 struct Catalog {
     static constexpr int32_t mostGroups = 51;
-    static constexpr int32_t mostEntries = 800; /* in one group */
+    static constexpr int32_t mostEntries = 720; /* in one group */
 
     List<const CatalogGroup> groups;
     void (*choose)(const CatalogEntry &entry) = nullptr;
@@ -45,6 +45,9 @@ struct Catalog {
     /* The picture of an entry, or nullptr when they have none. It gets the item, whose context<CatalogEntry>() is the
      * entry. Not a part of the entries, for the same reason. */
     Texture (*pictureOf)(const Item &item) = nullptr;
+
+    /* What is shown under the menu while an entry is selected, or nullptr for nothing. */
+    const char *(*aboutOf)(const CatalogEntry &entry) = nullptr;
 
     /* An icon in front of an entry, or 0 for none. */
     uint32_t (*iconOf)(const CatalogEntry &entry) = nullptr;

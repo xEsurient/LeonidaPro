@@ -35,6 +35,10 @@ struct MissionPart {
     [[nodiscard]] MissionState state() const;
 };
 
+/* The bit of what is done, in the flags and for the natives. */
+inline constexpr int32_t missionDoneFlag = 7;
+inline constexpr uint32_t missionDoneBit = 1U << 7U;
+
 struct Mission {
     const char *title = "";
     int32_t number = 0; /* in the story, or 0 */
@@ -78,6 +82,27 @@ MissionPart findPart(uint32_t record);
 
 /* The part as it is now. */
 MissionPart readAgain(const MissionPart &part);
+
+/* Something that the game keeps as open or done: a mission, a shop, a region and much else. */
+struct RecordState {
+    MissionPart part; /* only its number and flags */
+    bool isMission = false;
+};
+
+void visitRecords(void (*visit)(const RecordState &record, void *context), void *context);
+
+/* What the game asks for before it starts. There can be more that is not known here. */
+struct MissionNeeds {
+    const char *character = nullptr; /* the only one who can start it, or nullptr */
+    int32_t fromHour = 0;            /* both are the same when it starts at any time */
+    int32_t untilHour = 0;
+
+    [[nodiscard]] bool hasHours() const { return fromHour != untilHour; }
+    [[nodiscard]] bool isAnything() const { return character || hasHours(); }
+    void write(ol::TextWriter &out) const;
+};
+
+MissionNeeds needsOf(const MissionPart &part);
 
 /* Where it starts. False when the game has no place for it. */
 bool findStart(const MissionPart &part, ol::Vec3 &out);

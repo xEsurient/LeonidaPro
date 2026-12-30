@@ -601,3 +601,17 @@ TEST(loadingDuringFlightReleasesTheHelicopter) {
     test::frames(300);
     CHECK_EQUAL(vehiclesDeleted, 0);
 }
+
+/* Nobody sits in it any more when they are back, so it would stand there for ever. */
+TEST(aDeathWithALoadingScreenTakesTheHelicopterAway) {
+    openUfo();
+    test::game.loading = 1;
+    test::frame();
+    PedVehicle::result = 0;
+    test::game.loading = 0;
+    test::frame();
+    CHECK_EQUAL(vehiclesDeleted, 0);
+    test::frames(60);
+    CHECK_EQUAL(vehiclesDeleted, 1);
+    CHECK(!ufoFeature.isBusy());
+}

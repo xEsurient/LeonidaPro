@@ -26,6 +26,7 @@ std::vector<Mapping> mappingsOf(pid_t id) {
         int32_t length = 0;
         Mapping mapping = {};
         std::memcpy(&length, &records[at], sizeof length);
+        std::memcpy(&mapping.type, &records[at + 4], sizeof mapping.type);
         std::memcpy(&mapping.start, &records[at + 8], sizeof mapping.start);
         std::memcpy(&mapping.end, &records[at + 16], sizeof mapping.end);
         std::memcpy(&mapping.protection, &records[at + 56], sizeof mapping.protection);

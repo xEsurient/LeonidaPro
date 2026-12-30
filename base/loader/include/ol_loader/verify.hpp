@@ -15,18 +15,12 @@ namespace ol::loader {
 /* "jmp [rip + distance]": how the game calls a function of a system library, through a slot. */
 using ImportStub = std::array<uint8_t, 6>;
 
-/* "call" or "jmp" with a distance of 32 bits. */
-using CallCode = std::array<uint8_t, 5>;
-
 /* Whether the code at `address` jumps to what is in `slot`. */
 bool isImportStub(const ImportStub &code, uint64_t address, uint64_t slot);
 
 /* Whether a slot has its function. Until the game's libraries are loaded, it leads back into the stub at `address`.
  * Another tool may have put a function of its own there, also inside the game. */
 bool isImportLoaded(uint64_t slotValue, uint64_t base, uint64_t address);
-
-/* The last place in the code with this many zeros, on 16 bytes, or nothing. Other tools fill it from the start. */
-std::optional<size_t> findUnusedRoom(std::span<const uint8_t> code, size_t size);
 
 /* Whether the eight bytes of a native's uid are somewhere in its code. */
 bool containsUid(std::span<const uint8_t> code, uint64_t uid);
@@ -40,13 +34,6 @@ struct FoundNative {
 /* Every native in a piece of the game's code. A handler starts on 16 bytes and soon tests the sign of its argument
  * count; when that is negative, it goes to code that writes the uid. */
 std::vector<FoundNative> findNatives(std::span<const uint8_t> code);
-
-/* Whether a call or jump at `from` can reach `to`. */
-bool isReachable(uint64_t from, uint64_t to);
-
-CallCode encodeCall(uint64_t from, uint64_t to);
-CallCode encodeJump(uint64_t from, uint64_t to);
-bool isCall(const CallCode &code, uint64_t from, uint64_t to);
 
 /* Whether an address is within the game's own image. Backports and other tools map their code right behind it, which does
  * not count. */

@@ -156,7 +156,6 @@ void clear() {
     }
 }
 
-/* The next save must not get what was on its way. */
 void forgetItems() {
     lying.clear();
     next = {};
@@ -165,8 +164,31 @@ void forgetItems() {
     giving::reset();
 }
 
-constexpr Events events = {.playEnded = forgetItems};
+/* The next save must not get what was on its way or on the ground. After a death that is still there, and it is taken
+ * away in the first frame of play. */
+bool areLeftBehind;
 
-const Feature feature = {.init = forgetItems, .frame = update, .events = &events};
+constexpr Events events = {.playEnded = [] {
+    areLeftBehind = true;
+    next = {};
+    taken = {};
+    giving::reset();
+}};
+
+void frame() {
+    if (areLeftBehind) {
+        areLeftBehind = false;
+        clear();
+        isCleared = false;
+    }
+    update();
+}
+
+const Feature feature = {.init =
+                             [] {
+                                 areLeftBehind = false;
+                                 forgetItems();
+                             },
+                         .frame = frame, .events = &events, .stop = endsByItself};
 
 } // namespace ground

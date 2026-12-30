@@ -109,7 +109,8 @@ class PartWriter {
 
 /* --- The gun ------------------------------------------------------------------------------------ */
 
-/* What holds the parts of a gun: the item inside it that has slots. Without one, its `info` is 0. */
+/* What holds the parts of a gun: the item inside it that has slots. Without one, its `info` is 0. The list also has guns
+ * that are stored or with somebody else, so the one that they carry goes first. */
 OwnedItem holderOf(const Entity &owner, Weapon weapon) {
     OwnedItem holder = {};
     const InventoryData *all = Inventory(owner).data();
@@ -117,14 +118,17 @@ OwnedItem holderOf(const Entity &owner, Weapon weapon) {
         return holder;
     }
     const ItemCatalog catalog;
-    visitItems(all->items, all->count, mostItems, [&](const OwnedItem &item) {
-        return itemOf(item) == static_cast<uint32_t>(weapon) && visitChildren(item, [&](const OwnedItem &child) {
+    visitWeapons(*all, [&](const OwnedWeapon &owned) {
+        const bool isCarried = owned.carrier == all->owner;
+        return itemOf(owned.item) == static_cast<uint32_t>(weapon) && (isCarried || holder.info == 0) &&
+               visitChildren(owned.item, [&](const OwnedItem &child) {
                    if (memory::read<ItemType>(catalog.find(itemOf(child)).type).slotCount == 0) {
                        return false;
                    }
                    holder = child;
                    return true;
-               });
+               }) &&
+               isCarried;
     });
     return holder;
 }

@@ -232,6 +232,7 @@ TEST(leavesAStrangeProfileAlone) {
 TEST(thePageChangesTheCriminalProfile) {
     begin();
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::select("Criminal profile"));
     CHECK(test::shows(">Hardened<"));
@@ -249,6 +250,7 @@ TEST(theLockHoldsTheCriminalProfile) {
     test::frames(700); /* the wait after loading */
     uint8_t *const score = personIn(0, 3) + 0x14c;
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::choose("Lock the criminal profile"));
     test::frames(70);
@@ -357,7 +359,9 @@ TEST(theGameRaisesAPreparedLevel) {
     CHECK_EQUAL(std::memcmp(&before, &data, sizeof data), 0);
 
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
+    CHECK(test::choose("Fitness app"));
     CHECK(test::choose("Next training levels up"));
     CHECK(test::game.help.find("strength, focus") != std::string::npos);
     CHECK_EQUAL(numberAt(times[0] + 24), clockNow - 60); /* no break before it */
@@ -447,6 +451,7 @@ TEST(findsARecordThatMoved) {
 TEST(thePageShowsAndChangesThem) {
     begin();
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::shows(">70%<"));
     CHECK(test::select("Relationship"));
@@ -456,13 +461,16 @@ TEST(thePageShowsAndChangesThem) {
     CHECK_EQUAL(fitness::relationship(), 70); /* the first press only asks */
     test::press(buttons::cross);
     CHECK_EQUAL(fitness::relationship(), 75);
+    CHECK(test::choose("Fitness app"));
     CHECK(test::select("Focus level"));
     CHECK(test::shows(">Level 2<"));
     test::press(buttons::padRight);
     test::press(buttons::cross);
+    test::frames(140); /* Jason's is somewhere else than in the last test, and it looks for it only now and then */
     CHECK_EQUAL(AppRecord::of(Who::Lucia).level(Skill::Focus), 3);
     CHECK_EQUAL(AppRecord::of(Who::Jason).level(Skill::Focus), 3);
 
+    test::press(buttons::circle);
     CHECK(test::choose("Max out Lucia and Jason"));
     test::press(buttons::cross);
     for (const Who who : {Who::Lucia, Who::Jason}) {
@@ -489,7 +497,9 @@ void gameSetsBodies(int32_t value) {
 TEST(aBodyStaysAsItWasSet) {
     begin();
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
+    CHECK(test::choose("Strength, stamina and focus"));
     CHECK(test::select("Strength"));
     test::press(buttons::padRight);
     test::press(buttons::cross);
@@ -510,6 +520,7 @@ TEST(aBodyStaysAsItWasSet) {
 TEST(aBodyIsNotKeptInAnotherSave) {
     begin();
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::choose("Max out Lucia and Jason"));
     test::press(buttons::cross);
@@ -524,6 +535,7 @@ TEST(aBodyIsNotKeptInAnotherSave) {
 TEST(aBodyIsOnlyKeptWhenWanted) {
     begin("fitness_keeps_body=0\n");
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::choose("Max out Lucia and Jason"));
     test::press(buttons::cross);
@@ -607,6 +619,7 @@ TEST(theRelationshipChangesInTheGamesWay) {
     using Tier = test::Recorded<menu::natives::relationshipSetTier>;
     Tier::use();
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::select("Relationship"));
     for (int32_t i = 0; i < 6; i++) {
@@ -634,13 +647,17 @@ TEST(onlyLuciaHasAFifthLevelOfStrength) {
     CHECK(!AppRecord::of(Who::Jason).setLevel(Skill::Strength, 5));
 
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
+    CHECK(test::choose("Fitness app"));
     CHECK(test::shows(">Level 5<"));
+    test::press(buttons::circle);
     CHECK(test::choose("Max out Lucia and Jason"));
     test::press(buttons::cross);
     CHECK_EQUAL(lucia.level(Skill::Strength), 5); /* not taken away */
     CHECK_EQUAL(AppRecord::of(Who::Jason).level(Skill::Strength), 4);
 
+    CHECK(test::choose("Fitness app"));
     CHECK(test::select("Strength level"));
     test::press(buttons::padLeft);
     test::press(buttons::cross);
@@ -698,7 +715,9 @@ TEST(theTrainingTimeIsFilled) {
     CHECK(!lucia.fillTime(Skill::Focus));
 
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
+    CHECK(test::choose("Fitness app"));
     CHECK(test::select("Strength time left"));
     CHECK(test::shows(">1 of 72 h<"));
     CHECK(test::choose("Fill the training time"));
@@ -815,6 +834,7 @@ static void requestViolentProfile(bool lock = false) {
     useProfileNatives();
     isDeaf = true;
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::select("Criminal profile"));
     test::press(buttons::padRight);
@@ -891,6 +911,7 @@ TEST(theGameHearsOfEachChangeOnce) {
         }
     }
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::select("Criminal profile")); /* Psycho now */
     test::press(buttons::padLeft);
@@ -910,6 +931,7 @@ TEST(theFreezeHoldsTheRelationship) {
     begin();
     test::frames(700); /* the wait after loading */
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::choose("Freeze the relationship"));
     test::frames(70);
@@ -956,6 +978,7 @@ TEST(theFreezeLeavesAnotherSaveAlone) {
     begin();
     test::frames(700); /* the wait after loading */
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::choose("Freeze the relationship"));
     test::frames(70);
@@ -983,6 +1006,7 @@ TEST(theFreezeLeavesTheSaveAloneAfterARestart) {
 TEST(theFreezeWaitsWhenSwitchedOnRightAfterLoading) {
     begin();
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::choose("Freeze the relationship"));
     test::frames(70);
@@ -1014,6 +1038,7 @@ TEST(aMissionCanChangeAFrozenRelationship) {
     test::frames(900);
     CHECK_EQUAL(fitness::relationship(), 40);
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::shows("Off"));
     static_cast<void>(test::choose("Freeze the relationship")); /* does nothing now */
@@ -1069,6 +1094,7 @@ TEST(theFreezeNeedsTheMissionFlag) {
 TEST(maxingOutAsksFirst) {
     begin();
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     const Memory before = data;
     CHECK(test::choose("Max out Lucia and Jason"));
@@ -1083,6 +1109,7 @@ TEST(maxingOutAsksFirst) {
 TEST(anotherRelationshipAsksAgain) {
     begin();
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::select("Relationship"));
     test::press(buttons::padRight);
@@ -1100,6 +1127,7 @@ TEST(anotherProfileOrPersonAsksAgain) {
     begin();
     CHECK(fitness::setProfile(Who::Jason, Profile::Hardened)); /* the same row for both */
     test::openMenu();
+    CHECK(test::choose("Player"));
     CHECK(test::choose("Fitness and relationship"));
     CHECK(test::select("Criminal profile"));
     test::press(buttons::cross);

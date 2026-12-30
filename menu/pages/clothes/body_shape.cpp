@@ -417,7 +417,19 @@ constexpr Item row(int32_t part) {
         .needs(needs<Clothes::needs>);
 }
 
+constexpr Item partItems[] = {
+    Section("Chest, belly and back"), row(2), row(3), row(4), row(5), row(6), row(7),
+    Section("Shoulders and arms"), row(8), row(9), row(10), row(11), row(12), row(13),
+    Section("Legs"), row(14), row(15), row(16), row(17), row(18), row(19),
+    Section("Neck"), row(20), row(21),
+};
+constexpr Page partsPage = {.title = "Parts of the body", .items = partItems, .opened = open, .hasFixedRows = true};
+
 constexpr Item items[] = {
+    row(0),
+    row(1),
+    Submenu("Parts of the body", partsPage).icon(icons::person).about("Fat and muscle of the chest, belly, back, arms, legs and neck."),
+    Section("Back to normal"),
     Action("Normal body", makeNormal).icon(icons::person).needs(needs<Clothes::needs>),
     Action("Put my own body back", putBack)
         .icon(icons::heart)
@@ -425,18 +437,13 @@ constexpr Item items[] = {
         .needs(needs<Clothes::needs>),
     Section("Saved bodies"),
     Choice("Saved body", chosenBody, savedNames).about("Lucia and Jason have three each."),
-    Info("In it", writeSaved),
+    Info("What is in it", writeSaved).id("in_it"),
     Action("Save this body there", saveBody)
         .about("Replaces what is there. Only fat and muscle, not clothes.")
         .needs(needs<Clothes::needs>),
-    Action("Put it on", useSaved).needs(needs<Clothes::needs>),
-    Section("Whole body"), row(0), row(1),
-    Section("Chest, belly and back"), row(2), row(3), row(4), row(5), row(6), row(7),
-    Section("Shoulders and arms"), row(8), row(9), row(10), row(11), row(12), row(13),
-    Section("Legs"), row(14), row(15), row(16), row(17), row(18), row(19),
-    Section("Neck"), row(20), row(21),
+    Action("Put it on", useSaved).about("The saved body that is chosen above.").needs(needs<Clothes::needs>),
 };
-static_assert(count(items) == count(parts) + 12, "one row for each part");
+static_assert(count(items) + count(partItems) == count(parts) + 13, "one row for each part");
 
 constexpr Setting settings[] = {
     {"body_own", ownBodies},
@@ -459,6 +466,6 @@ int32_t storyPersonNow() {
 /* The next save has another body, so the kept one stays kept. */
 constexpr Events bodyEvents = {.playEnded = [] { bodyCheck.cancel(); }};
 
-const Feature bodyShapeFeature = {.settings = settings, .events = &bodyEvents};
+const Feature bodyShapeFeature = {.settings = settings, .events = &bodyEvents, .stop = endsByItself};
 
 const Page bodyShapePage = {.title = "Body shape", .items = items, .opened = open, .hasFixedRows = true};

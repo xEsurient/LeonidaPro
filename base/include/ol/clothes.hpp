@@ -8,6 +8,8 @@
 
 namespace ol {
 
+struct Texture; /* see menu.hpp */
+
 /* Where a piece goes. The game has many more: these are the ones that a player may want to change. */
 enum class ClothesSlot : uint32_t {
     None = 0,
@@ -165,6 +167,9 @@ const char *nameOf(const ClothesPiece &piece);
 
 /* What sets pieces of the same name apart, or nullptr. */
 const char *colourOf(const ClothesPiece &piece);
+
+/* What the game's shops show for hair, tattoos and the like, or one without a name. Garments have none. */
+Texture pictureOf(const ClothesPiece &piece);
 
 /* All that the game's shops have for a slot and for men or women, in `room`, or else everything in the game that goes
  * there, which has no names. Returns what was used of the room. This goes through all items of the game, so do it when

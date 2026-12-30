@@ -194,4 +194,14 @@ constexpr Setting settings[] = {
 
 } // namespace
 
-const Feature densityFeature = {.settings = settings, .frame = frame};
+const Feature densityFeature = {.settings = settings, .frame = frame, .stop = [] {
+    trafficPercent = peoplePercent = densityRange.max;
+}};
+
+void fillStreets() {
+    menu::natives::peopleFill.call();
+    menu::natives::trafficFill.call();
+    const bool isThin = trafficPercent < densityRange.max || peoplePercent < densityRange.max;
+    showHelp(isThin ? "The streets fill up, but Traffic or People is below 100% and keeps them emptier."
+                    : "The streets fill up.");
+}

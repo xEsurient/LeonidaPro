@@ -15,6 +15,7 @@ struct Mapping {
     uint64_t start;
     uint64_t end;
     int32_t protection;
+    int32_t type;
 };
 
 /* The memory of a process as the system lists it, or nothing. */

@@ -137,4 +137,12 @@ void updateTasks() {
     }
 }
 
+int32_t repeatingTasks() {
+    int32_t count = 0;
+    for (const Slot &slot : slots) {
+        count += slot.number != 0 && slot.repeats ? 1 : 0;
+    }
+    return count;
+}
+
 } // namespace ol

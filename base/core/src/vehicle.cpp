@@ -47,6 +47,13 @@ bool Vehicle::isSeatFree(int32_t seat) const {
     return riders && (memory::read<uint32_t>(riders + values::vehicleSeats.get() + slot) & nobody) == nobody;
 }
 
+uint32_t Vehicle::riderAt(int32_t seat) const {
+    const uintptr_t riders = dataOf(*this, addresses::vehicleRiders);
+    const auto slot = static_cast<uintptr_t>(seat - seats::driver) * sizeof(uint32_t);
+    const uint32_t rider = riders ? memory::read<uint32_t>(riders + values::vehicleSeats.get() + slot) : nobody;
+    return (rider & nobody) == nobody ? 0 : rider;
+}
+
 void Vehicle::repair() const {
     setInvincible(false);
     natives::vehicleSetBodyHealth.call(handle(), 1.0F);

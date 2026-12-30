@@ -17,10 +17,15 @@ struct MenuRecord {
     std::array<uint64_t, 3> slots = {}; /* what the slots of the game hold: controller, render, image */
     uint64_t shared = 0; /* the SharedBlock */
     uint64_t sharedSize = 0;
-    std::array<char, 24> version = {};
+    std::array<char, 24> version = {}; /* and behind its end the build ID, as far as there is room. Before 1.52.0 nothing */
 
     /* Of the menu that is in the game now, from this version. */
     static MenuRecord of(const Game &game, uint64_t shared);
+
+    [[nodiscard]] const char *build() const;
+
+    /* Whether it is the same menu as this one. The version alone does not tell for a test build. */
+    [[nodiscard]] bool isSame() const;
 
     /* Whether that menu was put into this game, which runs since then. */
     [[nodiscard]] bool isOf(const Game &game) const;

@@ -11,6 +11,7 @@ struct InstallBox {
     struct Wanted {
         int32_t version; /* as in ol/update.hpp */
         uint32_t number; /* rises with each time that the player asks, and is written last */
+        uint32_t isKept; /* the player also wants a file of it in the folder of the menu */
     };
 
     /* By the loader. */

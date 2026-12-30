@@ -166,4 +166,5 @@ const Feature frameRateFeature = {
             watch = {};
         },
     .background = update,
+    .switches = Switches::EndLooks,
 };

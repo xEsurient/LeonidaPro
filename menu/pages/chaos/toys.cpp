@@ -9,6 +9,18 @@
 
 using namespace ol;
 
+namespace toys {
+
+bool surprises;
+int32_t surpriseSeconds = surpriseRange.initial;
+bool storm;
+bool dropsDead;
+bool launches;
+
+} // namespace toys
+
+using namespace toys;
+
 namespace {
 
 /* --- What can happen ------------------------------------------------------------------------- */
@@ -71,16 +83,6 @@ bool strike(const Vec3 &place) {
     return true;
 }
 
-void strikeAim() {
-    constexpr float reach = 300.0F; /* metres */
-    RayEnd end;
-    if (!cameraRay(reach, end) || !end.hit) {
-        showHelp("Look at something closer.");
-    } else if (!strike(end.position)) {
-        showHelp("Too close to you, your car or somebody you need.");
-    }
-}
-
 /* --- At the waypoint ------------------------------------------------------------------------- */
 
 /* The map has no height, and far away the ground is not loaded. Then it is as high as the player. */
@@ -130,13 +132,6 @@ BigBlast bigBlast;
 
 /* --- One after another ------------------------------------------------------------------------ */
 
-bool surprises;
-bool storm;
-bool dropsDead;
-bool launches;
-
-constexpr IntRange surpriseRange = {.min = 5, .max = 60, .step = 5, .initial = 15};
-int32_t surpriseSeconds = surpriseRange.initial;
 uint32_t nextSurprise; /* paced frame */
 
 constexpr void (*events[])() = {
@@ -157,55 +152,7 @@ void surprise() {
     }
 }
 
-/* --- The page -------------------------------------------------------------------------------- */
-
-/* All of them use about the same, so one list saves memory. */
-constexpr const OffsetId *toyNeeds =
-    needs<strangerNeeds, Entity::velocityNeeds, natives::explosion, natives::entitySetHealth, menu::natives::lightning,
-          cameraRayNeeds, menu::natives::waypointIsSet, menu::natives::waypointPlace>;
-constexpr const OffsetId *crowdNeeds = needs<strangerNeeds, fightNeeds>;
-
-constexpr Item items[] = {
-    Section("Going on"),
-    Toggle("Nasty surprises", surprises)
-        .icon(icons::bomb)
-        .about("Again and again lightning, an explosion, a fire, or everything flies up.")
-        .pausedWhile(chaosPause)
-        .needs(toyNeeds),
-    Number("Seconds between them", surpriseSeconds, surpriseRange),
-    Toggle("Lightning storm", storm)
-        .icon(icons::bolt)
-        .about("Lightning hits somebody around you every 3 seconds.")
-        .pausedWhile(chaosPause)
-        .needs(toyNeeds),
-    Toggle("Launch cars and people", launches)
-        .about("Up to 16 cars and 8 people within 60 m, every 3 seconds.")
-        .pausedWhile(chaosPause)
-        .needs(toyNeeds),
-    Toggle("People drop dead", dropsDead)
-        .about("One after another, 15 to 60 m away from you.")
-        .pausedWhile(chaosPause)
-        .needs(toyNeeds),
-    Section("People on the street"),
-    Choice("Mood", crowd::mood, crowd::moodNames)
-        .icon(icons::people)
-        .about("Up to 24 people. Not the police, your bodyguards or people of a mission.")
-        .pausedWhile(chaosPause)
-        .needs(crowdNeeds),
-    Section("Once"),
-    Action("Lightning where I look", strikeAim)
-        .about("Up to 300 m away.")
-        .pausedWhile(chaosPause)
-        .needs(toyNeeds),
-    Action("Huge explosion at the waypoint", [] { bigBlast.start(); })
-        .icon(icons::bomb)
-        .pausedWhile(chaosPause)
-        .needs(toyNeeds),
-};
-
 } // namespace
-
-const Page toysPage = {.title = "Chaos toys", .items = items};
 
 void toys::update(bool isPaused) {
     if (isPaused) {
@@ -231,4 +178,18 @@ void toys::update(bool isPaused) {
 void toys::stop() {
     surprises = storm = dropsDead = launches = false;
     bigBlast.stop();
+}
+
+void toys::strikeAim() {
+    constexpr float reach = 300.0F; /* metres */
+    RayEnd end;
+    if (!cameraRay(reach, end) || !end.hit) {
+        showHelp("Look at something closer.");
+    } else if (!strike(end.position)) {
+        showHelp("Too close to you, your car or somebody you need.");
+    }
+}
+
+void toys::blowUpWaypoint() {
+    bigBlast.start();
 }

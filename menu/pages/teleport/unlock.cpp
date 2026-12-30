@@ -297,10 +297,10 @@ constexpr Item items[] = {
         .about("One after the other. Press again to stop. May give trophies.")
         .needs(needs<unlockNeeds>),
     Action("Unlock every list", unlockAll)
-        .about("All lists above, one after the other. Press again to stop. May give trophies.")
+        .about("All the lists, one after the other. Press again to stop. May give trophies.")
         .needs(needs<unlockNeeds>),
     Toggle("Show the game's message for each", showsEach).about("Off is six times as fast."),
-    Section("Items of what counts as found"),
+    Section("Get what counts as found"),
     Action("Repair hoops, watches and clothes", repair)
         .about("The game then counts the hoops you unlocked. Watches and clothes go to whoever you play: do it as Jason and as Lucia.")
         .needs(needs<hoopNeeds>),
@@ -339,6 +339,7 @@ const Feature unlockFeature = {
             resetFindRepair();
         },
     .events = &unlockEvents,
+    .stop = stopUnlocking,
 };
 
 const Page unlockPage = {

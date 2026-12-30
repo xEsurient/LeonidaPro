@@ -102,4 +102,8 @@ class Setting {
     };
 };
 
+/* Whether the file has room for all settings as they are now. Ask after keeping something large, and undo it if not:
+ * what does not fit is lost at the next start. */
+bool doSettingsFit();
+
 } // namespace ol

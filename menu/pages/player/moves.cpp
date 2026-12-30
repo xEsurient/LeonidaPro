@@ -457,4 +457,4 @@ void stop() {
 
 } // namespace moves
 
-const Feature movesFeature = {.settings = settings, .frame = slowDown};
+const Feature movesFeature = {.settings = settings, .frame = slowDown, .stop = moves::stop};

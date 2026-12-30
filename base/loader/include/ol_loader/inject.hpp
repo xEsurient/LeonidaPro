@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <vector>
 
 #include "ol_loader/game.hpp"
 
@@ -39,6 +40,7 @@ struct LoadedMenu {
     LoadResult result = LoadResult::NotTried;
     uint64_t shared = 0; /* the SharedBlock */
     MenuPlace place = {};
+    std::vector<uint8_t> ownHeader; /* of the player, packed, or empty. Goes into the game when the menu asks for it */
 };
 
 /* While the game runs, and without attaching to it: lets the game's own thread ask for memory, copies the core there with

@@ -141,8 +141,7 @@ constexpr Item items[] = {
     Action("Reset the sliders", resetPicture)
         .icon(icons::cross)
         .needs(pictureNeeds)
-        .about("As the game has them. Colours has a row of its own for this."),
-    Submenu("Colours", coloursPage).about("Ready looks, and more or less red, green and blue."),
+        .about("As the game has them. The page Colours has a reset of its own."),
     slider("Exposure", exposure, fromMiddle).about("How bright the whole picture is."),
     slider("Contrast", contrast, fromMiddle).about("How far bright and dark are apart."),
     slider("Highlights", highlights, fromMiddle).about("The bright parts of the picture."),
@@ -169,6 +168,6 @@ void resetPicture() {
     }
 }
 
-const Feature pictureFeature = {.settings = settings, .init = init, .frame = frame};
+const Feature pictureFeature = {.settings = settings, .init = init, .frame = frame, .stop = resetPicture};
 
 const Page picturePage = {.title = "Picture sliders", .items = items};

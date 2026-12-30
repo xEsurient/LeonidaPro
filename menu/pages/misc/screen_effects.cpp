@@ -193,7 +193,7 @@ constexpr Item items[] = {
     Info("Shown", writeChosen).about("One at a time. It pauses during missions, and a load ends it."),
     Action("No screen effect", stopScreenEffect).icon(icons::cross).needs(needs<effectNeeds>),
     Number("Strength", strength, strengthRange, "%").needs(needs<effectNeeds>),
-    Section("The game's own names. Not each one does something."),
+    Section("The game's own names. Some of them do nothing."),
     groupRow(0),
     groupRow(1),
     groupRow(2),
@@ -211,6 +211,6 @@ void stopScreenEffect() {
     chosen = none;
 }
 
-const Feature screenEffectsFeature = {.settings = settings, .frame = frame, .events = &events};
+const Feature screenEffectsFeature = {.settings = settings, .frame = frame, .events = &events, .stop = stopScreenEffect};
 
 const Page screenEffectsPage = {.title = "Screen effects", .items = items};

@@ -12,6 +12,7 @@ using namespace ol;
 bool worldIgnores;
 bool policeIgnores;
 bool noCrimes;
+int32_t policeChoice;
 
 namespace {
 
@@ -61,9 +62,47 @@ class Unaware {
     static inline FixedList<Person, 64> people_;
 };
 
+/* The game keeps this with the person, and only uses it above 0. Otherwise its own value counts, which goes on
+ * changing in the meantime. */
+class PoliceSkill {
+  public:
+    static void update(const Player &player) {
+        constexpr float skills[] = {0.0F, 0.01F, 0.25F, 0.5F, 0.75F, 1.0F};
+        static_assert(count(skills) == count(policeNames) - 1);
+        constexpr uint32_t framesBetween = 60;
+        if (!areKnown(needs<policeSkillNeeds>)) {
+            return;
+        }
+        if (whose_ && (policeChoice == 0 || whose_ != player)) {
+            menu::natives::policeDifficulty.call(whose_, 0.0F);
+            whose_ = {};
+            sent_ = 0;
+        }
+        if (policeChoice != 0 && (policeChoice != sent_ || isEvery(framesBetween))) {
+            menu::natives::policeDifficulty.call(player, skills[policeChoice]);
+            whose_ = player;
+            sent_ = policeChoice;
+        }
+    }
+
+    static void forget() {
+        whose_ = {};
+        sent_ = 0;
+    }
+
+  private:
+    static inline Entity whose_;
+    static inline int32_t sent_;
+};
+
 } // namespace
 
+void forgetPoliceSkill() {
+    PoliceSkill::forget();
+}
+
 void updateIgnored(const Player &player) {
+    PoliceSkill::update(player);
     constexpr uint32_t clearFrames = 10;
     isIgnoredByPolice = policeIgnores || worldIgnores;
     byPolice.update(player);

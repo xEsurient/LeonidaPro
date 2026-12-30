@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/nav.hpp"
+#include "ol/drawing.hpp"
 #include "ol/theme.hpp"
 
 /* The picture of the selected item, on a card beside the menu. The card belongs to the view; the
@@ -16,10 +17,8 @@ void updatePreview(const Navigation &navigation, const Theme &theme);
 /* Whether the selected item has a picture, which may still be loading. */
 bool isPreviewVisible();
 
-/* An entry in the game's list of what scripts draw. */
-struct Drawing {
-    uint64_t data[10];
-};
+/* Whether it only shows the usual thing of its kind, while the selected one looks special. */
+bool isPreviewOfUsual();
 
 /* The picture as it was drawn last. Returns false when there is none. */
 bool lastPreviewDrawing(Drawing &out);

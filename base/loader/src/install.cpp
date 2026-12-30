@@ -53,6 +53,10 @@ InstallStage stageOf(const WebFile &file) {
     return InstallStage::NotReached;
 }
 
+InstallStage stageOf(const ReleaseChecksum &sum) {
+    return sum.stage;
+}
+
 /* Whether the library of the console really refuses a server, as nothing says so when it does not: first one that
  * nobody known signed for, then one with another name. Somebody in the network cannot make up either answer: when only
  * the name is wrong, an authority signed, and the library looked at the name. Returns what is wrong, or a file with the
@@ -124,6 +128,27 @@ bool isReady(int connection, int16_t what, int milliseconds) {
     return poll(&place, 1, milliseconds) == 1;
 }
 
+ReleaseChecksum getChecksum(const WebLibrary &web, const char *releases, const Release &release,
+                            const ReleaseRules &rules) {
+    constexpr size_t mostForChecksum = 1024;
+    const auto notGot = [](const WebFile &file) {
+        return ReleaseChecksum{
+            .stage = stageOf(file), .problem = file.problem, .error = file.error, .refusal = file.refusal};
+    };
+    if (const WebFile test = testChecks(web, rules); test.result != WebResult::Fine) {
+        return notGot(test);
+    }
+    const WebFile file = getReleaseFile(web, releases, release.address + ".sha256", mostForChecksum, rules);
+    if (file.result != WebResult::Fine) {
+        return notGot(file);
+    }
+    const std::optional<Checksum> sum = readChecksum(file.room.text(), release.name);
+    if (!sum) {
+        return {.stage = InstallStage::Damaged, .problem = "the file with the checksum cannot be read"};
+    }
+    return {.stage = InstallStage::Starting, .value = sum};
+}
+
 } // namespace
 
 Release Release::of(const char *releases, int32_t version) {
@@ -156,7 +181,7 @@ bool mayGoTo(std::string_view address, std::string_view releases) {
     return host.size() < address.size() && isPlain && host.size() > files.size() && host.ends_with(files);
 }
 
-const char *findPayloadProblem(std::span<const uint8_t> file, std::string_view version) {
+const char *findElfProblem(std::span<const uint8_t> file) {
     constexpr size_t smallest = size_t{64} * 1024;
     constexpr std::array<uint8_t, 7> start = {0x7f, 'E', 'L', 'F', 2, 1, 1}; /* 64 bits, little end first */
     constexpr uint16_t program = 2;
@@ -191,42 +216,44 @@ const char *findPayloadProblem(std::span<const uint8_t> file, std::string_view v
             return "a part of it is missing";
         }
     }
-    return hasVersion(file, version) ? nullptr : "it is another version";
+    return nullptr;
+}
+
+const char *findPayloadProblem(std::span<const uint8_t> file, std::string_view version) {
+    const char *const problem = findElfProblem(file);
+    return problem || hasVersion(file, version) ? problem : "it is another version";
+}
+
+ReleaseChecksum getChecksum(const WebLibrary &web, const char *releases, const Release &release,
+                            const DownloadLimits &limits) {
+    return getChecksum(web, releases, release, ReleaseRules{.end = std::chrono::steady_clock::now() + limits.patience});
 }
 
 Download downloadRelease(const WebLibrary &web, const char *releases, const Release &release,
                          const DownloadLimits &limits, std::atomic<int32_t> *percent) {
-    constexpr size_t mostForChecksum = 1024;
     const auto failed = [](InstallStage stage, const char *problem) {
         Download download;
         download.stage = stage;
         download.problem = problem;
         return download;
     };
-    const auto notGot = [failed](const WebFile &file) {
+    const auto notGot = [failed](const auto &file) {
         Download download = failed(stageOf(file), file.problem);
         download.error = file.error;
         download.refusal = file.refusal;
         return download;
     };
     ReleaseRules rules = {.end = std::chrono::steady_clock::now() + limits.patience};
-    if (const WebFile test = testChecks(web, rules); test.result != WebResult::Fine) {
-        return notGot(test);
-    }
-    const WebFile sumFile = getReleaseFile(web, releases, release.address + ".sha256", mostForChecksum, rules);
-    if (sumFile.result != WebResult::Fine) {
-        return notGot(sumFile);
-    }
-    const std::optional<Checksum> wanted = readChecksum(sumFile.room.text(), release.name);
-    if (!wanted) {
-        return failed(InstallStage::Damaged, "the file with the checksum cannot be read");
+    const ReleaseChecksum wanted = getChecksum(web, releases, release, rules);
+    if (!wanted.value) {
+        return notGot(wanted);
     }
     rules.percent = percent;
     WebFile file = getReleaseFile(web, releases, release.address, limits.most, rules);
     if (file.result != WebResult::Fine) {
         return notGot(file);
     }
-    if (checksumOf(file.room.file()) != *wanted) {
+    if (checksumOf(file.room.file()) != *wanted.value) {
         return failed(InstallStage::Damaged, "the checksum is another one");
     }
     if (const char *const problem = findPayloadProblem(file.room.file(), release.version)) {
@@ -359,7 +386,8 @@ void Installer::work() {
 
 InstallStage Installer::start(int32_t version, std::optional<int32_t> newest) {
     constexpr size_t stackSize = size_t{1024} * 1024;
-    if (setup_.releases[0] == '\0' || setup_.own == 0 || version <= setup_.own || (newest && version != *newest)) {
+    if (setup_.releases[0] == '\0' || setup_.own == 0 || version < setup_.own ||
+        (version == setup_.own && setup_.isRelease) || (newest && version != *newest)) {
         log("install: ", version, " is not a newer version that was found; nothing is done");
         return InstallStage::NotNewer;
     }

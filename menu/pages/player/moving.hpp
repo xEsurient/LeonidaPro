@@ -19,6 +19,7 @@ extern int32_t dashSpeed; /* metres per second */
 
 extern bool fliesFree;
 extern int32_t flySpeed;
+extern bool walksDrunk;
 extern bool wingsuit;
 void dropFromSky();
 

@@ -104,6 +104,7 @@ class FakeRadio {
     static constexpr size_t settingsAt = 0x368;
     static constexpr size_t listsAt = 0x3c0;
     static constexpr size_t dataSize = 0x80;
+    static constexpr size_t mostData = 96;
 
     struct Lists {
         uint32_t unknown = 0;
@@ -166,8 +167,8 @@ class FakeRadio {
     const void *managerPointer_ = static_cast<const void *>(manager_);
     alignas(8) uint8_t store_[0x80] = {};
     alignas(8) uint8_t block_[0xf8] = {};
-    alignas(8) uint8_t data_[32 * dataSize] = {};
-    Entry entries_[32] = {};
+    alignas(8) uint8_t data_[mostData * dataSize] = {};
+    Entry entries_[mostData] = {};
     uint8_t *last_ = nullptr;
     size_t used_ = 0;
     const void *stores_[10] = {static_cast<const void *>(store_)};

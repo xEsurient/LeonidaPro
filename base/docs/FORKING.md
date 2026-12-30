@@ -8,7 +8,7 @@ menu/
   VERSION        the version of your menu
   main.cpp       the first page, and the list of features
   theme.cpp      the color themes, each with two colors for its bars, and a background and text color if you like
-  assets/        header.png and footer.png
+  assets/        the banners: a folder for each, with a header and a footer
   offsets/       your own game addresses, one file per game version
   pages/         one folder per entry of the first page
   tests/         your tests; may be empty
@@ -20,7 +20,13 @@ make for example `menu/common/`.
 ## First steps
 
 1. Set the name and id in `menu/config.mk`, and the version in `menu/VERSION`.
-2. Replace the images in `menu/assets/`. They are stretched to the panel, so keep the shape.
+2. Replace the images in `menu/assets/`. They are stretched to the panel, so keep the shape. A theme with a
+   `.light` color in `menu/theme.cpp` mixes the image from its own colors. Such an image has shares and not colors: red for
+   the left color, green for the right one and blue for the light one. Without `.light`, the image is shown as it is.
+   Those in `wetlands/` are like that. In `map/`, blue is the share of the text color, and those in `city/` have colors and are tinted by
+   their brightness, but for a theme with `.keepsCity`. For other folders, change the list in `base/tools/embed_images.py`, `Banner` in
+   `base/include/ol/theme.hpp`, and their names in `base/core/src/theme.cpp`. When the names of your themes end with `madeNames`,
+   the player can also make two in the menu: see `base/include/ol/made_theme.hpp`.
 3. Remove what you do not want: delete its folder in `menu/pages/` and the lines in `menu/main.cpp` that
    mention it. If it has tests in `menu/tests/`, delete those too.
 4. Run `make test`, then `make deploy PS5_HOST=<address>`.

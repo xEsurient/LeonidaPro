@@ -113,7 +113,6 @@ struct RadioPage {
 
     static void open() {
         test::openMenu();
-        CHECK(test::choose("Display and sound"));
         CHECK(test::choose("Radio"));
     }
 };
@@ -216,6 +215,25 @@ TEST(listsTheSongsOfAStation) {
     CHECK(test::shows("Déjà Vu (Live) - The Band"));
     CHECK(test::shows("Dream Weaver - Gary"));
     CHECK(!test::shows("Other - Nobody"));
+}
+
+TEST(findsTheTextsOfManySongs) {
+    constexpr int32_t songCount = 20; /* more than are looked for at a time */
+    constexpr int32_t early = 5;
+    constexpr int32_t late = 18;
+    test::start();
+    RadioPage page;
+    /* The menu looks once for which numbers there are, so these are the ones of the test before. */
+    page.radio.addSongText(1001, "Tune FFF (Mix)", "The Band");
+    page.radio.addSongText(1002, "Tune SSS (Mix)", "The Band");
+    for (int32_t i = 0; i < songCount; i++) {
+        page.radio.addSong(0, (std::string("TUNE_") + std::string(3, static_cast<char>('A' + i))).c_str(), "THEBAND");
+    }
+    static_assert('A' + early == 'F' && 'A' + late == 'S');
+    RadioPage::open();
+    CHECK(test::choose("Songs of this station"));
+    CHECK(test::select("Tune FFF (Mix) - The Band"));
+    CHECK(test::select("Tune SSS (Mix) - The Band"));
 }
 
 TEST(playsASongAndLetsTheStationGoOn) {

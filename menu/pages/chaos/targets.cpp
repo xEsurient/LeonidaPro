@@ -44,8 +44,7 @@ bool isStranger(const Person &person) {
     if (!person.isStreetLife() || !person.isOut() || person.isAnimal() || !person.isAlive()) {
         return false;
     }
-    const PersonGroup group = groupOf(person);
-    if (group == PersonGroup::Player || group == PersonGroup::Police) {
+    if (groupOf(person) == PersonGroup::Police || isFriend(person)) {
         return false;
     }
     const Vehicle ride = person.vehicle();

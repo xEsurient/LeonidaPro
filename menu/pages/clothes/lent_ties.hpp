@@ -18,6 +18,9 @@ int32_t find(uint32_t id);
 /* Puts one on the player as soon as the game has it, or takes it off with -1. */
 void wear(int32_t tie);
 
+/* The same for somebody else. Returns false when the game refuses to take it off. */
+bool wear(int32_t tie, const ol::Person &person);
+
 /* Whether one is still on its way. */
 bool isWaiting();
 

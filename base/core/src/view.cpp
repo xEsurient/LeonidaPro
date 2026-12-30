@@ -1,6 +1,7 @@
 #include "core/view.hpp"
 
 #include "core/notice.hpp"
+#include "core/panel.hpp"
 #include "core/preview.hpp"
 #include "core/shortcuts.hpp"
 #include "core/store.hpp"
@@ -172,17 +173,27 @@ void fillExplanation(View &view, const Navigation::Level &level) {
     }
 }
 
+/* The page that Circle goes back to. That of a category has none, as the first page is beside it. */
+void fillPath(View &view, const Navigation &navigation) {
+    const List<const Navigation::Level> levels = navigation.levels();
+    const int32_t before = levels.size() - 2;
+    if (before >= 0 && !navigation.isOnFirstPage()) {
+        TextWriter(view.path).append(before == 0 ? "Menu" : levels[before].page->title);
+    }
+}
+
 void fillMenu(View &view, const Navigation &navigation) {
     const Navigation::Level &level = navigation.top();
     const Page &page = *level.page;
     view.menuOpen = true;
     view.card = isPreviewVisible();
+    view.isCardOfUsual = isPreviewOfUsual();
     view.hasPicture = lastPreviewDrawing(view.picture);
     TextWriter(view.title).append(page.title);
     TextWriter(view.version).append("v", version::menu);
     const RowOrder order = level.order();
     TextWriter(view.position)
-        .append(order.positionOf(order.placeOf(level.cursor)), "/", order.positionOf(order.size() - 1));
+        .append(order.positionOf(order.placeOf(level.cursor)), isPrecise(view.theme) ? " / " : "/", order.positionOf(order.size() - 1));
 
     view.scroll = level.scroll;
     view.total = order.size();
@@ -191,12 +202,24 @@ void fillMenu(View &view, const Navigation &navigation) {
     if (navigation.categories()) {
         fillCategories(view, navigation);
     }
+    if (isPrecise(view.theme)) {
+        fillPath(view, navigation);
+        fillActive(view.active);
+    }
     if (view.theme.hints != static_cast<int32_t>(HintPlace::Off)) {
         fillHints(view.hints, navigation);
     }
 }
 
 } // namespace
+
+RowShape shapeOf(const ViewRow *rows, int32_t count, int32_t total) {
+    RowShape shape = {.isPart = total > count};
+    for (int32_t i = 0; i < count; i++) {
+        shape.headings |= rows[i].section ? 1U << static_cast<uint32_t>(i) : 0U;
+    }
+    return shape;
+}
 
 void resetView() {
     __atomic_store_n(&sequence, 0U, __ATOMIC_RELAXED);
@@ -218,6 +241,37 @@ void publishView(const Navigation &navigation, const Theme &theme) {
     __atomic_fetch_add(&sequence, 1U, __ATOMIC_ACQ_REL);
     __builtin_memcpy(&shown, &next, sizeof shown);
     __atomic_fetch_add(&sequence, 1U, __ATOMIC_RELEASE);
+}
+
+/* With room for the highest explanation, so that it does not matter which row is selected. */
+List<const Box> menuBoxes() {
+    constexpr float explanation = 170.0F;
+    static Box boxes[2];
+    if (!shown.menuOpen) {
+        return {};
+    }
+    const Panel panel(shown.theme, shown.rowCount, shapeOf(shown.rows, shown.rowCount, shown.total));
+    const float height = panel.scale * explanation;
+    float top = panel.top;
+    float bottom = panel.frame.bottom();
+    const auto include = [&top, &bottom](const Box &part) {
+        top = part.y < top ? part.y : top;
+        bottom = part.bottom() > bottom ? part.bottom() : bottom;
+    };
+    if (shown.categoryCount > 0) {
+        include(Panel::ofCategories(shown.theme, panel, shown.categoryCount,
+                                    shapeOf(shown.categories, shown.categoryCount, shown.categoryCount))
+                    .frame);
+    }
+    if (shown.theme.hints == static_cast<int32_t>(HintPlace::UnderMenu)) {
+        include(panel.hints);
+    }
+    if (const Box strip = panel.strip(shown.theme, height, height); strip.height > 0.0F) {
+        include(strip);
+    }
+    boxes[0] = {.x = panel.left, .y = top, .width = panel.right - panel.left, .height = bottom - top};
+    boxes[1] = Card(shown.theme, panel).frame;
+    return {boxes, shown.card ? 2 : 1};
 }
 
 bool copyView(View &out) {

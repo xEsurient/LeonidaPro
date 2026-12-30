@@ -1,6 +1,7 @@
 #include "clothes/clothes.hpp"
 
 #include "common/common.hpp"
+#include "common/double.hpp"
 
 using namespace ol;
 
@@ -67,6 +68,8 @@ constexpr KindGroup kindGroups[] = {
 
 constexpr int32_t mostKinds = 80;
 
+bool isShownFirst; /* on somebody else */
+
 /* --- The pieces of one kind ---------------------------------------------------------------------- */
 
 const Kind *shownKind;
@@ -76,14 +79,20 @@ const Kind *kindOf[mostKinds];
 
 void choose(const Item &item);
 
-/* A check mark for what the player wears. */
+/* Hair, tattoos and the like have one, garments have not. */
+Texture pictureOfRow(const Item &item) {
+    return pictureOf(item.context<ClothesPiece>());
+}
+
+
+/* A check mark for what they wear. */
 void writeRows() {
     if (clothesRows::owner != kindPages) {
         return; /* another list uses them now */
     }
     const List<Item> rows = clothesRows::rows;
     static ClothesPiece wornRoom[mostClothesOnPerson];
-    const List<ClothesPiece> worn = Player::current().clothes().pieces(wornRoom);
+    const List<ClothesPiece> worn = shownClothes().pieces(wornRoom);
     for (int32_t i = 0; i < pieces.size(); i++) {
         rows[i] = Action(clothesRows::labels[i], choose).with(&pieces[i]).needs(needs<Clothes::needs>);
         for (const ClothesPiece &other : worn) {
@@ -96,6 +105,10 @@ void writeRows() {
 
 void choose(const Item &item) {
     const auto &piece = item.context<ClothesPiece>();
+    if (isShownFirst) {
+        showing::clothes(piece, shownKind != nullptr && shownKind->stays, writeRows);
+        return;
+    }
     const Clothes clothes = Player::current().clothes();
     if (Clothes::isChanging()) {
         showHelp("Still changing the last one.");
@@ -157,7 +170,7 @@ void openList(const Page & /*page*/) {
         const int32_t first = used;
         for (const Kind &kind : kindGroups[group].kinds) {
             kindOf[used] = &kind;
-            kindPages[used] = {.title = kind.name, .opened = openKind};
+            kindPages[used] = {.title = kind.name, .opened = openKind, .picture = pictureOfRow};
             kindItems[used] = Submenu(kind.name, kindPages[used]).needs(needs<Clothes::needs>);
             used++;
         }
@@ -173,13 +186,35 @@ constexpr Item items[] = {
     Submenu("Wardrobe", listPage)
         .icon(icons::hanger)
         .about("Cross puts a piece on, and takes off the one with a check mark."),
+    Toggle("Show it on somebody else first (test)", isShownFirst)
+        .icon(icons::person)
+        .onChange(showing::sendAway)
+        .needs(needs<Clothes::needs, showing::needs>)
+        .about("Somebody like you wears it, and you stay as you are. For the wardrobe, clothes from the street and saved outfits. They "
+               "go when you close the menu."),
     Submenu("From people in the street", streetClothesPage)
         .icon(icons::mask)
         .about("Hats, glasses, masks, ties and more that no shop has. Cross again takes one off."),
+    Submenu("Saved outfits", outfitsPage)
+        .icon(icons::star)
+        .about("Keeps what you wear now, to put it on again later. Lucia and Jason have their own."),
     Submenu("Body shape", bodyShapePage).icon(icons::dumbbell).about("Fat and muscle, for the whole body or a part of it."),
 };
 
+constexpr Setting settings[] = {{"clothes_shown_first", isShownFirst, false}};
+
 } // namespace
+
+const Feature wardrobeFeature = {.settings = settings, .switches = Switches::Stay};
+
+bool isOnSomebodyElse() {
+    return isShownFirst;
+}
+
+Clothes shownClothes() {
+    const Person model = showing::model();
+    return isShownFirst && model ? model.clothes() : Player::current().clothes();
+}
 
 const Page *clothesRows::owner;
 ClothesPiece clothesRows::pieces[mostClothesInSlot];

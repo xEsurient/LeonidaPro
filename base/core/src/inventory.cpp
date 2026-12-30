@@ -6,6 +6,7 @@
 #include "core/owned_item.hpp"
 #include "core/request.hpp"
 #include "ol/memory.hpp"
+#include "ol/weapon_list.hpp"
 
 namespace ol {
 
@@ -101,6 +102,78 @@ bool Inventory::giveWeapon(const WeaponVariant &variant) const {
 void Inventory::equip(Weapon weapon) const {
     natives::pedCanSwitchWeapon.call(owner_, true);
     natives::pedEquipWeapon.call(owner_, weapon, true, 0, 0, true, 0);
+}
+
+List<CarriedWeapon> Inventory::carriedWeapons(List<CarriedWeapon> room) const {
+    int32_t used = 0;
+    const InventoryData *all = data();
+    if (!all) {
+        return {};
+    }
+    const ItemCatalog catalog;
+    visitWeapons(*all, [&](const OwnedWeapon &owned) {
+        const OwnedItem &item = owned.item;
+        const auto weapon = static_cast<Weapon>(itemOf(item));
+        if (owned.carrier != all->owner) {
+            return false;
+        }
+        CarriedWeapon &carried = room[used++];
+        carried = {.weapon = weapon, .isOwned = owned.owner != 0, .id = __builtin_bit_cast(Handle, scriptIdOf(item))};
+        visitChildren(item, [&](const OwnedItem &look) {
+            if ((look.state & inUse) == 0) {
+                return false;
+            }
+            carried.look = itemOf(look);
+            carried.hasParts = memory::read<ItemType>(catalog.find(carried.look).type).slotCount > 0;
+            return true;
+        });
+        return used == room.size();
+    });
+    return {room.begin(), used};
+}
+
+/* The game may leave the old look in use for some frames, or until it is told: so this asks for both. */
+bool Inventory::useLook(Weapon weapon, uint32_t look, bool &isThere) const {
+    static ScriptId id;
+    const InventoryData *all = data();
+    OwnedItem carried = {};
+    isThere = false;
+    if (!all) {
+        return false;
+    }
+    visitWeapons(*all, [&](const OwnedWeapon &owned) {
+        const bool isIt = owned.carrier == all->owner && itemOf(owned.item) == static_cast<uint32_t>(weapon);
+        carried = isIt ? owned.item : carried;
+        return isIt;
+    });
+    bool isInUse = false;
+    WeaponSlot place = WeaponSlot::None;
+    visitChildren(carried, [&](const OwnedItem &child) {
+        if (itemOf(child) != look) {
+            return false;
+        }
+        isThere = true;
+        place = child.slot;
+        isInUse = (child.state & inUse) != 0;
+        if (!isInUse) {
+            id = scriptIdOf(child);
+            natives::inventoryUseItem.call(all->owner, &id, true, customised);
+        }
+        return true;
+    });
+    if (!isInUse) {
+        return false;
+    }
+    bool isAlone = true;
+    visitChildren(carried, [&](const OwnedItem &child) {
+        if (child.slot == place && itemOf(child) != look && (child.state & inUse) != 0) {
+            id = scriptIdOf(child);
+            natives::inventoryUseItem.call(all->owner, &id, false, customised);
+            isAlone = false;
+        }
+        return false;
+    });
+    return isAlone;
 }
 
 Gun Inventory::gun(Weapon weapon) const {

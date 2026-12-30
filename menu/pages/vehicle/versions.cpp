@@ -35,7 +35,8 @@ List<const VehicleInfo> shownVehicles(int32_t kind) {
 }
 
 void spawn(const Item &item) {
-    spawnVehicle(shownModel, {}, item.context<VehicleLook>().variant);
+    const VehicleVariant look = item.context<VehicleLook>().variant();
+    spawnVehicle(shownModel, {}, look);
 }
 
 void openVehicle(const Page &page) {
@@ -43,7 +44,7 @@ void openVehicle(const Page &page) {
     const List<const VehicleLook> versions = versionsOf(info);
     shownModel = info.model;
     for (int32_t i = 0; i < versions.size(); i++) {
-        versionItems[i] = Action(versions[i].name, spawn).with(&versions[i]).needs(needs<vehicleNeeds>);
+        versionItems[i] = Action(versions[i].name(), spawn).with(&versions[i]).needs(needs<vehicleNeeds>);
     }
 }
 

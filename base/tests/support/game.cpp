@@ -7,6 +7,7 @@
 #include "core/view.hpp"
 #include "ol/game.hpp"
 
+#include <cstdlib>
 #include <cstring>
 
 namespace ol::test {
@@ -117,6 +118,12 @@ void startWithoutHud(const char *settings) {
     host.clock = readClock;
     host.gameVersion = "01.003.001";
     host.gameTitle = "PPSA01547";
+    /* The whole suite can run in another design: MENU_DESIGN=1 build/tests/menu */
+    static std::string text;
+    if (const char *const design = std::getenv("MENU_DESIGN")) {
+        text = std::string(settings ? settings : "") + "\nmenu_design=" + design + "\n";
+        settings = text.c_str();
+    }
     host.settings = settings;
     host.settingsLength = settings ? std::strlen(settings) : 0;
     host.shared = &shared;

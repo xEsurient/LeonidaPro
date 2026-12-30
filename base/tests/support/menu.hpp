@@ -38,6 +38,7 @@ extern uint64_t car;
 
 /* A switch that is off at first, if the menu has it. */
 extern bool plainSwitch;
+extern Feature plainFeature; /* what has it */
 void usePlainSwitch(bool on);
 
 /* Whether the menu has the quick wheel. Set it before test::start. */

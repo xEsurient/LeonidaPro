@@ -15,7 +15,6 @@ using Freeze = test::Recorded<natives::entityFreeze>;
 using Place = test::Recorded<natives::entityMove>;
 using Stop = test::Recorded<natives::entitySetVelocity>;
 using Focus = test::Recorded<natives::sceneFocus>;
-using Load = test::Recorded<natives::sceneLoad>;
 using VehicleOf = test::Recorded<natives::pedVehicle>;
 
 constexpr Vec3 target = {.x = 100.0F, .y = -200.0F, .z = 60.0F};
@@ -28,7 +27,6 @@ void start() {
     Freeze::use();
     Place::use();
     Focus::use();
-    Load::use();
     VehicleOf::use();
     isWorldLoaded = false;
     ground = 42.0F;
@@ -108,7 +106,7 @@ TEST(teleportsToTheGround) {
     CHECK_EQUAL(placedAt().y, -200.0F);
     CHECK_EQUAL(placedAt().z, 43.0F);
     CHECK_EQUAL(Freeze::args[2].u, 0);
-    CHECK_EQUAL(Focus::count + Load::count, 0); /* they make the game stand still */
+    CHECK_EQUAL(Focus::count, 0); /* they make the game stand still */
     CHECK(!Player::isTeleporting());
 }
 

@@ -24,7 +24,7 @@ std::string_view lookFor(std::string_view buyer) {
 
 const VehicleLook *lookNamed(VehicleModel model, std::string_view name) {
     for (const VehicleLook &look : looksOf(static_cast<uint64_t>(model))) {
-        if (name == look.name) {
+        if (name == look.name()) {
             return &look;
         }
     }
@@ -51,8 +51,8 @@ TEST(theCarsPeopleWantHaveTheLookOfTheGame) {
                 CHECK_EQUAL(car.look.variant, 0U);
                 continue;
             }
-            CHECK_EQUAL(car.look.variant, look->variant.variant);
-            CHECK_EQUAL(car.look.detail, look->variant.detail);
+            CHECK_EQUAL(car.look.variant, look->variant().variant);
+            CHECK_EQUAL(car.look.detail, look->variant().detail);
         }
     }
     CHECK_EQUAL(without, 2);

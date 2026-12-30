@@ -656,6 +656,6 @@ void stop() {
 
 const Feature powersFeature = {.settings = settings, .init = reset, .background = background, .frame = frame, .isBusy = [] {
     return underWaterSound.isOn() || dryPerson.isOn() || grip.isBusy();
-}};
+}, .stop = powers::stop};
 
 const Page powersPage = {.title = "Special powers", .items = items};

@@ -1,8 +1,12 @@
 #include "weapons/weapons.hpp"
 
 #include "common/common.hpp"
+#include "common/double.hpp"
+#include "teleport/look_at_weapon.hpp"
 #include "weapons/drop.hpp"
-#include "weapons/ranges.hpp"
+#include "weapons/esp.hpp"
+#include "weapons/loadouts.hpp"
+#include "weapons/recoil.hpp"
 #include "weapons/special.hpp"
 
 using namespace ol;
@@ -190,28 +194,47 @@ constexpr Item items[] = {
     Section("Get weapons"),
     Submenu("All weapons", listPage).icon(icons::gunCabinet).about("Cross gives you one, or takes it in your hands."),
     Submenu("Special weapons", specialPage)
+        .icon(icons::star)
         .about("Guns of characters, and those that are found or won. Drop your ordinary one of that type first.")
         .needs(needs<weaponVariantNeeds, Inventory::weaponNeeds>),
-    Action("Give all guns", [] { GivesAll::all().start(true); }).needs(needs<Inventory::weaponNeeds>),
-    Action("Give all guns and tools", [] { GivesAll::all().start(false); }).needs(needs<Inventory::weaponNeeds>),
+    Toggle("Show real looks in the lists", showing::isRowShown)
+        .icon(icons::person)
+        .needs(needs<weaponVariantNeeds, Inventory::weaponNeeds, showing::needs>)
+        .about("Stay on a special weapon in a list, on foot, and somebody beside the menu holds the real one. They go when you go on."),
+    Submenu("Look at a unique weapon (test)", lookAtWeaponPage)
+        .icon(icons::eye)
+        .about("Somebody shows you the real one, with its own paint and parts. You do not get it. They go when you close the menu."),
+    Action("Give all guns", [] { GivesAll::all().start(true); }).icon(icons::gun).needs(needs<Inventory::weaponNeeds>),
+    Action("Give all guns and tools", [] { GivesAll::all().start(false); }).icon(icons::toolbox).needs(needs<Inventory::weaponNeeds>),
+    Submenu("Saved loadouts", loadoutsPage)
+        .icon(icons::star)
+        .about("Keeps the weapons that you have with you, to get them again later."),
     Action("Give a parachute", [] { Player::current().inventory().giveItem(ItemId::Parachute); })
+        .icon(icons::backpack)
         .needs(needs<Inventory::itemNeeds>),
     Section("Ammo"),
     Toggle("Endless ammo", endlessAmmo).icon(icons::gunSmall).needs(needs<menu::natives::pedInfiniteAmmo>),
-    Toggle("Never reload", neverReloads).needs(needs<menu::natives::pedInfiniteClip>),
-    Action("Fill up all ammo", fillAmmo).needs(needs<menu::natives::pedSetAmmo, menu::natives::pedRefillClip>),
+    Toggle("Never reload", neverReloads).icon(icons::gunSmall).needs(needs<menu::natives::pedInfiniteClip>),
+    Action("Fill up all ammo", fillAmmo).icon(icons::plus).needs(needs<menu::natives::pedSetAmmo, menu::natives::pedRefillClip>),
     Choice("Explosive shots", explosion, explosionNames)
         .icon(icons::bomb)
         .about("Hold L2 and press R2 on foot.")
         .needs(needs<natives::pedExplosion, cameraRayNeeds>),
     Section("Aiming"),
-    Submenu("Aimbot and recoil", aimbotPage).icon(icons::crosshair),
+    Submenu("Aimbot", aimbotPage)
+        .id("aimbot_and_recoil")
+        .icon(icons::crosshair)
+        .about("Aims for you, or lets every shot find its target. You choose whom and where."),
+    Submenu("ESP and skeletons", espPage)
+        .icon(icons::crosshair)
+        .about("Boxes, names and more on people and vehicles, also behind walls."),
+    Toggle("No recoil", noRecoil).icon(icons::gun).needs(needs<recoilNeeds>).about("Shots do not move your aim."),
+    Toggle("No sway", noSway).icon(icons::crosshair).needs(needs<shakeNeeds>).about("Your aim does not move by itself."),
     Section("On the ground"),
     Submenu("Put a weapon on the ground", dropPage)
+        .icon(icons::arrowDown)
         .about("You get it, take it in your hands and drop it. One that you carry already is dropped too."),
-    Action("Drop the weapon in my hands", dropWeaponInHands).needs(needs<dropNeeds>),
-    Section("Shooting ranges"),
-    Submenu("Gold medals", rangesPage).icon(icons::crosshair).about("At Griffin and at Rodgers Ranch."),
+    Action("Drop the weapon in my hands", dropWeaponInHands).icon(icons::arrowDown).needs(needs<dropNeeds>),
 };
 
 } // namespace
@@ -225,13 +248,10 @@ bool isPlayerShooting() {
     return (menu::natives::pedShooting.call<uint32_t>(Player::current()) & 1U) != 0;
 }
 
-void stopExplosiveShots() {
-    explosion = 0;
-}
-
 /* The next save must not get the rest. */
 constexpr Events weaponEvents = {.playEnded = [] { GivesAll::all().stop(); }};
 
-const Feature weaponsFeature = {.settings = settings, .frame = frame, .events = &weaponEvents};
+const Feature weaponsFeature = {.settings = settings, .frame = frame, .events = &weaponEvents,
+                                .stop = weaponEvents.playEnded, .clear = [] { explosion = 0; }};
 
 const Page weaponsPage = {.title = "Weapons", .items = items};

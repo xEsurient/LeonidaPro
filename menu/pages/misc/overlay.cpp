@@ -575,6 +575,7 @@ const Feature overlayFeature = {
     .init = [] { meter.reset(); },
     .background = [] { meter.addFrame(); },
     .frame = draw,
+    .switches = Switches::Stay,
 };
 
 const Page overlayPage = {.title = "Overlay", .items = items};

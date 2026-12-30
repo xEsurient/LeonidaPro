@@ -1,6 +1,8 @@
 #pragma once
 
+#include "ol/inventory.hpp"
 #include "ol/memory.hpp"
+#include "ol/weapon_list.hpp"
 #include "ol/weapon_part.hpp"
 
 /* The items that somebody has, as the game keeps them. */
@@ -26,6 +28,16 @@ struct OwnedItem {
 static_assert(offsetof(OwnedItem, id) == 0x20, "items must match the game");
 static_assert(offsetof(OwnedItem, info) == 0x38, "items must match the game");
 
+/* A weapon has more. */
+struct OwnedWeapon {
+    OwnedItem item;
+    uint8_t unknown[0x10];
+    uint32_t carrier; /* the inventory that it is with now, 0 while it is stored */
+    uint32_t owner;   /* the inventory that it belongs to, 0 when it was only added for now */
+};
+
+static_assert(offsetof(OwnedWeapon, carrier) == 0x58, "items must match the game");
+
 inline constexpr uint32_t inUse = 1; /* in the state of an item */
 
 /* The item that it is one of, 0 when there is none. */
@@ -46,6 +58,18 @@ template <typename Visit> bool visitItems(uintptr_t items, uint32_t count, uint3
 
 template <typename Visit> bool visitChildren(const OwnedItem &of, Visit visit) {
     return visitItems(of.children, of.childCount, mostChildren, visit);
+}
+
+/* Calls `visit` for each weapon in an inventory until it returns true. The list also has some that are stored, or that
+ * somebody else has. */
+template <typename Visit> void visitWeapons(const InventoryData &all, Visit visit) {
+    for (uint32_t i = 0; all.items != 0 && i < all.count && i < mostItems; i++) {
+        const uintptr_t address = memory::readPointer(all.items + (i * sizeof(uintptr_t)));
+        if (address != 0 && infoOf(static_cast<Weapon>(itemOf(memory::read<OwnedItem>(address)))) != nullptr &&
+            visit(memory::read<OwnedWeapon>(address))) {
+            return;
+        }
+    }
 }
 
 inline constexpr uint32_t customised = 0x644afcbe; /* the reason for a change, which the game does not announce */

@@ -5,15 +5,12 @@
 extern const ol::Page weaponsPage;
 extern const ol::Feature weaponsFeature;
 
-/* Aimbot and recoil */
+/* Aimbot */
 extern const ol::Page aimbotPage;
 extern const ol::Feature aimbotFeature;
 
 bool isGun(ol::Weapon weapon);
 bool isPlayerShooting();
-
-/* A choice and no switch, so turnOff() leaves it alone. */
-void stopExplosiveShots();
 
 /* What needs to find a target. */
 inline constexpr auto targetNeeds = ol::listOf<ol::nearbyNeeds, ol::cameraRayNeeds, ol::natives::entityHealth,

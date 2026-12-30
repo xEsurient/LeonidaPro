@@ -3,7 +3,7 @@
 #include "common/camera_shake.hpp"
 #include "weapons/weapons.hpp"
 
-/* Recoil, on the Aimbot page */
+/* Recoil. Its rows are on the page of the weapons. */
 extern const ol::Feature recoilFeature;
 extern bool noRecoil;
 extern bool noSway;

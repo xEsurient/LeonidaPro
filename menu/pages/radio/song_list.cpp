@@ -253,10 +253,12 @@ List<const uint16_t> songNumbers(const TextFile &texts) {
     return numbers;
 }
 
-/* Looks for the texts of the songs of one station. The game links them only while a song plays, so this goes by how
- * they are spelled. */
+/* Looks for the texts of a few songs at a time, as their names take much room. The game links them only while a song
+ * plays, so this goes by how they are spelled. */
 class TextSearch {
   public:
+    static constexpr int32_t mostSongs = 16;
+
     void start() { count_ = 0; }
 
     void add(Song &song) {
@@ -315,7 +317,7 @@ class TextSearch {
         }
     };
 
-    Wanted wanted_[SongReader::mostInStation];
+    Wanted wanted_[mostSongs];
     int32_t count_ = 0;
 };
 
@@ -355,7 +357,6 @@ List<const Song> SongReader::read(int32_t station) {
     static FixedList<Song, mostInStation> songs;
     static TextSearch search;
     songs.clear();
-    search.start();
     if (!stations().contains(station)) {
         return songs;
     }
@@ -375,12 +376,17 @@ List<const Song> SongReader::read(int32_t station) {
                 .name = read.name,
                 .station = static_cast<uint8_t>(station),
             });
-            search.add(songs[songs.size() - 1]);
         }
     });
-    for (const uint16_t number : songNumbers(texts_)) {
-        search.compare(number, texts_.text(keyOf(number, SongText::Title)),
-                       texts_.text(keyOf(number, SongText::Artist)));
+    for (int32_t first = 0; first < songs.size(); first += TextSearch::mostSongs) {
+        search.start();
+        for (int32_t i = first; i < first + TextSearch::mostSongs && i < songs.size(); i++) {
+            search.add(songs[i]);
+        }
+        for (const uint16_t number : songNumbers(texts_)) {
+            search.compare(number, texts_.text(keyOf(number, SongText::Title)),
+                           texts_.text(keyOf(number, SongText::Artist)));
+        }
     }
     for (int32_t i = songs.size() - 1; i > 0; i--) {
         if (hasEarlier(songs, i)) {

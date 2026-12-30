@@ -47,6 +47,12 @@ class FakeMovie {
     uint64_t context_ = 0;
 };
 
+/* A call on an object, with its numbers. An object among them is its number. */
+struct FakeCall {
+    std::string name;
+    std::vector<double> numbers;
+};
+
 /* An object in the movie. The movie's root has number 0. */
 struct FakeObject {
     std::string name;
@@ -54,6 +60,14 @@ struct FakeObject {
     std::map<std::string, double> numbers;
     std::vector<uint64_t> children; /* from back to front */
     std::vector<std::string> drawn; /* on it, since it was cleared */
+
+    uint64_t mask = 0;
+    bool isVisible = true;
+
+    /* Only while fakeGfx.isRecording. */
+    std::string kind;            /* its class */
+    std::string url;             /* of a request, or of the picture that a loader has */
+    std::vector<FakeCall> calls; /* on it, since it was cleared */
 };
 
 struct FakeGfxState {
@@ -80,6 +94,10 @@ struct FakeGfxState {
     double tint[3] = {};              /* the last color something was multiplied with */
     std::string url;                  /* the last one requested */
     std::string text;                 /* all htmlText set by the last render */
+    bool isRecording = false;         /* keeps what is needed to draw a picture of the movie. Set it before the first render */
+    int32_t calls = 0;                /* of functions in the last render, */
+    int32_t sets = 0;                 /* and of members set */
+    double (*widthOf)(const std::string &text, int32_t size) = nullptr; /* the real width of a text, for one font */
 };
 
 extern FakeGfxState fakeGfx;

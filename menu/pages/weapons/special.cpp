@@ -1,5 +1,7 @@
 #include "weapons/special.hpp"
 
+#include "common/double.hpp"
+
 using namespace ol;
 
 namespace {
@@ -61,7 +63,14 @@ const char *numberedName(const WeaponInfo &info, int32_t row, int32_t number) {
 Texture pictureOf(const Item &item) {
     const WeaponVariant *const variant = variantOf(item.context<CatalogEntry>());
     const WeaponInfo *const info = variant != nullptr ? infoOf(variant->weapon) : nullptr;
-    return info != nullptr ? info->picture : Texture{};
+    Texture picture = info != nullptr ? info->picture : Texture{};
+    picture.isOfUsual = info != nullptr; /* the game has no other, see teleport/look_at_weapon.cpp */
+    return picture;
+}
+
+const char *aboutOf(const CatalogEntry & /*entry*/) {
+    return showing::isRowShown ? "Stay on it, on foot, and somebody shows you the real one. The picture is of the usual weapon."
+                               : "The picture is of the usual weapon of this kind.";
 }
 
 bool isBefore(const char *name, const char *other) {
@@ -122,6 +131,13 @@ void openSpecialWeapons(Page &page) {
                .choose = choose,
                .needs = needs<weaponVariantNeeds, Inventory::weaponNeeds>,
                .gameNameOf = gameNameOf,
-               .pictureOf = pictureOf};
+               .pictureOf = pictureOf,
+               .aboutOf = aboutOf};
     catalog.open(page);
+}
+
+WeaponVariant specialWeaponOf(const CatalogEntry *entry) {
+    const bool isHere = entry >= &entries[0] && entry < &entries[mostWeaponVariants];
+    const WeaponVariant *const variant = isHere ? variantOf(*entry) : nullptr;
+    return variant != nullptr ? *variant : WeaponVariant();
 }

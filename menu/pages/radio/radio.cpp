@@ -146,28 +146,31 @@ constexpr const OffsetId *tuneNeeds = needs<radioNeeds>;
 
 constexpr Item items[] = {
     Section("Now playing"),
-    Choice("Station", stationChoice, names).onChange(tune).onConfirm(tune).needs(tuneNeeds),
-    Info("Song", writeSong<menu::natives::radioSongTitle>).needs(needs<radioNeeds, menu::natives::radioSongTitle>),
-    Info("Artist", writeSong<menu::natives::radioSongArtist>).needs(needs<radioNeeds, menu::natives::radioSongArtist>),
-    Info("Time", writeTime).needs(needs<radioNeeds, menu::natives::radioSongTime, menu::natives::radioSongLength>),
-    Action("Next song", skipSong).needs(needs<radioNeeds, skipNeeds>),
-    Action("Next station", [] { tuneBeside(1); }).needs(tuneNeeds),
-    Action("Previous station", [] { tuneBeside(-1); }).needs(tuneNeeds),
-    Action("Radio off", switchOff).needs(tuneNeeds).about("Also switches Radio on foot off."),
+    Choice("Station", stationChoice, names).icon(icons::disc).onChange(tune).onConfirm(tune).needs(tuneNeeds),
+    Info("Song", writeSong<menu::natives::radioSongTitle>).icon(icons::star).needs(needs<radioNeeds, menu::natives::radioSongTitle>),
+    Info("Artist", writeSong<menu::natives::radioSongArtist>).icon(icons::person).needs(needs<radioNeeds, menu::natives::radioSongArtist>),
+    Info("Time", writeTime).icon(icons::clock).needs(needs<radioNeeds, menu::natives::radioSongTime, menu::natives::radioSongLength>),
+    Action("Next song", skipSong).icon(icons::arrowDown).needs(needs<radioNeeds, skipNeeds>),
+    Action("Next station", [] { tuneBeside(1); }).icon(icons::disc).needs(tuneNeeds),
+    Action("Previous station", [] { tuneBeside(-1); }).icon(icons::disc).needs(tuneNeeds),
+    Action("Radio off", switchOff).icon(icons::cross).needs(tuneNeeds).about("Also switches Radio on foot off."),
     Section("Songs"),
     Submenu("Songs of this station", stationSongsPage)
+        .icon(icons::disc)
         .needs(needs<radioNeeds, songNeeds>)
         .about("Choose a song to play it now."),
     Submenu("Songs of all stations", allSongsPage)
+        .icon(icons::disc)
         .needs(needs<radioNeeds, songNeeds>)
         .about("By the first letter of the artist; the radio changes to its station."),
     Section("Options"),
-    Toggle("Radio on foot", radioOnFoot).needs(needs<onFootNeeds>).about("The radio plays on when you get out."),
+    Toggle("Radio on foot", radioOnFoot).icon(icons::person).needs(needs<onFootNeeds>).about("The radio plays on when you get out."),
     Choice("Station in every vehicle", everyCarStation, everyCarNames)
+        .icon(icons::car)
         .onChange(changeEveryCar)
         .needs(needs<everyCarNeeds>)
         .about("All vehicles within 150 m play it; you can still change it."),
-    Number("Radio volume", radioVolume, radioVolumeRange, "%").needs(needs<volumeNeeds>),
+    Number("Radio volume", radioVolume, radioVolumeRange, "%").icon(icons::plus).needs(needs<volumeNeeds>),
 };
 
 constexpr Setting settings[] = {
@@ -229,6 +232,7 @@ const Feature radioFeature = {
             updateRadioOnFoot();
             updateEveryCar();
         },
+    .stop = stopEveryCar,
 };
 
 const Page radioPage = {

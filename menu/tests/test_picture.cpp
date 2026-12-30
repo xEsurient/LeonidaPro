@@ -128,7 +128,7 @@ struct FakeChanges {
 
 void openSliders() {
     test::openMenu();
-    CHECK(test::choose("Display and sound"));
+    CHECK(test::choose("Display"));
     CHECK(test::choose("Picture sliders"));
 }
 
@@ -192,7 +192,7 @@ TEST(cleanPictureComesBeforeTheSliders) {
     test::frame();
     CHECK(FakeEffects::shown.contains(bloom));
     test::openMenu();
-    CHECK(test::choose("Display and sound"));
+    CHECK(test::choose("Display"));
     CHECK(test::choose("Clean picture"));
     CHECK(test::choose("No bloom"));
     test::frame();
@@ -225,6 +225,7 @@ TEST(changesTheColours) {
     CHECK_EQUAL(FakeChanges::valueOf(colours + 0x13), -1.0F); /* left to its own slider */
 
     openSliders();
+    test::press(buttons::circle);
     CHECK(test::choose("Colours"));
     CHECK(test::select("Look"));
     test::press(buttons::padRight);

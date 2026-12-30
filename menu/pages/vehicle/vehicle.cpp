@@ -1,5 +1,7 @@
 #include "vehicle/vehicle.hpp"
 
+#include "vehicle/trailers.hpp"
+
 #include "vehicle/garage.hpp"
 
 #include "camera/camera.hpp"
@@ -21,6 +23,7 @@ HandlingPreset newTune;
 Vehicle lastTrailer;
 FixedList<Vehicle, 32> mine;
 
+/* Not at a loading screen: after a death they may still be there, and what is gone is told by itself. */
 void forgetVehicles() {
     lastMade = {};
     lastTrailer = {};
@@ -267,7 +270,7 @@ void frame() {
 }
 
 constexpr Events events = {
-    .playEnded = forgetVehicles,
+    .playEnded = forgetTrailer,
     .vehicleEntered =
         [](const Vehicle &vehicle) {
             if (losesTracker(vehicle)) {
@@ -300,8 +303,6 @@ void turnUpright(const Vehicle &vehicle) {
     vehicle.setVelocity({});
     vehicle.putOnGround();
 }
-
-float distanceOf(VehicleModel model);
 
 /* Try ahead, either side and behind. A ray checks the approach, then two crossways check the space. When nothing is
  * clear it is ahead after all, as water or a slope can look blocked too. */
@@ -354,7 +355,7 @@ void recover() {
     if (lastSpawned) {
         bring(lastSpawned);
     } else {
-        showHelp("There is no spawned vehicle to recover.");
+        showHelp("You have not got a vehicle from the menu yet, or it is gone.");
     }
 }
 
@@ -431,8 +432,9 @@ void logNew(VehicleResult result) {
     const VehicleInfo *const info = infoOf(newModel);
     const char *version = newLook.variant != 0 ? "not in the list" : "any";
     for (const VehicleLook &look : looksOf(static_cast<uint64_t>(newModel))) {
-        if (look.variant.variant == newLook.variant && look.variant.detail == newLook.detail) {
-            version = look.name;
+        const VehicleVariant variant = look.variant();
+        if (variant.variant == newLook.variant && variant.detail == newLook.detail) {
+            version = look.name();
         }
     }
     char text[160];
@@ -490,7 +492,7 @@ void useNew(const Vehicle &vehicle, VehicleResult result) {
     }
     if (removesOld && old) {
         /* The player leaves it first, which may need some tries. */
-        Scheduler::later({.seconds = 4.5F, .cancelOnLoad = true}, [old] {
+        Scheduler::later({.seconds = 4.5F}, [old] {
             if (removesOld && !mine.has(old)) { /* asked then, as the player may make it theirs while this waits */
                 old.remove();
             }
@@ -637,8 +639,8 @@ constexpr Item doorItems[] = {
 constexpr Page doorsPage = {.title = "Doors, lights and windows", .items = doorItems};
 
 constexpr Item drivingItems[] = {
-    Submenu("Drive to the waypoint", autoDrivePage).icon(icons::pin).about("The game drives for you."),
-    Toggle("Boost with L3", boosts).icon(icons::bolt).needs(needs<Entity::velocityNeeds>),
+    Section("Boost and jumps"),
+    Toggle("Boost with L3", boosts).icon(icons::bolt).about("Hold L3 while you drive.").needs(needs<Entity::velocityNeeds>),
     Number("Boost power", boostPower, boostRange),
     Toggle("Stronger engine", strongEngine)
         .about("Speeds up faster and goes faster on the ground.")
@@ -648,53 +650,31 @@ constexpr Item drivingItems[] = {
         .about("A short press on its own. It jumps when you let go.")
         .needs(needs<Entity::velocityNeeds>),
     Toggle("Drive through other vehicles", passesThrough)
+        .about("Yours goes through them as if they were not there.")
         .needs(needs<nearbyNeeds, menu::natives::entityPassThrough, menu::natives::entityPassThroughNone>),
-    Action("Stop at once", withVehicle<stopNow>).needs(needs<Entity::velocityNeeds>),
+    Action("Stop at once", withVehicle<stopNow>).about("Your vehicle stands still, however fast it was.").needs(needs<Entity::velocityNeeds>),
+    Section("Trailer"),
+    Action("Attach the nearest trailer", attachTrailer)
+        .icon(icons::truck)
+        .needs(needs<attachTrailerNeeds>)
+        .about("One within 30 metres, behind the vehicle that you used last. Not every one fits."),
+    Action("Release the trailer", releaseTrailer).needs(needs<releaseTrailerNeeds>),
+    Section("Speedometer"),
     Toggle("Show the speed", showsSpeed).needs(needs<Entity::velocityNeeds>),
     Choice("Speed in", speedUnit, unitNames),
 };
 
 constexpr Page drivingPage = {.title = "Driving", .items = drivingItems};
 
-constexpr Item items[] = {
-    Submenu("Get a vehicle", spawnPage).icon(icons::carKey),
-    Submenu("Garage", garagePage).icon(icons::chest).about("Save up to 100 vehicles with their parts and paint."),
-    Action("Recover last spawn", recover)
-        .needs(needs<natives::entityMove, natives::vehicleOnGround>)
-        .about("Brings back the last vehicle you spawned, even if you never drove it."),
-    Action("Bring my last vehicle", withVehicle<bring>).needs(needs<natives::entityMove, natives::vehicleOnGround>),
-    Action("Remove my last vehicle", withVehicle<remove>).needs(needs<Entity::removeNeeds>),
-    Submenu("Driving", drivingPage)
-        .icon(icons::raceFlag)
-        .about("Drive to the waypoint, boost, a stronger engine, jumps and the speed."),
-    Submenu("UFO", ufoPage).icon(icons::plane).id("how_the_ufo_looks").about("A saucer to fly."),
-    Section("Change it"),
-    Submenu("Change parts and paint", partsPage).icon(icons::carGear),
-    Submenu("Stance and wheels", stancePage)
-        .icon(icons::carGear)
-        .about("Height, camber and the size of the wheels, and the colour of the tyres."),
-    Submenu("License plate", platePage).icon(icons::carKey).about("Your own text on it."),
-    Submenu("Handling and drift", handlingPage)
-        .icon(icons::carSport)
-        .about("Engine, brakes, grip, steering and weight, and no speed cap."),
-    Submenu("Doors, lights and windows", doorsPage)
-        .icon(icons::carSide)
-        .about("Also the siren, the alarm, the indicators and the suspension."),
-    Section("Care"),
-    Action("Repair, wash and refuel", withVehicle<makeLikeNew>).icon(icons::wrench).needs(needs<Vehicle::repairNeeds>),
-    Action("Turn it upright", withVehicle<turnUpright>).needs(needs<natives::vehicleOnGround>),
-    Toggle("Unbreakable", unbreakable).needs(needs<Entity::invincibleNeeds>),
-    Toggle("Repairs itself", repairsItself)
-        .about("Every few seconds. Not needed while it is unbreakable.")
-        .needs(needs<Vehicle::repairNeeds>),
-    Toggle("Endless fuel", endlessFuel).icon(icons::battery).needs(needs<natives::vehicleSetFuel>),
-    Section("New vehicles"),
+constexpr Item newItems[] = {
+    Section("When you get a vehicle here"),
     Toggle("Get in at once", entersNew),
     Toggle("Remove the last one I got", removesOld).about("A trailer only replaces the last trailer."),
-    Toggle("Spawn with tracker", keepsNewTracker)
-        .about("Off takes the tracker off each vehicle that you get here. On leaves it as the game made it.")
+    Toggle("Leave the tracker on", keepsNewTracker)
+        .id("spawn_with_tracker")
+        .about("When off, each vehicle that you get here comes without a tracker.")
         .needs(needs<trackerNeeds>),
-    Section("Ownership"),
+    Section("The vehicle you are in, or the last one"),
     Action("Make it mine", withVehicle<own>)
         .icon(icons::lock)
         .about("Removes the tracker and the alarm, and makes it your own vehicle.")
@@ -705,6 +685,58 @@ constexpr Item items[] = {
         .about("From each vehicle that you get into. New ones have their own setting.")
         .needs(needs<trackerNeeds>),
 };
+
+constexpr Page newPage = {.title = "New vehicles and trackers", .items = newItems};
+
+constexpr Item items[] = {
+    Submenu("Get a vehicle", spawnPage).icon(icons::carKey).about("Every vehicle by its kind. R3 finds one by its name or make."),
+    Submenu("Garage", garagePage).icon(icons::chest).about("Save up to 100 vehicles with their parts and paint."),
+    Action("Bring my last vehicle", withVehicle<bring>)
+        .icon(icons::car)
+        .about("The last one that you were in comes to you.")
+        .needs(needs<natives::entityMove, natives::vehicleOnGround>),
+    Action("Bring the last one I got", recover)
+        .icon(icons::car)
+        .id("recover_last_spawn")
+        .needs(needs<natives::entityMove, natives::vehicleOnGround>)
+        .about("The last vehicle that you got from this menu comes to you, even if you never drove it."),
+    Action("Remove my last vehicle", withVehicle<remove>)
+        .icon(icons::cross)
+        .about("The one you are in, or the last one that you were in.")
+        .needs(needs<Entity::removeNeeds>),
+    Submenu("New vehicles and trackers", newPage)
+        .icon(icons::plus)
+        .about("Whether you get in at once and the one before goes, and making a vehicle your own."),
+    Section("Care"),
+    Action("Repair, wash and refuel", withVehicle<makeLikeNew>).icon(icons::wrench).needs(needs<Vehicle::repairNeeds>),
+    Action("Turn it upright", withVehicle<turnUpright>).icon(icons::carSide).needs(needs<natives::vehicleOnGround>),
+    Toggle("Unbreakable", unbreakable).icon(icons::heart).about("The vehicle that you are in takes no damage.").needs(needs<Entity::invincibleNeeds>),
+    Toggle("Repairs itself", repairsItself)
+        .icon(icons::wrench)
+        .about("Every few seconds. Not needed while it is unbreakable.")
+        .needs(needs<Vehicle::repairNeeds>),
+    Toggle("Endless fuel", endlessFuel).icon(icons::battery).needs(needs<natives::vehicleSetFuel>),
+    Section("Drive and fly"),
+    Submenu("Drive to the waypoint", autoDrivePage).icon(icons::pin).about("The game drives for you, or a driver takes you there."),
+    Submenu("Driving", drivingPage)
+        .icon(icons::raceFlag)
+        .about("Boost, a stronger engine, jumps, driving through others, trailers and the speed."),
+    Submenu("UFO", ufoPage).icon(icons::plane).id("how_the_ufo_looks").about("A saucer to fly."),
+    Section("Change it"),
+    Submenu("Change parts and paint", partsPage).icon(icons::carGear).about("Everything that a workshop has for the vehicle you are in."),
+    Submenu("Stance and wheels", stancePage)
+        .icon(icons::carGear)
+        .about("Height, camber and the size of the wheels, and the colour of the tyres."),
+    Submenu("Handling and drift", handlingPage)
+        .icon(icons::carSport)
+        .about("Engine, brakes, grip, steering and weight, and no speed cap."),
+    Submenu("Doors, lights and windows", doorsPage)
+        .icon(icons::carSide)
+        .about("Also the siren, the alarm, the indicators and the suspension."),
+    Submenu("License plate", platePage).icon(icons::carKey).about("Your own text on it."),
+};
+
+} // namespace
 
 /* So that a long one is not made around the player. */
 float distanceOf(VehicleModel model) {
@@ -721,8 +753,6 @@ float distanceOf(VehicleModel model) {
     default: return near;
     }
 }
-
-} // namespace
 
 uint32_t iconOf(VehicleKind kind) {
     switch (kind) {
@@ -782,6 +812,6 @@ void turnVehicleDevicesOff() {
     indicators = 0;
 }
 
-const Feature vehicleFeature = {.settings = settings, .init = forgetVehicles, .frame = frame, .events = &events};
+const Feature vehicleFeature = {.settings = settings, .init = forgetVehicles, .frame = frame, .events = &events, .stop = turnVehicleDevicesOff};
 
 const Page vehiclePage = {.title = "Vehicles", .items = items};

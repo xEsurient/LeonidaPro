@@ -132,4 +132,5 @@ const Feature areaNamesFeature = {
     .settings = settings,
     .init = [] { announcer = {}; },
     .frame = frame,
+    .switches = Switches::EndLooks,
 };

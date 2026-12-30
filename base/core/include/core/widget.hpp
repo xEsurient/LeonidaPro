@@ -15,6 +15,8 @@ class RowPainter {
     struct Colors {
         uint32_t accent;
         uint32_t arrows;
+        const ThemeDetails &details;
+        Accent controls; /* what the gradient has */
     };
 
     /* The gradient has the colors of the controls, of which the accent is one. */
@@ -32,6 +34,7 @@ class RowPainter {
 
     /* The slider becomes shorter when the label, which ends at labelEnd, needs its place. */
     void drawSlider(int32_t row, float labelEnd, float fill) const;
+    /* The gradient has the colors of the lines meanwhile. */
     void drawHeadingLines(int32_t row, float textWidth) const;
 
     /* Beside the panel, on pages with more rows than it shows. */
@@ -46,8 +49,8 @@ class RowPainter {
     }
 
     void drawArrow(int32_t row, float distance, float width, float height, float thickness) const;
-    void drawOutline(const Box &box, float radius) const;
     void drawGradient(const Box &box, float radius, float turn = 0.0F) const;
+    void drawOutline(const Box &box, float radius, uint32_t color) const;
 
     const Panel &panel_;
     const gfx::Shape &shape_;

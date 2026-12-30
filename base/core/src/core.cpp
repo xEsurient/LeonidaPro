@@ -1,3 +1,4 @@
+#include "core/active_list.hpp"
 #include "core/atomic.hpp"
 #include "core/boarding.hpp"
 #include "core/controls.hpp"
@@ -9,6 +10,7 @@
 #include "core/music.hpp"
 #include "core/nav.hpp"
 #include "core/outfit_keeper.hpp"
+#include "core/own_look.hpp"
 #include "core/panel.hpp"
 #include "core/play.hpp"
 #include "core/preview.hpp"
@@ -116,13 +118,12 @@ bool isTimeToSave() {
 }
 
 void saveSettings() {
-    size_t bytes = 0;
-    if (!haveSettingsChanged(&bytes)) {
+    if (!haveSettingsChanged()) {
         return;
     }
-    if (bytes + 1 >= SharedBlock::settingsCapacity) {
+    if (!doSettingsFit()) {
         log("[ol] settings too large, keeping the previous file");
-        showHelp("Settings too large. Changes not saved. Free some garage slots and close the menu again.");
+        showHelp("The settings file is full, so the last settings are not saved. Delete some saved vehicles.");
         return;
     }
     activeHost->shared->saveSettings(writeSettings);
@@ -379,6 +380,7 @@ void runFrame() {
     navigation.setVisibleRows(Panel::fittingRows(config.theme),
                               Panel::rowsBeside(config.theme, navigation.firstPageRows()));
     updatePreview(navigation, config.theme);
+    updateMadeTheme();
     publishView(navigation, config.theme);
     setSceneBlur(navigation.isOpen());
     if (isLeaving() && continueLeaving()) {
@@ -541,7 +543,9 @@ void startCore(const Host *host) {
     controller = {};
     input = {};
 
+    startOwnLook(); /* before the settings, which choose one of them */
     loadSettings(host->settings, host->settingsLength);
+    updateMadeTheme();
     fitOffsets(config.theme);
     resetView();
     resetRendering();
@@ -567,6 +571,7 @@ void startCore(const Host *host) {
     waitsForRelease = false;
     greeted = false;
     featuresReady = false;
+    findSwitches();
     navigation = Navigation(menuDefinition.firstPage, Panel::fittingRows(config.theme), openComboButtons());
     openCombo.store(navigation.openCombo());
     log("[ol] core init");

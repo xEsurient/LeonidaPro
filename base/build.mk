@@ -128,10 +128,11 @@ image: $(BUILD)/core.img
 $(GENERATED)/core_image.hpp: $(BUILD)/core.img $(BUILD)/core.sym base/tools/embed_core.py
 	$(Q)$(PY) base/tools/embed_core.py --image $(BUILD)/core.img --symbols $(BUILD)/core.sym --out $@
 
-$(GENERATED)/ui_images.hpp: menu/assets/header.png menu/assets/footer.png base/tools/embed_images.py
+PICTURES := $(wildcard menu/assets/*/*.png)
+
+$(GENERATED)/ui_images.hpp: $(PICTURES) base/tools/embed_images.py
 	$(call say,GEN   images)
-	$(Q)$(PY) base/tools/embed_images.py --header menu/assets/header.png \
-	    --footer menu/assets/footer.png --out $@
+	$(Q)$(PY) base/tools/embed_images.py --assets menu/assets --out $@
 
 PAYLOAD_PARTS := $(GENERATED_HDR) $(GENERATED)/core_image.hpp $(GENERATED)/ui_images.hpp
 
@@ -186,7 +187,7 @@ SUPPORT     := $(filter-out %/menu.cpp,$(wildcard base/tests/support/*.cpp))
 define TEST_BINARY
 $(call source_list,$(BUILD)/tests/$(1).sources,$(2))
 
-$(BUILD)/tests/$(1): $(2) $(HEADERS) $(IDS_HDR) $(VERSION_HDR) $(BUILD)/tests/$(1).sources | $(BUILD_HDR)
+$(BUILD)/tests/$(1): $(2) $(HEADERS) $(IDS_HDR) $(VERSION_HDR) $(GENERATED)/ui_images.hpp $(BUILD)/tests/$(1).sources | $(BUILD_HDR)
 	@mkdir -p $$(dir $$@)
 	$$(call say,TEST  $(1))
 	$$(Q)$(CXX_TEST) $(TEST_FLAGS) $(3) $(2) -o $$@
@@ -197,7 +198,7 @@ $(eval $(call TEST_BINARY,base,$(TEST_CORE) $(SUPPORT) base/tests/support/menu.c
 $(eval $(call TEST_BINARY,menu,$(TEST_CORE) $(SUPPORT) $(MENU_SRC) \
     $(call find,menu/tests,*.cpp),))
 $(eval $(call TEST_BINARY,loader,$(addprefix base/loader/src/,verify.cpp stub.cpp builds.cpp relocations.cpp song.cpp \
-    mp3_decoder.cpp flac_decoder.cpp vorbis_decoder.cpp music_player.cpp code_hooks.cpp start.cpp update.cpp web.cpp sha256.cpp install.cpp claim.cpp loader_lock.cpp) base/core/src/text.cpp \
+    mp3_decoder.cpp flac_decoder.cpp vorbis_decoder.cpp music_player.cpp start.cpp update.cpp web.cpp sha256.cpp install.cpp keep.cpp by_hand.cpp mark.cpp json.cpp manager.cpp store.cpp files.cpp own_look.cpp pack.cpp claim.cpp loader_lock.cpp) base/core/src/text.cpp base/core/src/unpack.cpp \
     base/tests/support/main.cpp $(wildcard base/tests/loader/*.cpp),-Ibase/loader/include -isystem base/third_party))
 
 # With the real offsets, for a game that hides its code or not.

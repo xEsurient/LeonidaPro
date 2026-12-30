@@ -97,7 +97,6 @@ TEST(givesTheCameraBack) {
     FakeCamera &camera = FakeCamera::use();
     test::openMenu();
     CHECK(test::choose("Camera"));
-    CHECK(test::choose("Field of view and first person"));
     CHECK(!camera.isNormal());
     CHECK(test::choose("Reset field of view"));
     test::frame();

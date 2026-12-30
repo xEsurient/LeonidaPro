@@ -133,14 +133,23 @@ Mark *markFor(const Person &guard) {
 
 } // namespace
 
+bool isAnyGuardMarked() {
+    return hasAny();
+}
+
 void forgetGuardMarks() {
     for (Mark &mark : marks) {
         mark = {};
     }
 }
 
-bool isAnyGuardMarked() {
-    return hasAny();
+void removeGuardMarks() {
+    for (Mark &mark : marks) {
+        if (mark.guard) {
+            takeAway(mark);
+        }
+    }
+    forgetGuardMarks();
 }
 
 void recolourGuards() {

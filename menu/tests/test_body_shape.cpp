@@ -52,7 +52,10 @@ TEST(changesOnePartOfTheBody) {
     test::FakeWardrobe wardrobe;
     begin(wardrobe, firstBelly + 2); /* 3 more than normal */
     CHECK_EQUAL(wardrobe.drafts, 0);
-    CHECK(test::select("Belly fat"));
+    if (!test::select("Belly fat")) {
+        CHECK(test::choose("Parts of the body"));
+        CHECK(test::select("Belly fat"));
+    }
     test::press(buttons::padRight);
     CHECK(wears(wardrobe, {tee, chinos, firstBelly + 2, firstArm + 1})); /* not before Cross */
     test::press(buttons::cross);
@@ -80,6 +83,7 @@ TEST(aBodyWithoutPiecesIsLeftAlone) {
     test::start();
     test::FakeWardrobe wardrobe;
     begin(wardrobe, normalBelly);
+    CHECK(test::choose("Parts of the body"));
     CHECK(test::select("Neck muscle")); /* the game has none here */
     test::press(buttons::padRight);
     test::press(buttons::cross);
@@ -110,10 +114,14 @@ constexpr uint64_t lucia = 0x6b13b6b43f959856;
 constexpr uint64_t jason = 0xfbf1dae41545b75d;
 
 void changeBelly() {
-    CHECK(test::select("Belly fat"));
+    if (!test::select("Belly fat")) {
+        CHECK(test::choose("Parts of the body"));
+        CHECK(test::select("Belly fat"));
+    }
     test::press(buttons::padRight);
     test::press(buttons::cross);
     test::frames(10);
+    test::press(buttons::circle);
 }
 
 } // namespace

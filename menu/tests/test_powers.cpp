@@ -146,6 +146,8 @@ TEST(hulkIsNotHurtAndLeapsForward) {
     CHECK(!isMenuOpen());
 
     Move::count = 0;
+    test::frames(20);
+    test::press(buttons::cross); /* what they jump with */
     isJumping = true;
     test::frame(0, {.y = -127});
     height = 3.0F;

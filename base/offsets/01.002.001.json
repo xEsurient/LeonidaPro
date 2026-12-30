@@ -65,7 +65,6 @@
     "entity_visible": { "uid": "0x37b27ed0e86b4b03", "address": "0x6f60110" },
     "entity_set_heading": { "uid": "0xba3b9ae430d463f9", "address": "0x6f5fa60", "note": "degrees; 0 is north, 90 is west" },
     "entity_keep": { "uid": "0xb7ec78a51fa7f137", "address": "0x6f76c60", "note": "keeps the game from removing it" },
-    "entity_set_position": { "uid": "0xa3df0fc3f6e71ca9", "address": "0x6f753e0" },
     "ped_max_health": { "uid": "0x17cdb10cb8ff5be9", "address": "0x703c8e0" },
     "ped_resurrect": { "uid": "0x74639fca8e43717c", "address": "0x7037670" },
     "ped_damage_scale": { "uid": "0x3e81cfc1c0233e07", "address": "0x70554a0", "note": "for one kind of damage" },
@@ -98,8 +97,6 @@
     "wanted_points": { "uid": "0x708270f8e4e5c4ca", "address": "0x6fbe9a0", "note": "the crime points where a level starts" },
     "wanted_set_max_points": { "uid": "0xea51341d15921f32", "address": "0x6fbbf00" },
     "scene_focus": { "uid": "0x99babf1dda091077", "address": "0x70d1af0" },
-    "scene_load": { "uid": "0x40d0e830aec0755a", "address": "0x70d5340" },
-    "scene_stop": { "uid": "0x63c1863ca574fee6", "address": "0x70d2450" },
     "focus_clear": { "uid": "0x1b6c104179335083", "address": "0x70d0b30", "note": "loads the world around the player again" },
     "time_set": { "uid": "0x4d21127c5ad3a60", "address": "0x6f144d0" },
     "time_add": { "uid": "0x88fe2cc95483dae3", "address": "0x6f148f0" },
@@ -126,9 +123,6 @@
   "addresses": {
     "code_end":           { "address": "0x936c000", "note": "end of the code pages, which cannot be read" },
 
-    "frame_hook":         { "address": "0x707c1fb", "note": "call to lock_acquire inside player_handle" },
-    "second_frame_hook":  { "address": "0x6f5d311", "note": "the same inside entity_position" },
-    "lock_acquire":       "0x401050",
     "code_end":           { "address": "0x93692dc", "note": "zeros from here to the end of the page" },
     "pad_slot":           { "address": "0xa7ea780", "note": "import slot of scePadReadState" },
     "pad_stub":           { "address": "0x9367390", "note": "jump through pad_slot" },
@@ -238,6 +232,8 @@
     "money_change": { "address": "0xa65d680", "note": "the class of money that is taken" },
     "item_catalog": { "address": "0xe0edb10", "note": "pointer to the descriptions of all items" },
     "weapon_variants": { "address": "0xdc27428", "note": "pointer to the table of all special weapons" },
+    "texture_files": { "address": "0xe776c00", "note": "pointer to the list of all dictionaries of textures" },
+    "item_swatches": { "address": "0xbdb0490", "note": "pointer to the colours and pictures that shops show for items" },
     "game_free": "0x7a4ca0"
   },
 

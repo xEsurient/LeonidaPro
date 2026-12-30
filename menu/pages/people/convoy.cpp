@@ -281,6 +281,19 @@ void forgetConvoy() {
     isWaiting = false;
 }
 
+void removeConvoy() {
+    const Vehicle ofPlayer = Player::current().vehicle();
+    for (const Car &car : cars) {
+        if (car.vehicle()) {
+            car.vehicle().setInvincible(false);
+            if (car.vehicle() != ofPlayer) {
+                car.vehicle().remove();
+            }
+        }
+    }
+    forgetConvoy();
+}
+
 void changeConvoy() {
     trail.forget();
     if (hasConvoy) {

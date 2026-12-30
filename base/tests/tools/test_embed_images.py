@@ -1,5 +1,6 @@
 import sys
 import unittest
+import zlib
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[2] / "tools"
@@ -7,7 +8,7 @@ sys.path.insert(0, str(TOOLS))
 
 import embed_images  # noqa: E402
 
-PALETTE = embed_images.COLORS * 3
+PALETTE = embed_images.PALETTE
 
 
 def shown(data):
@@ -30,6 +31,23 @@ class EmbedImages(unittest.TestCase):
             before, after = sum(rgb[part::3]), sum(result[part::3])
             self.assertLess(abs(before - after) / (size * size), 1)
         self.assertLess(max(abs(a - b) for a, b in zip(rgb, result)), 32)
+
+    def test_packs_only_the_pixels(self):
+        data = bytes(range(256)) * 3 + bytes([7, 7, 7, 8] * 3000)
+        packed = embed_images.packed(data)
+        self.assertLess(len(packed), PALETTE + 100)
+        self.assertEqual(packed[:PALETTE], data[:PALETTE])
+        self.assertEqual(zlib.decompress(packed[PALETTE:], -embed_images.WINDOW_BITS), data[PALETTE:])
+
+    def test_stores_pictures_one_after_the_other(self):
+        assets = TOOLS.parents[1] / "menu/assets"
+        one, other = assets / "map/footer.png", assets / "wetlands/footer.png"
+        data, places = embed_images.stored([one, other])
+        self.assertEqual(list(places), [one, other])
+        self.assertEqual(places[one][0], 0)
+        self.assertEqual(places[other][0], places[one][1])
+        self.assertEqual(len(data), places[one][1] + places[other][1])
+        self.assertEqual(places[one][2:], (806, 76))
 
 
 if __name__ == "__main__":

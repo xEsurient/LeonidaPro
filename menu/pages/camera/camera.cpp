@@ -452,6 +452,6 @@ void stopViews() {
 }
 
 const Feature cameraFeature = {.settings = settings, .background = endAfterLoading, .frame = update,
-                               .isBusy = [] { return views.isShown(); }};
+                               .isBusy = [] { return views.isShown(); }, .switches = Switches::Stay};
 
 const Page cameraPage = {.title = "Free, top-down and orbit camera", .items = items};

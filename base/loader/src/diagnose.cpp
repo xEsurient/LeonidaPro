@@ -15,6 +15,7 @@
 #include <ps5/mdbg.h>
 
 #include "ol_loader/log.hpp"
+#include "ol_loader/system_memory.hpp"
 
 namespace ol::loader {
 
@@ -58,41 +59,17 @@ void tellLibrary(pid_t id, unsigned int handle) {
 
 /* The system's own list of the memory around the program. */
 void tellMappings(pid_t id, uint64_t base) {
-    constexpr int mappings = 32; /* KERN_PROC_VMMAP */
     constexpr uint64_t around = 0x11000000;
-    constexpr size_t smallest = 136;
-    int query[] = {CTL_KERN, KERN_PROC, mappings, id};
-    size_t size = 0;
-    if (sysctl(query, std::size(query), nullptr, &size, nullptr, 0) != 0 || size == 0) {
-        log("look: no list of mappings");
-        return;
-    }
-    std::vector<uint8_t> records(size + (size / 4) + 0x2000);
-    size = records.size();
-    if (sysctl(query, std::size(query), records.data(), &size, nullptr, 0) != 0) {
-        log("look: could not read the list of mappings");
-        return;
-    }
+    constexpr int32_t mostTold = 40;
     int32_t told = 0;
-    for (size_t at = 0; at + smallest <= size && told < 40;) {
-        int32_t length = 0;
-        int32_t type = 0;
-        int32_t protection = 0;
-        uint64_t start = 0;
-        uint64_t end = 0;
-        std::memcpy(&length, &records[at], sizeof length);
-        std::memcpy(&type, &records[at + 4], sizeof type);
-        std::memcpy(&start, &records[at + 8], sizeof start);
-        std::memcpy(&end, &records[at + 16], sizeof end);
-        std::memcpy(&protection, &records[at + 56], sizeof protection);
-        if (length < static_cast<int32_t>(smallest)) {
-            break;
+    for (const Mapping &mapping : mappingsOf(id)) {
+        if (mapping.end > base && mapping.start < base + around && told++ < mostTold) {
+            log("look: memory ", Hex{mapping.start}, " to ", Hex{mapping.end}, " type ", mapping.type, " protection ",
+                Hex{uint64_t(mapping.protection)});
         }
-        at += static_cast<size_t>(length);
-        if (end > base && start < base + around) {
-            log("look: memory ", Hex{start}, " to ", Hex{end}, " type ", type, " protection ", Hex{uint64_t(protection)});
-            told++;
-        }
+    }
+    if (told == 0) {
+        log("look: no list of the memory");
     }
 }
 

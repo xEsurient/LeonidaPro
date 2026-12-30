@@ -457,38 +457,12 @@ constexpr Setting settings[] = {
 
 constexpr auto allNeeds = listOf<fitness::appNeeds, fitness::bodyNeeds>;
 
-constexpr Item items[] = {
-    Action("Max out Lucia and Jason", maxOut)
-        .icon(icons::star)
-        .about("All fitness levels to 4, and strength, stamina and focus to 100. Asks for a second press.")
-        .needs(needs<allNeeds>),
-    Section("Together"),
-    Number("Relationship", bondLevel, percent, "%")
-        .icon(icons::heart)
-        .about("Press Cross twice to use it. It is part of the story, and of your save.")
-        .onConfirm(applyBond)
-        .needs(needs<fitness::relationshipNeeds>),
-    Toggle("Freeze the relationship", keepsBond)
-        .icon(icons::lock)
-        .about("It goes neither up nor down. Missions pause it and can change it, and then it stays at that.")
-        .onChange(changeKeptBond)
-        .pausedWhile(freezePause)
-        .needs(needs<freezeNeeds>),
-    Section("Person"),
-    Choice("Person", person, personNames).icon(icons::person).about("For the rows below.").onChange(look),
-    Section("Criminal profile"),
-    Info("Now", writeProfile).needs(needs<fitness::relationshipNeeds>),
-    Choice("Criminal profile", profile, profileNames)
-        .withoutPosition()
-        .about("Press Cross twice to use it. It is part of your save. Crimes still change it. Undoes Irredeemable too.")
-        .onConfirm(applyProfile)
-        .needs(needs<fitness::relationshipNeeds>),
-    Toggle("Lock the criminal profile", keepsProfile)
-        .icon(icons::lock)
-        .about("Crimes do not make it worse, for both. About 20 seconds after loading, it holds what that save has.")
-        .onChange(changeKeptProfiles)
-        .needs(needs<fitness::relationshipNeeds>),
-    Section("Fitness app"),
+/* On each of the pages, as all of them are about one person. */
+constexpr Item personRow = Choice("Person", person, personNames).icon(icons::person).about("Whom the rows below are for.").onChange(look);
+
+constexpr Item appItems[] = {
+    personRow,
+    Section("Levels"),
     Choice("Strength level", levels[0], strengthNames)
         .withoutPosition()
         .about("Press Cross to use it. Lucia has a fifth level, which the story gives in chapter 4.")
@@ -504,6 +478,7 @@ constexpr Item items[] = {
         .about("Press Cross to use it.")
         .onConfirm(applyLevel<Skill::Focus>)
         .needs(needs<fitness::appNeeds>),
+    Section("Training"),
     Info("Strength weeks done", writeWeeks<Skill::Strength>).needs(needs<fitness::appNeeds>),
     Info("Stamina weeks done", writeWeeks<Skill::Stamina>).needs(needs<fitness::appNeeds>),
     Info("Strength time left", writeTime<Skill::Strength>).needs(needs<fitness::appNeeds>),
@@ -522,23 +497,64 @@ constexpr Item items[] = {
         .about("The time to train again does not run out, for both.")
         .needs(needs<fitness::appNeeds>),
     Toggle("No break between trainings", hasNoBreaks).about("For both.").needs(needs<fitness::appNeeds>),
-    Section("Body"),
+};
+constexpr Page appPage = {.title = "Fitness app", .items = appItems, .opened = open, .hasFixedRows = true};
+
+constexpr Item bodyItems[] = {
+    personRow,
+    Section("What the body can do now"),
     Toggle("Keep what I set", keepsBody)
         .about("Holds the rows below where you put them, until the next loading screen. The game changes them back otherwise.")
         .needs(needs<fitness::bodyNeeds>),
     Number("Strength", bodies[0], percent, "%")
-        .about("What the body can do now. Press Cross to use it.")
+        .about("Press Cross to use it.")
         .onConfirm(applyBody<Skill::Strength>)
         .needs(needs<fitness::bodyNeeds>),
     Number("Stamina", bodies[1], percent, "%")
-        .about("What the body can do now. Press Cross to use it.")
+        .about("Press Cross to use it.")
         .onConfirm(applyBody<Skill::Stamina>)
         .needs(needs<fitness::bodyNeeds>),
     Number("Focus", bodies[2], percent, "%")
-        .about("What the body can do now. Press Cross to use it.")
+        .about("Press Cross to use it.")
         .onConfirm(applyBody<Skill::Focus>)
         .needs(needs<fitness::bodyNeeds>),
     Action("Leave them to the game again", leaveBodies).about("For both. Forgets what you set.").needs(needs<fitness::bodyNeeds>),
+};
+constexpr Page bodyPage = {.title = "Strength, stamina and focus", .items = bodyItems, .opened = open, .hasFixedRows = true};
+
+constexpr Item items[] = {
+    Action("Max out Lucia and Jason", maxOut)
+        .icon(icons::star)
+        .about("Fitness levels to 4, and strength, stamina and focus to 100. Press Cross twice to use it.")
+        .needs(needs<allNeeds>),
+    Section("Together"),
+    Number("Relationship", bondLevel, percent, "%")
+        .icon(icons::heart)
+        .about("Press Cross twice to use it. It is part of the story, and of your save.")
+        .onConfirm(applyBond)
+        .needs(needs<fitness::relationshipNeeds>),
+    Toggle("Freeze the relationship", keepsBond)
+        .icon(icons::lock)
+        .about("It goes neither up nor down. Missions pause it and can change it, and then it stays at that.")
+        .onChange(changeKeptBond)
+        .pausedWhile(freezePause)
+        .needs(needs<freezeNeeds>),
+    Section("Criminal profile"),
+    personRow,
+    Info("Now", writeProfile).needs(needs<fitness::relationshipNeeds>),
+    Choice("Criminal profile", profile, profileNames)
+        .withoutPosition()
+        .about("Press Cross twice to use it. It is part of your save. Crimes still change it. Undoes Irredeemable too.")
+        .onConfirm(applyProfile)
+        .needs(needs<fitness::relationshipNeeds>),
+    Toggle("Lock the criminal profile", keepsProfile)
+        .icon(icons::lock)
+        .about("Crimes do not make it worse, for both. About 20 seconds after loading, it holds what that save has.")
+        .onChange(changeKeptProfiles)
+        .needs(needs<fitness::relationshipNeeds>),
+    Section("Fitness"),
+    Submenu("Fitness app", appPage).icon(icons::dumbbell).about("The levels of strength, stamina and focus, and the training of the week."),
+    Submenu("Strength, stamina and focus", bodyPage).icon(icons::bolt).about("What the body can do now, whatever the levels are."),
 };
 
 /* The next save has its own. */
@@ -570,6 +586,7 @@ void forgetBodies() {
     }
 }
 
-const Feature fitnessFeature = {.settings = settings, .init = forgetSave, .frame = frame, .events = &events};
+const Feature fitnessFeature = {.settings = settings, .init = forgetSave, .frame = frame, .events = &events,
+                                .clear = forgetBodies}; /* numbers that would be written over those of the save */
 
 const Page fitnessPage = {.title = "Fitness and relationship", .items = items, .opened = open, .hasFixedRows = true};

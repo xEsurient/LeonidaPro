@@ -304,9 +304,10 @@ Installer &makeInstaller(const Installer::Setup &setup) {
 
 /* Asks as the menu does, and plays the loader that looks every 50 ms. */
 struct Desk {
-    explicit Desk(uint16_t port, int32_t own = 1'050'000)
+    explicit Desk(uint16_t port, int32_t own = 1'050'000, bool isRelease = true)
         : installer(makeInstaller({.own = own,
                                    .releases = releases,
+                                   .isRelease = isRelease,
                                    .open =
                                        [](WebLibrary &out, bool forReleases) {
                                            CHECK(forReleases);
@@ -650,6 +651,19 @@ TEST(installsOnlyTheNewerVersionThatWasFound) {
     CHECK(stageFor(-1, 1'000'000, std::nullopt) == InstallStage::NotNewer);
     CHECK(stageFor(2'000'000, 0, std::nullopt) == InstallStage::NotNewer); /* its own version is not known */
     CHECK(web.visited.empty());
+}
+
+/* The same version is something new for a test build of it, but an older one never is. */
+TEST(aTestBuildCanBecomeItsRelease) {
+    for (const auto &[isRelease, own, expected] :
+         {std::tuple(true, 2'000'000, InstallStage::NotNewer), std::tuple(false, 2'000'000, InstallStage::NoElfLoader),
+          std::tuple(false, 2'000'001, InstallStage::NotNewer)}) {
+        web = goodWeb();
+        Desk desk(1, own, isRelease);
+        desk.newest = 2'000'000;
+        desk.ask(2'000'000);
+        CHECK(expected == InstallStage::NotNewer ? desk.box.answer.stage == expected : desk.waitFor(expected));
+    }
 }
 
 TEST(goesOnForALoaderThatWasClosed) {

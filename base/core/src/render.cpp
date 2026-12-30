@@ -4,10 +4,14 @@
 #include "core/explanation.hpp"
 #include "core/hud.hpp"
 #include "core/images.hpp"
+#include "core/own_look.hpp"
 #include "core/panel.hpp"
 #include "core/play.hpp"
+#include "core/precise.hpp"
+#include "core/row_objects.hpp"
 #include "core/view.hpp"
 #include "core/widget.hpp"
+#include "ol/color.hpp"
 #include "ol/feature.hpp"
 #include "ol/game.hpp"
 #include "ol/gfx.hpp"
@@ -18,45 +22,43 @@ namespace ol {
 namespace {
 
 constexpr uint32_t white = 0xFFFFFF;
-constexpr uint32_t disabledColor = 0x8C8C8C;
 constexpr uint32_t noteColor = 0xA8A8A8;
 constexpr double backdropAlpha = 0.60; /* behind what stands outside of the panel */
 
-/* Panel layout in stage units at a scale of 100%. */
-constexpr float textSize = 34.0F;
-constexpr float headingSize = 32.0F;
-constexpr float paddingLeft = 13.7F;
-constexpr float paddingRight = 17.1F;
-constexpr float labelAfterIcon = 66.0F;
-constexpr float labelAfterMark = 48.0F;
-constexpr float iconSize = 42.75F;
-constexpr float iconMiddle = 36.7F;
-constexpr float markSize = 28.0F;
-constexpr float markMiddle = 27.0F;
-constexpr float submenuArrow = 45.0F; /* what it takes at the right end */
 constexpr float edgeThickness = 2.45F; /* of a bar */
-
-/* Text for one text field. */
-class Html {
-  public:
-    Html(Align align, const TextSpan &span) {
-        TextWriter out(text_);
-        writeHtmlLine(out, align, {&span, 1});
-    }
-
-    Html(const TextSpan &name, int32_t position, int32_t count) {
-        TextWriter out(text_);
-        writeHtmlChoice(out, name, position, count);
-    }
-
-    [[nodiscard]] const char *text() const { return text_; }
-
-  private:
-    char text_[htmlCapacity];
-};
 
 double opacity(int32_t percent) {
     return static_cast<double>(percent) * 0.01;
+}
+
+/* A theme can choose what the initial value of a setting gives. From there it goes to both ends as usual. */
+int32_t opacityFrom(int32_t percent, int32_t initial, int32_t usual) {
+    if (percent <= initial) {
+        return usual * percent / initial;
+    }
+    return usual + ((100 - usual) * (percent - initial) / (100 - initial));
+}
+
+double barOpacity(const Theme &theme, int32_t usual) {
+    return opacity(opacityFrom(theme.barOpacity, layout::barOpacity.initial, usual));
+}
+
+double titleOpacity(const Theme &theme) {
+    return barOpacity(theme, detailsOf(theme).titleOpacity);
+}
+
+/* Dark texts are for a light background, and a dark scene must not shine through that. */
+int32_t panelOpacity(const Theme &theme) {
+    constexpr int32_t leastBehindDarkText = 85;
+    const uint32_t text = colorOf(theme, ColoredPart::RowText);
+    const bool isDark = contrastOf(text, white) > contrastOf(text, 0);
+    const int32_t percent =
+        opacityFrom(theme.backgroundOpacity, layout::backgroundOpacity.initial, detailsOf(theme).sheetOpacity);
+    return isDark && percent < leastBehindDarkText ? leastBehindDarkText : percent;
+}
+
+Accent controlsOf(const Theme &theme) {
+    return {.left = colorOf(theme, ColoredPart::ControlsLeft), .right = colorOf(theme, ColoredPart::ControlsRight)};
 }
 
 /* Text of a bar. */
@@ -67,328 +69,6 @@ TextSpan titleSpan(const Theme &theme, const char *text, int32_t size) {
         .color = colorOf(theme, ColoredPart::TitleText),
         .font = static_cast<TextFont>(theme.titleFont),
     };
-}
-
-/* How the texts of all rows look. */
-struct RowStyle {
-    uint32_t heading;
-    uint32_t label;
-    uint32_t value;
-    TextFont font;
-};
-
-/* A line of text goes in the middle of a box. */
-Box textLine(const Box &box, int32_t size) {
-    constexpr float lineHeight = 1.45F; /* of the font size */
-    return box.moved(0.0F, (box.height - (static_cast<float>(size) * lineHeight)) * 0.5F);
-}
-
-int32_t fontSize(const Panel &panel, float size) {
-    return static_cast<int32_t>(panel.content * size);
-}
-
-/* A name that is too long for its row gets a little smaller. When that is not enough, its end is left out, and in the
- * selected row it moves along. It measures only when something changed, not in each render. */
-class LongLabel {
-  public:
-    void place(const gfx::Text &field, const Box &row, const TextSpan &span, bool isMoving);
-
-  private:
-    [[nodiscard]] bool fits(const gfx::Text &field, const TextSpan &span) const;
-    void fit(const gfx::Text &field, const TextSpan &span);
-    void cut(const gfx::Text &field, TextSpan span);
-    void move(const gfx::Text &field, const Box &row, TextSpan span);
-    [[nodiscard]] int32_t after(int32_t letter) const;
-
-    char text_[sizeof(ViewRow::label)] = {};
-    char short_[sizeof(ViewRow::label) + 4] = {}; /* with the dots */
-    float room_ = 0.0F;
-    int32_t wanted_ = 0; /* the size that it would like to have */
-    TextFont font_ = {};
-    int32_t size_ = 0;
-    bool isCut_ = false;
-    int32_t first_ = 0; /* the letter that it has moved to */
-    bool isAtEnd_ = false;
-    int32_t renders_ = 0; /* since it moved */
-};
-
-/* The engine leaves some room at both ends of a field. */
-bool LongLabel::fits(const gfx::Text &field, const TextSpan &span) const {
-    constexpr float ends = 5.0F;
-    field.place(Html(Align::Left, span).text(), {.width = room_, .height = static_cast<float>(span.size) * 2.0F});
-    return field.textWidth() + ends <= room_;
-}
-
-/* The start of the next letter, which can be more than one byte. */
-int32_t LongLabel::after(int32_t letter) const {
-    letter++;
-    while ((static_cast<uint8_t>(text_[letter]) & 0xC0U) == 0x80U) {
-        letter++;
-    }
-    return letter;
-}
-
-/* As many letters as there is room for. */
-void LongLabel::cut(const gfx::Text &field, TextSpan span) {
-    int32_t starts[sizeof text_];
-    int32_t letters = 0;
-    for (int32_t at = 0; text_[at] != '\0'; at = after(at)) {
-        starts[letters++] = at;
-    }
-    span.text = short_;
-    const auto shorten = [&](int32_t kept) {
-        int32_t end = starts[kept];
-        while (end > 0 && text_[end - 1] == ' ') {
-            end--;
-        }
-        TextWriter out(short_);
-        for (int32_t i = 0; i < end; i++) {
-            out.append(text_[i]);
-        }
-        out.append("...");
-    };
-    int32_t good = 0;
-    int32_t bad = letters;
-    while (bad - good > 1) {
-        const int32_t middle = (good + bad) / 2;
-        shorten(middle);
-        (fits(field, span) ? good : bad) = middle;
-    }
-    shorten(good);
-}
-
-void LongLabel::fit(const gfx::Text &field, const TextSpan &span) {
-    constexpr float sizes[] = {1.0F, 0.9F, 0.8F};
-    TextSpan smaller = span;
-    isCut_ = false;
-    for (const float part : sizes) {
-        smaller.size = size_ = static_cast<int32_t>(static_cast<float>(span.size) * part);
-        if (fits(field, smaller)) {
-            return;
-        }
-    }
-    isCut_ = text_[0] != '\0';
-    if (isCut_) {
-        cut(field, smaller);
-    }
-}
-
-/* Letter by letter, with a rest at both ends. */
-void LongLabel::move(const gfx::Text &field, const Box &row, TextSpan span) {
-    constexpr int32_t rest = 45; /* renders */
-    constexpr int32_t step = 5;
-    renders_++;
-    if (renders_ >= (first_ == 0 || isAtEnd_ ? rest : step)) {
-        renders_ = 0;
-        first_ = isAtEnd_ ? 0 : after(first_);
-        span.text = &text_[first_];
-        isAtEnd_ = first_ != 0 && fits(field, span);
-    }
-    span.text = &text_[first_];
-    field.place(Html(Align::Left, span).text(), row);
-}
-
-void LongLabel::place(const gfx::Text &field, const Box &row, const TextSpan &span, bool isMoving) {
-    if (room_ != row.width || wanted_ != span.size || font_ != span.font || !sameText(text_, span.text)) {
-        TextWriter(text_).append(span.text);
-        room_ = row.width;
-        wanted_ = span.size;
-        font_ = span.font;
-        fit(field, span);
-        isMoving = false; /* from the start */
-    }
-    TextSpan shown = span;
-    shown.size = size_;
-    const Box line = textLine(row, size_);
-    if (isCut_ && isMoving) {
-        shown.text = text_;
-        move(field, line, shown);
-        return;
-    }
-    first_ = 0;
-    isAtEnd_ = false;
-    renders_ = 0;
-    shown.text = isCut_ ? short_ : text_;
-    field.place(Html(Align::Left, shown).text(), line);
-}
-
-/* The objects of one row. */
-struct RowObjects {
-    LongLabel longLabel;
-    gfx::Text label;
-    gfx::Text value;
-    gfx::Image iconBack;
-    gfx::Image icon;
-    gfx::Tint iconTint;
-    uint32_t iconColor = 0;
-
-    bool createIcons(const gfx::Object &menu) {
-        return iconBack.create(menu) && icon.create(menu) && iconTint.create(icon.object());
-    }
-
-    bool createTexts(const gfx::Object &menu, const gfx::TextShadow &shadow) {
-        return label.create(menu, shadow) && value.create(menu, shadow);
-    }
-
-    void hideIcon() const {
-        icon.hide();
-        iconBack.hide();
-    }
-
-    void hide() const {
-        label.setVisible(false);
-        value.setVisible(false);
-        hideIcon();
-    }
-
-    void release() {
-        label.release();
-        value.release();
-        iconBack.release();
-        icon.release();
-        iconTint.release();
-    }
-
-    void updateIcon(const Panel &panel, const Box &box, const Icon &look);
-    void updateHeading(const RowPainter &painter, const RowStyle &style, int32_t index, const ViewRow &row) const;
-    void update(const RowPainter &painter, const RowStyle &style, int32_t index, const ViewRow &row);
-
-  private:
-    void updateValue(const RowPainter &painter, const RowStyle &style, int32_t index, const ViewRow &row,
-                     float labelEnd) const;
-    void showChoice(const Box &box, const TextSpan &name, const ViewRow &row, float space) const;
-};
-
-void showIcon(gfx::Image &image, uint32_t texture, const Box &box) {
-    if (texture == 0) {
-        image.hide();
-        return;
-    }
-    image.show(iconUrl(texture).text(), texture);
-    image.poll();
-    image.place(box);
-}
-
-void RowObjects::updateIcon(const Panel &panel, const Box &box, const Icon &look) {
-    const float size = panel.content * (look.isMark != 0 ? markSize : iconSize);
-    const Box place = {
-        .x = box.x + (panel.scale * (look.isMark != 0 ? markMiddle : iconMiddle)) - (size * 0.5F),
-        .y = box.y + ((box.height - size) * 0.5F),
-        .width = size,
-        .height = size,
-    };
-    showIcon(iconBack, look.back, place);
-    showIcon(icon, look.texture, place);
-    if (iconColor != look.color) {
-        iconColor = look.color;
-        iconTint.set(look.color ? look.color : white);
-    }
-}
-
-void RowObjects::updateHeading(const RowPainter &painter, const RowStyle &style, int32_t index,
-                               const ViewRow &row) const {
-    const Panel &panel = painter.panel();
-    const int32_t size = fontSize(panel, headingSize);
-    const Html html(Align::Center, {.text = row.label, .size = size, .color = style.heading, .font = style.font});
-    label.place(html.text(), textLine(panel.row(index), size));
-    value.setVisible(false);
-    hideIcon();
-    painter.drawHeadingLines(index, label.textWidth());
-}
-
-/* Shows a choice with its position, or only one of them when both would cover the label. A long name gets smaller. */
-void RowObjects::showChoice(const Box &box, const TextSpan &name, const ViewRow &row, float space) const {
-    const float gap = static_cast<float>(name.size) * 0.4F;
-    const auto fits = [&] { return value.textWidth() + gap < space; };
-    if (row.choices > 0) {
-        value.place(Html(name, row.position, row.choices).text(), box);
-        if (fits()) {
-            return;
-        }
-    }
-    value.place(Html(Align::Right, name).text(), box, name.text[0] != '\0');
-    if (fits()) {
-        return;
-    }
-    constexpr float smaller[] = {0.85F, 0.7F, 0.55F};
-    for (const float part : smaller) {
-        TextSpan small = name;
-        small.size = static_cast<int32_t>(static_cast<float>(name.size) * part);
-        value.place(Html(Align::Right, small).text(), box);
-        if (fits()) {
-            return;
-        }
-    }
-    if (row.choices == 0) {
-        value.setVisible(false);
-        return;
-    }
-    const TextSpan none = {.text = "", .size = name.size, .color = name.color};
-    value.place(Html(none, row.position, row.choices).text(), box);
-    value.setVisible(fits());
-}
-
-/* The value and the control. `labelEnd` is where the label ends. */
-void RowObjects::updateValue(const RowPainter &painter, const RowStyle &style, int32_t index, const ViewRow &row,
-                             float labelEnd) const {
-    const Panel &panel = painter.panel();
-    const int32_t size = fontSize(panel, textSize);
-    const TextSpan text = {
-        .text = row.value,
-        .size = size,
-        .color = row.disabled ? disabledColor : style.value,
-        .font = style.font,
-    };
-    Align align = Align::Right;
-    Box box = textLine(panel.row(index), size);
-    const float right = box.right();
-    box.width -= panel.scale * paddingRight;
-    switch (row.control) {
-    case Control::Submenu:
-        painter.drawSubmenuArrow(index);
-        break;
-    case Control::Switch:
-        painter.drawSwitch(index, row.on);
-        break;
-    case Control::Slider:
-        painter.drawSlider(index, labelEnd, row.fill);
-        align = Align::Center;
-        box.width = 2.0F * panel.scale * RowPainter::sliderTextMiddle;
-        box.x = right - box.width;
-        break;
-    case Control::Choice:
-        painter.drawChoiceArrows(index);
-        box.width = right - box.x - (panel.scale * RowPainter::choiceTextEnd);
-        showChoice(box, text, row, box.right() - labelEnd);
-        return;
-    default:
-        break;
-    }
-    value.place(Html(align, text).text(), box, row.value[0] != '\0');
-}
-
-void RowObjects::update(const RowPainter &painter, const RowStyle &style, int32_t index, const ViewRow &row) {
-    const Panel &panel = painter.panel();
-    const Box box = panel.row(index);
-    const int32_t size = fontSize(panel, textSize);
-    const float indent = panel.scale * (row.icon.texture == 0   ? paddingLeft
-                                        : row.icon.isMark != 0 ? labelAfterMark
-                                                               : labelAfterIcon);
-    updateIcon(panel, box, row.icon);
-
-    const bool isSubmenu = row.control == Control::Submenu;
-    Box text = box;
-    text.x += indent;
-    text.width -= indent + (panel.scale * (isSubmenu ? submenuArrow : paddingRight));
-    const TextSpan name = {
-        .text = row.label, .size = size, .color = row.disabled ? disabledColor : style.label, .font = style.font};
-    if (row.value[0] == '\0' && (isSubmenu || row.control == Control::None)) {
-        longLabel.place(label, text, name, row.selected);
-    } else {
-        label.place(Html(Align::Left, name).text(), textLine(text, size));
-    }
-    const float labelEnd = text.x + label.textWidth();
-    updateValue(painter, style, index, row, row.changed ? painter.drawChangedDot(index, labelEnd) : labelEnd);
 }
 
 /* The three texts of a title bar. */
@@ -439,20 +119,32 @@ struct PanelArt {
     gfx::Shape bars; /* behind the title and the selected row */
     gfx::Image header;
     gfx::Image footer;
+    int32_t look = 0;    /* that the pictures are of, or are to be of soon */
+    int32_t renders = 0; /* since that was chosen */
+    bool wasComplete = false;
 
     bool create(const gfx::Object &menu) {
-        if (!layer.create(menu) || !bars.create(layer) || !header.create(layer) || !footer.create(layer)) {
-            return false;
-        }
-        header.show(urls::header);
-        footer.show(urls::footer);
-        return true;
+        return layer.create(menu) && bars.create(layer) && header.create(layer) && footer.create(layer);
     }
 
-    bool load() {
+    /* Another theme can have other pictures. It gets them once it stays chosen for a moment, as going through all
+     * themes, or all shades of a color, would load each. The menu stays there while they load, but not before it had any. */
+    bool load(int32_t chosen) {
+        const int32_t settleRenders = isMadeLook(chosen) ? 15 : 10;
+        constexpr int32_t mostWaits = 180; /* for the loader. Without it, the menu has no pictures rather than not to be there */
+        if (look != chosen) {
+            look = chosen;
+            renders = 0;
+        }
+        renders += renders < mostWaits ? 1 : 0;
+        if ((renders >= settleRenders || !wasComplete) && bringPictures(look)) {
+            header.show(headerUrl(look).text(), static_cast<uint32_t>(look));
+            footer.show(footerUrl(look).text(), static_cast<uint32_t>(look));
+        }
         header.poll();
         footer.poll();
-        return header.isLoaded() && footer.isLoaded();
+        wasComplete = wasComplete || (header.isLoaded() && footer.isLoaded()) || (renders == mostWaits && !bringPictures(look));
+        return wasComplete;
     }
 
     void release() {
@@ -461,6 +153,17 @@ struct PanelArt {
         bars.releaseShape();
         layer.releaseLayer();
     }
+};
+
+/* How the hints stand in their line. */
+struct HintLook {
+    float icon;     /* the size of the picture */
+    float iconRoom; /* what it takes of the line */
+    float iconGap;
+    float gap; /* between two hints */
+    bool isLeft;
+    uint32_t button;
+    uint32_t action;
 };
 
 /* What one button does. */
@@ -478,13 +181,21 @@ void showPart(const gfx::Image &image, const Box &box, bool visible) {
     }
 }
 
-/* Where an image goes that keeps its shape. The panel cuts off what is too wide. */
-Box filled(const Box &box, float imageWidth, float imageHeight) {
+/* Where an image goes that keeps its shape. The panel cuts off what is too wide, evenly around `middle`, a part of the width
+ * of the image, as far as its edges allow. */
+Box filled(const Box &box, float imageWidth, float imageHeight, float middle = 0.5F) {
     const float width = box.height * imageWidth / imageHeight;
     if (width <= box.width) {
         return box;
     }
-    return {.x = box.x - ((width - box.width) * 0.5F), .y = box.y, .width = width, .height = box.height};
+    const float cut = clamp((width * middle) - (box.width * 0.5F), 0.0F, width - box.width);
+    return {.x = box.x - cut, .y = box.y, .width = width, .height = box.height};
+}
+
+/* The header in a narrow panel, with the whole name if there is room for it. */
+Box narrowHeader(const Panel &panel, const Theme &theme) {
+    const LookParts look = partsOf(lookOf(theme));
+    return filled(panel.header, 700.0F, 190.0F, look.hasOwnHeader ? 0.5F : nameMiddleOf(look.banner));
 }
 
 /* Everything the menu has in the movie. The game destroys it together with the movie. */
@@ -501,10 +212,11 @@ class MenuObjects {
     void leave();
 
     /* Loads what is not there yet. Returns whether the menu can be shown. */
-    bool loadImages();
+    bool loadImages(int32_t look);
 
     void updateOverlay(const Overlay &overlay);
     void updateMenu(const View &view);
+    void logTexts(const Theme &theme);
     void hideMenu() const { menu_.setVisible(false); }
 
   private:
@@ -521,7 +233,15 @@ class MenuObjects {
     void updateCategories(const Panel &page, const View &view, const RowStyle &style);
     void updateHints(const Panel &panel, const View &view);
     void drawStrip(const Box &box, const Panel &panel, const Theme &theme) const;
-    float placeHints(const Box &line, const View &view, float size);
+    float placeHints(const Box &line, const View &view, float size, const HintLook &look);
+    void updatePreciseMenu(const View &view);
+    void updatePreciseCategories(const Panel &page, const View &view, const PreciseColors &colors);
+    void updatePreciseCard(const PrecisePainter &painter, const View &view);
+    void updatePreciseHints(const PrecisePainter &painter, const View &view);
+    void drawPrecisePanel(const PrecisePainter &painter, const PanelArt &art) const;
+    void hideUnusedHints(const View &view) const;
+    void drawShadow(const Box &box, float radius, float size, float drop, const double (&alphas)[8]) const;
+    void drawPreciseShadow(const Panel &panel, const Box &box) const;
     void updateCategoryButtons(const Panel &panel, const Theme &theme);
     void drawBar(const gfx::Shape &shape, const Box &box) const;
     void drawEdges(const gfx::Shape &shape, const Box &box, float thickness) const;
@@ -552,6 +272,11 @@ class MenuObjects {
     gfx::Shape cardSheet_;       /* behind the texts, and behind a picture with holes */
     gfx::Text cardTexts_[2];     /* title and caption */
     gfx::Text overlay_[mostOverlayLines];
+    LastLine lastLine_; /* of the precise design, like the two labels */
+    LongLabel longTitle_;
+    LongLabel longCardTitle_;
+    bool wasPrecise_ = false;
+    int32_t loggedDesign_ = 0; /* and 1, as 0 is none */
     int32_t overlayUsed_ = 0; /* how many lines have had a text; the others show nothing */
     bool ready_ = false;
     uint32_t failures_ = 0; /* how often building it failed */
@@ -612,6 +337,7 @@ void MenuObjects::release() {
     cardSheet_.releaseShape();
     cardLayer_.releaseLayer();
     explanation_.release();
+    lastLine_.release();
     title_.release();
     categoriesTitle_.release();
     textShadow_.release();
@@ -683,7 +409,7 @@ bool MenuObjects::buildFront() {
             return false;
         }
     }
-    if (!explanation_.create(menu_, textShadow_)) {
+    if (!explanation_.create(menu_, textShadow_) || !lastLine_.create(menu_, textShadow_)) {
         return false;
     }
     for (int32_t i = 0; i < mostRows; i++) {
@@ -699,9 +425,9 @@ bool MenuObjects::buildCard() {
            cardTexts_[1].create(menu_, textShadow_);
 }
 
-bool MenuObjects::loadImages() {
-    const bool hasArt = art_.load();
-    const bool hasCategoriesArt = categoriesArt_.load();
+bool MenuObjects::loadImages(int32_t look) {
+    const bool hasArt = art_.load(look);
+    const bool hasCategoriesArt = categoriesArt_.load(look);
     blur_.poll();
     return hasArt && hasCategoriesArt && blur_.isLoaded();
 }
@@ -718,55 +444,54 @@ void MenuObjects::clearPanels() const {
     blur_.place({.x = 0.0F, .y = 0.0F, .width = stageWidth, .height = stageHeight});
 }
 
-/* A tinted sheet over the blurred scene, on a soft black shadow that falls slightly downwards. */
-void MenuObjects::drawPanel(const Panel &panel, const PanelArt &art, const Theme &theme) const {
-    constexpr double alphas[] = {0.07, 0.08, 0.09, 0.10, 0.11, 0.12, 0.13, 0.15};
-    const float size = panel.scale * 31.5F;
-    const float drop = panel.scale * 3.5F;
+/* Soft and black, and falls slightly downwards. */
+void MenuObjects::drawShadow(const Box &box, float radius, float size, float drop, const double (&alphas)[8]) const {
     for (int32_t i = 0; i < count(alphas); i++) {
         const float grow = size * (1.0F - (static_cast<float>(i) / static_cast<float>(count(alphas))));
-        shadowShape_.drawRound(panel.frame.grown(grow).moved(0.0F, drop), panel.radius + grow, 0, alphas[i]);
+        shadowShape_.drawRound(box.grown(grow).moved(0.0F, drop), radius + grow, 0, alphas[i]);
     }
+}
+
+/* A tinted sheet over the blurred scene, on a shadow. */
+void MenuObjects::drawPanel(const Panel &panel, const PanelArt &art, const Theme &theme) const {
+    constexpr double alphas[] = {0.07, 0.08, 0.09, 0.10, 0.11, 0.12, 0.13, 0.15};
+    drawShadow(panel.frame, panel.radius, panel.scale * 31.5F, panel.scale * 3.5F, alphas);
     blurLayer_.mask().drawRound(panel.frame, panel.radius, white);
     art.layer.mask().clear();
     art.layer.mask().drawRound(panel.frame, panel.radius, white);
     sheet_.drawRound(panel.frame, panel.radius, colorOf(theme, ColoredPart::Background),
-                     opacity(theme.backgroundOpacity));
+                     opacity(panelOpacity(theme)));
 }
 
-/* All hints in the middle of a line. Returns how wide they are together. */
-float MenuObjects::placeHints(const Box &line, const View &view, float size) {
-    constexpr uint32_t actionColor = 0xD2D2D2;
-    const float iconSize = size * 1.5F;
-    const float iconGap = size * 0.35F;
-    const float hintGap = size * 1.1F;
+/* All hints in the middle of a line, or from its left end. Returns how wide they are together. */
+float MenuObjects::placeHints(const Box &line, const View &view, float size, const HintLook &look) {
+    const float hintGap = look.gap;
     const auto whole = static_cast<int32_t>(size);
-    const uint32_t buttonColor = colorOf(view.theme, ColoredPart::RowText);
     const auto font = static_cast<TextFont>(view.theme.rowFont);
     float width = -hintGap;
     for (int32_t i = 0; i < view.hints.count; i++) {
-        width += iconSize + iconGap + hints_[i].width + hintGap;
+        width += look.iconRoom + look.iconGap + hints_[i].width + hintGap;
     }
-    float x = line.x + ((line.width - width) * 0.5F);
+    float x = line.x + (look.isLeft ? 0.0F : (line.width - width) * 0.5F);
     for (int32_t i = 0; i < view.hints.count; i++) {
         HintObjects &hint = hints_[i];
         const auto &[picture, button, action] = view.hints.list[i];
         const Box icon = {
-            .x = x,
-            .y = line.y + ((line.height - iconSize) * 0.5F),
-            .width = iconSize,
-            .height = iconSize,
+            .x = x + ((look.iconRoom - look.icon) * 0.5F),
+            .y = line.y + ((line.height - look.icon) * 0.5F),
+            .width = look.icon,
+            .height = look.icon,
         };
         const bool hasIcon = hint.icon.show(menu_, picture, icon);
         const TextSpan spans[] = {
-            {.text = hasIcon ? "" : button, .size = whole, .color = buttonColor, .font = font},
-            {.text = hasIcon ? "" : "  ", .size = whole, .color = buttonColor, .font = font},
-            {.text = action, .size = whole, .color = actionColor, .font = font},
+            {.text = hasIcon ? "" : button, .size = whole, .color = look.button, .font = font},
+            {.text = hasIcon ? "" : "  ", .size = whole, .color = look.button, .font = font},
+            {.text = action, .size = whole, .color = look.action, .font = font},
         };
         char html[htmlCapacity];
         TextWriter out(html);
         writeHtmlLine(out, Align::Left, spans);
-        const float start = hasIcon ? iconSize + iconGap : 0.0F;
+        const float start = hasIcon ? look.iconRoom + look.iconGap : 0.0F;
         const Box text = {.x = x + start, .y = line.y, .width = line.width, .height = line.height};
         hint.text.place(html, textLine(text, whole));
         hint.width = hint.text.textWidth();
@@ -775,26 +500,41 @@ float MenuObjects::placeHints(const Box &line, const View &view, float size) {
     return width;
 }
 
+void MenuObjects::hideUnusedHints(const View &view) const {
+    for (int32_t i = view.hints.count; i < Hints::most; i++) {
+        hints_[i].icon.hide();
+        hints_[i].text.setVisible(false);
+    }
+}
+
 /* One line in the footer, or on a strip of its own. That is as wide as the panel, or as the text at the bottom of the
  * screen. */
 void MenuObjects::updateHints(const Panel &panel, const View &view) {
     constexpr float hintSize = 28.0F;
     constexpr float padding = 20.0F;
-    for (int32_t i = view.hints.count; i < Hints::most; i++) {
-        hints_[i].icon.hide();
-        hints_[i].text.setVisible(false);
-    }
+    constexpr uint32_t actionColor = 0xD2D2D2;
+    hideUnusedHints(view);
     if (view.hints.count == 0) {
         return;
     }
     /* The first time finds out how wide the texts are. */
     const float room = panel.hints.width - (2.0F * panel.scale * padding);
     const float size = panel.scale * hintSize;
-    placeHints(panel.hints, view, size);
-    float width = placeHints(panel.hints, view, size);
+    const auto placeAt = [&](float letters) {
+        return placeHints(panel.hints, view, letters,
+                          {.icon = letters * 1.5F,
+                           .iconRoom = letters * 1.5F,
+                           .iconGap = letters * 0.35F,
+                           .gap = letters * 1.1F,
+                           .isLeft = false,
+                           .button = colorOf(view.theme, ColoredPart::RowText),
+                           .action = readable(actionColor, colorOf(view.theme, ColoredPart::Background), readableText)});
+    };
+    placeAt(size);
+    float width = placeAt(size);
     if (width > room) {
-        placeHints(panel.hints, view, size * room / width);
-        width = placeHints(panel.hints, view, size * room / width);
+        placeAt(size * room / width);
+        width = placeAt(size * room / width);
     }
     if (panel.hintsInside) {
         return;
@@ -847,7 +587,7 @@ void MenuObjects::drawEdges(const gfx::Shape &shape, const Box &box, float thick
 /* Beside the categories, the footer has the hints and the title bar has bright edges. */
 void MenuObjects::drawPageEdges(const Panel &panel, const Theme &theme) const {
     constexpr double edgeAlpha = 0.8;
-    useColors(theme, ColoredPart::TitleBarLeft, ColoredPart::TitleBarRight, opacity(theme.barOpacity) * 0.5);
+    useColors(theme, ColoredPart::TitleBarLeft, ColoredPart::TitleBarRight, titleOpacity(theme) * 0.5);
     drawBar(art_.bars, panel.footer);
     useColors(theme, ColoredPart::TitleBarLeft, ColoredPart::TitleBarRight, edgeAlpha);
     drawEdges(art_.bars, panel.titleBar, panel.scale * edgeThickness);
@@ -855,10 +595,10 @@ void MenuObjects::drawPageEdges(const Panel &panel, const Theme &theme) const {
 
 void MenuObjects::drawBars(const gfx::Shape &shape, const Panel &panel, const Theme &theme,
                            List<const ViewRow> rows) const {
-    constexpr double edgeAlpha = 0.6;
-    const double alpha = opacity(theme.barOpacity);
+    const ThemeDetails &details = detailsOf(theme);
+    const double alpha = barOpacity(theme, details.selectionOpacity);
     shape.clear();
-    useColors(theme, ColoredPart::TitleBarLeft, ColoredPart::TitleBarRight, alpha);
+    useColors(theme, ColoredPart::TitleBarLeft, ColoredPart::TitleBarRight, titleOpacity(theme));
     drawBar(shape, panel.titleBar);
     for (int32_t i = 0; i < rows.size(); i++) {
         if (!rows[i].selected) {
@@ -867,7 +607,7 @@ void MenuObjects::drawBars(const gfx::Shape &shape, const Panel &panel, const Th
         const Box row = panel.row(i);
         useColors(theme, ColoredPart::SelectionLeft, ColoredPart::SelectionRight, alpha);
         drawBar(shape, row);
-        useColors(theme, ColoredPart::SelectionLeft, ColoredPart::SelectionRight, edgeAlpha);
+        useColors(theme, ColoredPart::SelectionLeft, ColoredPart::SelectionRight, opacity(details.edgeOpacity));
         drawEdges(shape, row, panel.scale * edgeThickness);
     }
 }
@@ -884,7 +624,7 @@ void MenuObjects::updateCard(const Panel &panel, const View &view) const {
     cardLayer_.mask().drawRound(card.frame, panel.radius, white);
     cardSheet_.clear();
     cardSheet_.drawRound(card.picture, 0.0F, colorOf(view.theme, ColoredPart::Background), backdropAlpha);
-    useColors(view.theme, ColoredPart::TitleBarLeft, ColoredPart::TitleBarRight, opacity(view.theme.barOpacity));
+    useColors(view.theme, ColoredPart::TitleBarLeft, ColoredPart::TitleBarRight, titleOpacity(view.theme));
 
     const char *selected = "";
     for (int32_t i = 0; i < view.rowCount; i++) {
@@ -892,7 +632,7 @@ void MenuObjects::updateCard(const Panel &panel, const View &view) const {
             selected = view.rows[i].label;
         }
     }
-    const char *const texts[] = {selected, view.title};
+    const char *const texts[] = {selected, view.isCardOfUsual ? "Has a special look" : view.title};
     const Box boxes[] = {card.title, card.caption};
     const int32_t size = fontSize(panel, textSize);
     for (int32_t i = 0; i < count(texts); i++) {
@@ -923,7 +663,7 @@ void MenuObjects::updateCategories(const Panel &page, const View &view, const Ro
     categoriesArt_.layer.setVisible(isShown);
     if (isShown) {
         drawPanel(panel, categoriesArt_, view.theme);
-        showPart(categoriesArt_.header, filled(panel.header, 700.0F, 190.0F), view.theme.showsHeader);
+        showPart(categoriesArt_.header, narrowHeader(panel, view.theme), view.theme.showsHeader);
         showPart(categoriesArt_.footer, filled(panel.footer, 700.0F, 65.0F), view.theme.showsFooter);
         drawBars(categoriesArt_.bars, panel, view.theme, rows);
         updateCategoryButtons(panel, view.theme);
@@ -933,14 +673,227 @@ void MenuObjects::updateCategories(const Panel &page, const View &view, const Ro
         categoryButtons_[1].hide();
     }
     useColors(view.theme, ColoredPart::ControlsLeft, ColoredPart::ControlsRight, 1.0);
-    const RowPainter painter(panel, marks_, gradient_, {.accent = style.value, .arrows = style.value});
+    const RowPainter painter(panel, marks_, gradient_, {.accent = style.value, .arrows = style.value, .details = detailsOf(view.theme), .controls = controlsOf(view.theme)});
     RowStyle quiet = style;
     quiet.value = noteColor;
     updateRows(categories_, painter, quiet, rows);
 }
 
+/* --- The precise design ---------------------------------------------------------------------- */
+
+/* What stands outside of the panel has no blurred scene behind it. */
+double stripAlpha(const PreciseColors &colors) {
+    constexpr double least = 0.9;
+    return colors.alpha > least ? colors.alpha : least;
+}
+
+/* Wider and lighter than that of the present design. */
+void MenuObjects::drawPreciseShadow(const Panel &panel, const Box &box) const {
+    constexpr double alphas[] = {0.015, 0.011, 0.016, 0.024, 0.032, 0.042, 0.051, 0.058};
+    drawShadow(box, panel.radius, panel.at(48.0F), panel.at(8.0F), alphas);
+}
+
+void MenuObjects::drawPrecisePanel(const PrecisePainter &painter, const PanelArt &art) const {
+    const Panel &panel = painter.panel();
+    const float edge = panel.whole(1.0F);
+    drawPreciseShadow(panel, panel.frame);
+    blurLayer_.mask().drawRound(panel.frame, panel.radius, white);
+    art.layer.mask().clear();
+    art.layer.mask().drawRound(panel.frame.grown(-edge), panel.radius > edge ? panel.radius - edge : 0.0F, white);
+    painter.drawSheet(sheet_, panel.frame, painter.colors().alpha);
+    art.bars.clear();
+}
+
+/* The panel with the first page. It has the last line, as the page has the hints there. */
+void MenuObjects::updatePreciseCategories(const Panel &page, const View &view, const PreciseColors &colors) {
+    const List<const ViewRow> rows = {view.categories, view.categoryCount};
+    const Panel panel = Panel::ofCategories(view.theme, page, rows.size(), shapeOf(rows.begin(), rows.size(), rows.size()));
+    const PrecisePainter painter(panel, categoriesArt_.bars, colors);
+    const bool isShown = rows.size() > 0;
+    categoriesArt_.layer.setVisible(isShown);
+    painter.updateRows(categories_, rows);
+    if (!isShown) {
+        categoriesTitle_.hide();
+        categoryButtons_[0].hide();
+        categoryButtons_[1].hide();
+        return;
+    }
+    drawPrecisePanel(painter, categoriesArt_);
+    painter.drawCards(rows, false);
+    showPart(categoriesArt_.header, narrowHeader(panel, view.theme), view.theme.showsHeader);
+    categoriesArt_.footer.hide();
+    if (view.theme.showsHeader) {
+        painter.drawHeaderLine();
+    }
+    const float size = panel.at(48.0F);
+    const Box left = {
+        .x = panel.frame.x + panel.at(22.0F),
+        .y = panel.titleBar.y + panel.at(lengths::titleMiddle) - (size * 0.5F),
+        .width = size,
+        .height = size,
+    };
+    const Box right = left.moved(panel.frame.width - size - (2.0F * panel.at(22.0F)), 0.0F);
+    const auto placeEnd = [&](const gfx::Text &text, bool hasPicture, Align align, const char *name, float x) {
+        const TextSpan span = {
+            .text = name, .size = panel.letters(lengths::pathText), .color = colors.soft, .font = colors.titleFont};
+        painter.place(text, align, span, x, panel.titleBar.y + panel.at(lengths::titleMiddle), panel.frame.width);
+        text.setVisible(!hasPicture);
+    };
+    placeEnd(categoriesTitle_.left, categoryButtons_[0].show(menu_, gfx::ButtonPicture::L1, left), Align::Left, "L1",
+             left.x);
+    placeEnd(categoriesTitle_.right, categoryButtons_[1].show(menu_, gfx::ButtonPicture::R1, right), Align::Right,
+             "R1", right.right());
+    painter.placeName(categoriesTitle_.middle, "Categories");
+    if (view.theme.showsFooter) {
+        lastLine_.show(painter, view);
+    }
+}
+
+void MenuObjects::updatePreciseHints(const PrecisePainter &painter, const View &view) {
+    const Panel &panel = painter.panel();
+    const PreciseColors &colors = painter.colors();
+    hideUnusedHints(view);
+    if (view.hints.count == 0) {
+        return;
+    }
+    const float side = panel.at(28.0F);
+    const bool isAtBottom = view.theme.hints == static_cast<int32_t>(HintPlace::ScreenBottom) && !panel.hintsInside;
+    Box line = panel.hints;
+    line.x += side;
+    line.width -= 2.0F * side;
+    const auto placeAt = [&](float letters) {
+        return placeHints(line, view, letters,
+                          {.icon = letters * 1.45F,
+                           .iconRoom = letters * 1.2F,
+                           .iconGap = letters * 0.32F,
+                           .gap = letters * 1.2F,
+                           .isLeft = !isAtBottom,
+                           .button = colors.label,
+                           .action = colors.value});
+    };
+    /* The first time finds out how wide the texts are. */
+    const float size = panel.at(lengths::hintText);
+    placeAt(size);
+    float width = placeAt(size);
+    if (width > line.width) {
+        placeAt(size * line.width / width);
+        width = placeAt(size * line.width / width);
+    }
+    if (panel.hintsInside) {
+        painter.drawFooterLine();
+        return;
+    }
+    Box strip = panel.hints;
+    if (isAtBottom) {
+        strip.width = width + (2.0F * side);
+        strip.x += (panel.hints.width - strip.width) * 0.5F;
+    }
+    painter.drawSheet(sheet_, strip, stripAlpha(colors));
+}
+
+void MenuObjects::updatePreciseCard(const PrecisePainter &painter, const View &view) {
+    cardLayer_.setVisible(view.card);
+    cardTexts_[0].setVisible(view.card);
+    cardTexts_[1].setVisible(view.card);
+    if (!view.card) {
+        return;
+    }
+    const Panel &panel = painter.panel();
+    const PreciseColors &colors = painter.colors();
+    const Card card(view.theme, panel);
+    cardLayer_.mask().clear();
+    cardLayer_.mask().drawRound(card.frame, panel.radius, white);
+    cardSheet_.clear();
+    drawPreciseShadow(panel, card.frame);
+    painter.drawPictureCard(cardSheet_, card);
+
+    const char *selected = "";
+    for (int32_t i = 0; i < view.rowCount; i++) {
+        if (view.rows[i].selected) {
+            selected = view.rows[i].label;
+        }
+    }
+    const float side = panel.at(28.0F);
+    const float x = card.frame.x + side;
+    const float room = card.frame.width - (2.0F * side);
+    longCardTitle_.place(
+        cardTexts_[0], {.x = x, .y = card.title.y + (card.title.height * 0.5F), .width = room},
+        {.text = selected, .size = panel.letters(lengths::titleText), .color = colors.title, .font = colors.titleFont}, false);
+    painter.place(cardTexts_[1], Align::Left,
+                  {.text = view.isCardOfUsual ? "Has a special look" : view.title,
+                   .size = panel.letters(lengths::pathText),
+                   .color = colors.soft,
+                   .font = colors.titleFont},
+                  x, card.caption.y + (card.caption.height * 0.5F), room);
+}
+
+void MenuObjects::updatePreciseMenu(const View &view) {
+    const Theme &theme = view.theme;
+    const List<const ViewRow> rows = {view.rows, view.rowCount};
+    const Panel panel(theme, rows.size(), shapeOf(view.rows, view.rowCount, view.total));
+    const PreciseColors colors = preciseColorsOf(theme);
+    const PrecisePainter painter(panel, art_.bars, colors);
+    const bool hasCategories = view.categoryCount > 0;
+    wasPrecise_ = true;
+    clearPanels();
+    marks_.clear();
+    if (!theme.showsFooter) {
+        lastLine_.hide();
+    }
+    updatePreciseCategories(panel, view, colors);
+
+    drawPrecisePanel(painter, art_);
+    painter.drawCards(rows, true);
+    showPart(art_.header, panel.header, theme.showsHeader && !hasCategories);
+    art_.footer.hide();
+    if (theme.showsHeader && !hasCategories) {
+        painter.drawHeaderLine();
+    }
+    painter.placeTitle(title_.left, title_.middle, title_.right, longTitle_, view);
+    if (theme.showsFooter && !hasCategories) {
+        lastLine_.show(painter, view);
+    }
+    updatePreciseHints(painter, view);
+    const Box explained = explanation_.show(
+        view.explanation, panel, theme, {.size = panel.at(lengths::hintText), .side = panel.at(28.0F), .color = colors.value});
+    if (explained.height > 0.0F) {
+        painter.drawSheet(sheet_, explained, stripAlpha(colors));
+    }
+    updatePreciseCard(painter, view);
+    if (theme.showsScrollbar) {
+        painter.drawScrollbar(view.scroll, view.total);
+    }
+    painter.updateRows(rows_, rows);
+    menu_.setVisible(true);
+}
+
+/* Once for each design that is chosen: what the engine made of a text, for when nothing of it can be seen. */
+void MenuObjects::logTexts(const Theme &theme) {
+    if (loggedDesign_ == theme.design + 1) {
+        return;
+    }
+    loggedDesign_ = theme.design + 1;
+    const auto logText = [&](const char *name, const gfx::Text &text) {
+        const auto part = [&](const char *member) { return static_cast<int32_t>(text.number(member)); };
+        char line[160];
+        TextWriter out(line);
+        out.append("look: design ", theme.design, ", ", name, " at ", part("x"), " ", part("y"), ", field ")
+            .append(part("width"), " x ", part("height"), ", letters ", part("textWidth"), " x ", part("textHeight"));
+        log(out.text());
+    };
+    logText("title", title_.middle);
+    logText("first row", rows_[0].label);
+}
+
 void MenuObjects::updateMenu(const View &view) {
     const Theme &theme = view.theme;
+    if (isPrecise(theme)) {
+        updatePreciseMenu(view);
+        return;
+    }
+    if (wasPrecise_) {
+        lastLine_.hide();
+    }
     const List<const ViewRow> rows = {view.rows, view.rowCount};
     const Panel panel(theme, rows.size());
     const RowStyle style = {
@@ -948,6 +901,8 @@ void MenuObjects::updateMenu(const View &view) {
         .label = colorOf(theme, ColoredPart::RowText),
         .value = colorOf(theme, ColoredPart::ValueText),
         .font = static_cast<TextFont>(theme.rowFont),
+        .disabled = detailsOf(theme).disabled,
+        .disabledSelected = detailsOf(theme).disabledSelected,
     };
     const bool hasCategories = view.categoryCount > 0;
     clearPanels();
@@ -971,9 +926,13 @@ void MenuObjects::updateMenu(const View &view) {
 
     useColors(theme, ColoredPart::ControlsLeft, ColoredPart::ControlsRight, 1.0);
     const RowPainter painter(panel, marks_, gradient_,
-                             {.accent = colorOf(theme, ColoredPart::ControlsLeft), .arrows = style.value});
+                             {.accent = colorOf(theme, ColoredPart::ControlsLeft), .arrows = style.value, .details = detailsOf(theme), .controls = controlsOf(theme)});
     if (theme.showsScrollbar) {
+        if (accentOf(theme).details) { /* like the selected row, it says where you are, and the controls what is on */
+            useColors(theme, ColoredPart::SelectionLeft, ColoredPart::SelectionRight, 1.0);
+        }
         painter.drawScrollbar(view.scroll, view.total);
+        useColors(theme, ColoredPart::ControlsLeft, ColoredPart::ControlsRight, 1.0);
     }
     updateRows(rows_, painter, style, rows);
     menu_.setVisible(true);
@@ -1077,7 +1036,7 @@ void renderMenu(const void *holder) {
     renderFeatures();
     /* The game clears its GFx display list every frame, so everything is set again on every render,
      * not only when it changes. Otherwise it flashes for a single frame and disappears. */
-    const bool loaded = objects.loadImages();
+    const bool loaded = objects.loadImages(lookOf(view.theme));
     if (loaded) {
         lastRender.store(frameNumber());
         if (!complete.exchange(true)) {
@@ -1090,6 +1049,7 @@ void renderMenu(const void *holder) {
         return;
     }
     objects.updateMenu(view);
+    objects.logTexts(view.theme);
     if (view.hasPicture) {
         restorePreview(view.picture);
     }

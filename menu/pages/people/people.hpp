@@ -13,6 +13,7 @@ extern int32_t convoyCar;
 extern const char *const convoyCarNames[];
 void changeConvoy();
 void forgetConvoy();
+void removeConvoy(); /* at once, but not the car that the player is in */
 bool isConvoyThere();
 void updateConvoy(ol::List<const ol::Person> guards);
 
@@ -21,8 +22,11 @@ extern bool showsGuards;
 extern int32_t guardColour;
 extern const char *const guardColours[];
 void recolourGuards();
-void forgetGuardMarks();
 bool isAnyGuardMarked();
+
+/* When another save may be loaded: the game's numbers of the marks mean nothing any more. */
+void forgetGuardMarks();
+void removeGuardMarks(); /* only of those who are still there: the marks of another save are not ours */
 void updateGuardMarks(ol::List<const ol::Person> guards);
 
 inline constexpr auto guardMarkNeeds =

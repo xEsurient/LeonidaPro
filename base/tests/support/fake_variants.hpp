@@ -25,9 +25,9 @@ class FakeVariants {
     FakeVariants(const FakeVariants &) = delete;
     FakeVariants &operator=(const FakeVariants &) = delete;
 
-    /* Without a name when that is empty. */
-    void add(uint32_t id, Weapon weapon, const std::string &name) {
-        const uint32_t look = nextItem_++;
+    /* Without a name when that is empty. `item` is what gives it the look, or 0 for any. */
+    void add(uint32_t id, Weapon weapon, const std::string &name, uint32_t item = 0) {
+        const uint32_t look = item != 0 ? item : nextItem_++;
         addAssembly(id, weapon, {look});
         addItem(look, &lookType_);
         if (!name.empty()) {

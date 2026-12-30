@@ -34,8 +34,10 @@ List it in `features` in `menu/main.cpp`. Every field is optional:
 | `hudGone` | when the HUD went, with every object in it |
 | `leaveHud` | when another version takes over: take your objects out of the HUD |
 | `isBusy` | the same, after everything was turned off: whether something is still to be undone |
+| `stop` | for "Turn everything off", and before another version takes over: end all that is running or waiting |
+| `clear` | the same for choices that belong to the switches. It may run before play begins, so only set variables |
 
-All but the last two run on the game's script thread, like the functions of menu items, and may call natives. The game
+All but `render`, `hudGone` and `leaveHud` run on the game's script thread, like the functions of menu items, and may call natives. The game
 waits for them, so spread long work over several frames. The [Scheduler](scheduler.md) helps with that.
 
 `render`, `hudGone` and `leaveHud` run on the render thread. They cannot call natives, but they can use `gfx.hpp`: see
@@ -43,6 +45,15 @@ waits for them, so spread long work over several frames. The [Scheduler](schedul
 
 Switching a feature off should give the game back as it was. For something that belongs to one person or vehicle, an
 [`EntitySwitch`](entity.md) does this for you.
+
+`turnFeaturesOff()` turns off every switch that is off at first, and then calls each `stop`. So a new feature with a switch needs
+nothing for this, and one that starts work which goes on by itself needs a `stop`. `switches` says what the switches are:
+
+| `switches` | |
+|---|---|
+| `Switches::End` | they change the game. The default |
+| `Switches::EndLooks` | they only change how it looks, so `turnSwitchesOff(false)`, for a start with everything off, leaves them on |
+| `Switches::Stay` | they do nothing by themselves, such as *Inverted*, and are never turned off |
 
 ## Settings
 

@@ -28,7 +28,7 @@ TEST(layoutChangesApplyAndSave) {
     CHECK_EQUAL(config.theme.scale, 120);
     CHECK(test::shows(">120%<"));
     CHECK(test::shows(">Position<"));
-    CHECK(test::shows(">2/18<"));
+    CHECK(test::shows(">1/17<"));
     test::press(test::openCombo);
     CHECK(test::game.saved.find("menu_scale=120\n") != std::string::npos);
 }
@@ -82,13 +82,13 @@ TEST(switchesThatChangeTheGameStartOff) {
           "player_police_ignores", "player_no_crimes", "vehicle_trackers", "vehicle_keeps_new_tracker", "fitness_keeps_relationship", "weapon_ammo", "vehicle_fuel", "vehicle_passes", "world_clock_stands",
           "world_clock_races", "world_master_key", "fitness_keeps_training", "fitness_no_breaks",
           "fitness_keeps_profile",
-          "moves_air_dash", "moves_wingsuit", "aimbot", "silent_aim", "no_recoil", "snowy_ground", "people_safe_guards",
+          "moves_air_dash", "moves_wingsuit", "aimbot", "silent_aim", "no_recoil", "esp", "snowy_ground", "people_safe_guards",
           "radio_on_foot"}) {
         CHECK(!isOn(key));
     }
     for (const char *const key :
          {"sixty_fps", "first_person_on_foot", "first_person_in_vehicles", "no_crash_camera", "overlay", "fps",
-          "fitness_keeps_body", "vehicle_enters_new", "world_keep_weather", "aimbot_police"}) {
+          "fitness_keeps_body", "vehicle_enters_new", "world_keep_weather", "aimbot_police", "aimbot_only_seen"}) {
         CHECK(isOn(key));
     }
     CHECK(test::game.help.find("Everything is off") == std::string::npos);
@@ -107,7 +107,13 @@ TEST(noOtherSwitchStaysOn) {
         "free_cam_inverted", "fps", "frame_time", "fps_lows", "fps_graph", "cpu_temperature", "gpu_temperature",
         "fan_speed", "police_status", "overlay_position", "overlay_time", "overlay_nearby",
         "no_vignette", "no_dark_edges", "no_lens_flare", "no_bloom", "no_motion_blur", "no_depth_of_field",
-        "hud_always", "area_names"};
+        "hud_always", "area_names",
+        /* whether the menu only shows it or gives it */
+        "clothes_shown_first",
+        /* what the ESP shows; its main switch goes off */
+        "esp_people", "esp_skeletons", "esp_heads", "esp_health", "esp_distance", "esp_lines", "esp_animals",
+        "esp_dead", "esp_in_vehicles", "esp_vehicles", "esp_vehicle_names", "esp_vehicle_distance",
+        "esp_vehicle_riders", "esp_only_seen", "esp_dim_hidden"};
     for (const Feature *const feature : menuDefinition.features) {
         for (const Setting &setting : feature->settings) {
             const bool stays = setting.toggle() && *setting.toggle() && !setting.isOnAtFirst();

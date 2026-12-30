@@ -21,6 +21,9 @@ class Vehicle : public Entity {
     [[nodiscard]] int32_t insideSeatCount() const;
     [[nodiscard]] bool isSeatFree(int32_t seat) const;
 
+    /* The game's number for who sits there, see numberOf(), or 0. */
+    [[nodiscard]] uint32_t riderAt(int32_t seat) const;
+
     /* Like new, with the engine running. This ends setInvincible: the game does not repair what cannot break. */
     void repair() const;
     void repairEngine() const;

@@ -60,6 +60,9 @@ void writeEntries(const CatalogGroup &group) {
         if (current->foundByOf) {
             entryItems[i] = entryItems[i].foundBy(current->foundByOf(entry));
         }
+        if (current->aboutOf) {
+            entryItems[i] = entryItems[i].about(current->aboutOf(entry));
+        }
         const uint32_t icon = current->iconOf ? current->iconOf(entry) : 0;
         if (icon != 0) {
             entryItems[i] = entryItems[i].mark(icon);

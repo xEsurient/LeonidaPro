@@ -147,6 +147,6 @@ bool isBloomGone() {
     return noBloom && areKnown(needs<shownChangeNeeds>);
 }
 
-const Feature cleanPictureFeature = {.settings = settings, .init = [] { changed = {}; }, .frame = frame};
+const Feature cleanPictureFeature = {.settings = settings, .init = [] { changed = {}; }, .frame = frame, .switches = Switches::EndLooks};
 
 const Page cleanPicturePage = {.title = "Clean picture", .items = items};

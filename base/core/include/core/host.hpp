@@ -3,6 +3,7 @@
 #include "core/shared.hpp"
 #include "ol/input.hpp"
 #include "ol/native.hpp"
+#include "ol/theme.hpp"
 #include "ol/types.hpp"
 
 /*
@@ -15,13 +16,23 @@ namespace ol {
 /* Stands for an entry the running game version does not have. */
 inline constexpr uint64_t unknownOffset = UINT64_MAX;
 
-/* The data starts with 256 RGB colours, and then has the number of its colour for each pixel. */
+/* The data starts with 256 RGB colours. After them is the number of its colour for each pixel, packed as in unpack.hpp. */
 struct Picture {
     static constexpr uint64_t colors = 256;
 
     const uint8_t *data;
+    uint32_t size; /* of the data */
     int32_t width;
     int32_t height;
+};
+
+/* The colors of one of the player's own themes, as in Accent. */
+struct OwnTheme {
+    char name[24];
+    uint32_t left;
+    uint32_t right;
+    uint32_t background;
+    uint32_t text;
 };
 
 struct Host {
@@ -36,8 +47,15 @@ struct Host {
     /* The system's sceKernelVirtualQuery, only to tell the log what it says. May be nullptr. */
     int32_t (*describeMemory)(uintptr_t address, int32_t flags, void *info, size_t size);
 
-    Picture header;
-    Picture footer;
+    /* By Banner, all in the same room, the headers at its start and the footers at its end: see BannerBox for whose are there. */
+    Picture headers[bannerCount];
+    Picture footers[bannerCount];
+
+    /* What the player put on the console. Not there, or wrong, is empty. */
+    OwnTheme ownThemes[mostOwnThemes];
+    int32_t ownThemeCount;
+    Picture ownHeader; /* in the same room. Its size is what it may take there */
+    char ownLookProblem[96];
 
     const char *gameVersion;
     const char *gameTitle;

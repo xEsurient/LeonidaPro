@@ -229,7 +229,7 @@ TEST(turningEverythingOffPutsTheHandlingBackAtOnce) {
     openHandling((std::string(allChanged) + "drift_mode=1\nno_speed_cap=1\nhandling_top_speed=150\n").c_str());
     CHECK_EQUAL(physics[0].own[cap], 1000.0F);
     CHECK_EQUAL(TopSpeed::args[2].f, 50.0F);
-    stopHandling(); /* also what the main menu calls; no frame after it is needed */
+    turnFeaturesOff(); /* what the main menu calls; no frame after it is needed */
     checkNormal(models[0]);
     CHECK_EQUAL(physics[0].own[cap], 150.0F);
     CHECK_EQUAL(TopSpeed::args[2].f, 0.0F);

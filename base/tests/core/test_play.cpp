@@ -19,7 +19,7 @@ TEST(waitsThroughTheFlyover) {
     test::start();
     test::onFrame = [] {
         const TextSpan spans[] = {{.text = "playing", .size = 20, .color = 0xFFFFFF}};
-        showOverlayText({.x = 0.0F, .y = 0.0F, .width = 100.0F, .height = 20.0F}, spans);
+        showOverlayText({.x = 0.0F, .y = 0.0F, .width = 100.0F, .height = 40.0F}, spans);
     };
     startLoading();
     test::game.loading = 0;

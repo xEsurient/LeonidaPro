@@ -157,20 +157,10 @@ uint64_t Process::readPointer(uint64_t address) const {
     return address < lowest ? 0 : read<uint64_t>(address).value_or(0);
 }
 
-bool Process::holds(uint64_t address, Bytes bytes) const {
-    std::vector<uint8_t> now(bytes.size());
-    return readBytes(address, now) && std::ranges::equal(now, bytes);
-}
-
-bool Process::writeVerified(uint64_t address, Bytes bytes) const {
-    return write(address, bytes) && holds(address, bytes);
-}
-
 #ifdef OL_CHECK_ONLY
 
 /* This build only looks. It has no code that could write to the game or change its memory. */
 bool Process::write(uint64_t /*address*/, Bytes /*bytes*/) const { return false; }
-bool Process::patch(uint64_t /*address*/, Bytes /*bytes*/) const { return false; }
 
 #else
 
@@ -180,10 +170,6 @@ bool Process::write(uint64_t address, Bytes bytes) const {
     return eachPage(address, bytes.size(), [&](intptr_t at, size_t done, size_t size) {
         return mdbg_copyin(id_, bytes.data() + done, at, size) == 0;
     });
-}
-
-bool Process::patch(uint64_t address, Bytes bytes) const {
-    return writeVerified(address, bytes);
 }
 
 #endif

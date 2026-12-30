@@ -1,5 +1,6 @@
 #include "core/moved_rows.hpp"
 
+#include "core/page_set.hpp"
 #include "core/row_id.hpp"
 #include "core/shortcuts.hpp"
 #include "ol/feature.hpp"
@@ -51,7 +52,10 @@ class Wanted {
  * move. */
 class MovedRowFinder {
   public:
-    explicit MovedRowFinder(const Wanted &wanted) : wanted_(wanted) { visit(menuDefinition.firstPage, {}, 0); }
+    explicit MovedRowFinder(const Wanted &wanted) : wanted_(wanted) {
+        seen_.clear();
+        visit(menuDefinition.firstPage, {}, 0);
+    }
 
     [[nodiscard]] int32_t rows() const { return rows_; }
 
@@ -63,13 +67,15 @@ class MovedRowFinder {
 
     // NOLINTNEXTLINE(misc-no-recursion): it goes to each page once, and never deeper than mostSteps
     void visit(const Page &page, const RowPath &way, int32_t depth) {
-        if (!hasRowsAtOnce(page) || !isNew(page)) {
+        if (!hasRowsAtOnce(page) || !seen_.add(page)) {
             return;
         }
         for (const Item &item : page.items) {
-            if (wanted_.isLike(item)) {
+            const bool isSameAgain = path_ && item.kind() == ItemKind::Submenu && page_ == &item.page(); /* two ways to one page */
+            if (wanted_.isLike(item) && !isSameAgain) {
                 rows_++;
                 path_ = pathOn(way, page, item);
+                page_ = item.kind() == ItemKind::Submenu ? &item.page() : nullptr;
             }
         }
         if (depth == FoundPage::mostSteps) {
@@ -82,24 +88,11 @@ class MovedRowFinder {
         }
     }
 
-    bool isNew(const Page &page) {
-        for (int32_t i = 0; i < seenCount_; i++) {
-            if (seen_[i] == &page) {
-                return false;
-            }
-        }
-        if (seenCount_ == mostPages) {
-            return false;
-        }
-        seen_[seenCount_++] = &page;
-        return true;
-    }
-
-    static inline const Page *seen_[mostPages];
-    int32_t seenCount_ = 0;
+    static inline PageSet<mostPages> seen_;
     Wanted wanted_;
     int32_t rows_ = 0;
     RowPath path_;
+    const Page *page_ = nullptr; /* that it opens */
 };
 
 /* The first name of a path, without it afterwards. */
@@ -138,11 +131,30 @@ RowPath joined(RowPath path, RowPath rest) {
     return path;
 }
 
+/* Where the menu says that it went, or empty. */
+RowPath movedPathOf(const RowPath &saved) {
+    for (const MovedRow &moved : menuDefinition.movedRows) {
+        const size_t length = textLength(moved.from);
+        const bool isBelow = saved.text[length] == '\0' || saved.text[length] == pathDivider;
+        if (textLength(saved.text) < length || !isBelow || __builtin_memcmp(saved.text, moved.from, length) != 0) {
+            continue;
+        }
+        RowPath path;
+        TextWriter out(path.text);
+        out.append(moved.to, saved.text + length);
+        return out.isFull() ? RowPath() : path;
+    }
+    return {};
+}
+
 } // namespace
 
 RowPath currentPathOf(const RowPath &saved) {
     if (!saved || isThere(saved)) {
         return saved;
+    }
+    if (const RowPath moved = movedPathOf(saved); moved && isThere(moved)) {
+        return moved;
     }
     const MovedRowFinder row(Wanted(saved.name(), false));
     if (row.rows() > 0) {

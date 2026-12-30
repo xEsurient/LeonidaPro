@@ -35,93 +35,75 @@ HalfSize sizeOf(const VehicleInfo *info) {
     }
 }
 
-bool findVehicle(const Entity &vehicle, ScreenBox &box) {
-    const HalfSize size = sizeOf(infoOf(static_cast<VehicleModel>(vehicle.model())));
-    const Vec3 place = objectPosition(vehicle.object());
-    const Vec3 forward = vehicle.forward() * size.length;
-    const Vec3 right = vehicle.right() * size.width;
-    const Vec3 up = {.z = size.height};
-    const Vec3 corners[] = {forward + right, forward - right, right - forward, Vec3{} - forward - right};
-    for (const Vec3 &corner : corners) {
-        if (!box.include(place + corner + up) || !box.include(place + corner - up)) {
-            return false;
-        }
-    }
-    return true;
+/* Whether a size of a model can be right: some have none, and some are as large as a street. */
+bool isUsual(const Bounds &bounds) {
+    constexpr float smallest = 0.05F; /* metres */
+    constexpr float largest = 60.0F;
+    const Vec3 size = bounds.max - bounds.min;
+    return bounds && size.length() < largest && size.length() > smallest;
 }
 
-bool findPerson(const Entity &person, ScreenBox &box) {
-    constexpr float toHead = 0.9F; /* metres from the middle */
-    constexpr float toFeet = 1.0F;
-    constexpr float width = 0.45F; /* of the height */
-    const Vec3 place = objectPosition(person.object());
-    if (!box.include(place + Vec3{.z = toHead}) || !box.include(place - Vec3{.z = toFeet})) {
-        return false;
-    }
-    const float half = (box.bottom - box.top) * width * 0.5F * stageHeight / stageWidth;
-    box.left -= half;
-    box.right += half;
-    return true;
-}
-
-bool findObject(const Entity &object, ScreenBox &box) {
-    const Bounds bounds = propBounds(object);
-    const Vec3 place = objectPosition(object.object());
-    const Vec3 right = object.right();
-    const Vec3 forward = object.forward();
-    const Vec3 up = upOf(object);
-    constexpr uint32_t corners = 8;
-    for (uint32_t corner = 0; corner < corners; corner++) {
-        const float x = (corner & 1U) != 0 ? bounds.max.x : bounds.min.x;
-        const float y = (corner & 2U) != 0 ? bounds.max.y : bounds.min.y;
-        const float z = (corner & 4U) != 0 ? bounds.max.z : bounds.min.z;
-        if (!box.include(place + (right * x) + (forward * y) + (up * z))) {
-            return false;
-        }
-    }
-    return static_cast<bool>(bounds);
-}
-
-/* A small box in its middle, for one that is too near to see all of it. */
-bool findMiddle(const Entity &object, ScreenBox &box) {
-    constexpr float half = 30.0F; /* on the stage */
-    if (!box.include(objectPosition(object.object()))) {
-        return false;
-    }
-    box.left -= half / stageWidth;
-    box.right += half / stageWidth;
-    box.top -= half / stageHeight;
-    box.bottom += half / stageHeight;
-    return true;
+Bounds around(const Vec3 &half) {
+    return {.min = Vec3{} - half, .max = half};
 }
 
 } // namespace
 
-Vec3 upOf(const Entity &entity) {
-    const Vec3 right = entity.right();
-    const Vec3 forward = entity.forward();
-    return {
-        .x = (right.y * forward.z) - (right.z * forward.y),
-        .y = (right.z * forward.x) - (right.x * forward.z),
-        .z = (right.x * forward.y) - (right.y * forward.x),
+Pose Pose::of(uintptr_t object) {
+    Pose pose = {
+        .place = objectPosition(object),
+        .right = memory::read<Vec3>(object + values::entityRight.get()),
+        .forward = memory::read<Vec3>(object + values::entityForward.get()),
     };
+    pose.up = crossOf(pose.right, pose.forward);
+    return pose;
 }
 
-bool findBox(const Entity &entity, ScreenBox &box) {
-    switch (entity.kind()) {
-    case EntityKind::Vehicle:
-        return findVehicle(entity, box);
-    case EntityKind::Person:
-        return findPerson(entity, box);
-    default:
-        return findObject(entity, box);
+Bounds boundsOf(const Entity &entity) {
+    const Bounds bounds = propBounds(entity);
+    if (isUsual(bounds)) {
+        return bounds;
     }
+    if (entity.kind() == EntityKind::Vehicle) {
+        const HalfSize half = sizeOf(infoOf(static_cast<VehicleModel>(entity.model())));
+        return around({.x = half.width, .y = half.length, .z = half.height});
+    }
+    return around({.x = 0.3F, .y = 0.5F, .z = 0.4F});
 }
 
-bool findOnScreen(const Entity &entity, ScreenBox &box) {
-    if (findBox(entity, box)) {
-        return true;
+bool findBox(const Lens &lens, const Pose &pose, const Bounds &bounds, ScreenBox &box) {
+    constexpr uint32_t corners = 8;
+    for (uint32_t corner = 0; corner < corners; corner++) {
+        const Vec3 local = {
+            .x = (corner & 1U) != 0 ? bounds.max.x : bounds.min.x,
+            .y = (corner & 2U) != 0 ? bounds.max.y : bounds.min.y,
+            .z = (corner & 4U) != 0 ? bounds.max.z : bounds.min.z,
+        };
+        ScreenPoint point;
+        if (!lens.find(pose.toWorld(local), point)) {
+            return false;
+        }
+        box.include(point);
     }
-    box = {};
-    return findMiddle(entity, box);
+    return true;
+}
+
+bool findPersonBox(const Lens &lens, const Vec3 &place, bool lies, ScreenBox &box) {
+    constexpr float toHead = 0.9F; /* metres from the middle */
+    constexpr float toFeet = 1.0F;
+    constexpr float width = 0.45F;    /* of the height */
+    constexpr float lyingWidth = 3.0F;
+    constexpr float lying = 0.3F; /* metres from the middle */
+    ScreenPoint top;
+    ScreenPoint bottom;
+    if (!lens.find(place + Vec3{.z = lies ? lying : toHead}, top) ||
+        !lens.find(place - Vec3{.z = lies ? lying : toFeet}, bottom)) {
+        return false;
+    }
+    box.include(top);
+    box.include(bottom);
+    const float half = (box.bottom - box.top) * (lies ? lyingWidth : width) * 0.5F * stageHeight / stageWidth;
+    box.left -= half;
+    box.right += half;
+    return true;
 }

@@ -10,14 +10,18 @@ ifeq ($(wildcard $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk),)
 endif
 include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
 
-SRC      := $(wildcard base/loader/src/*.cpp) base/core/src/text.cpp
+# The player for songs from files and its decoders stay in the project, with their tests, but not in the payload: on newer
+# systems the loader cannot write sound to a running game, so nothing calls them. To use them again, take them out of here.
+UNUSED   := $(addprefix base/loader/src/,song.cpp music_player.cpp mp3_decoder.cpp flac_decoder.cpp vorbis_decoder.cpp)
+SRC      := $(filter-out $(UNUSED),$(wildcard base/loader/src/*.cpp)) base/core/src/text.cpp
 CXXFLAGS := -std=c++20 -fno-exceptions -fno-rtti -Wall -Wextra -Wno-missing-field-initializers -Werror -O2 \
             -Ibase/loader/include -Ibase/core/include -Ibase/include -I$(GENERATED) -isystem base/third_party
 
-# A release has neither debug information nor the folders of whoever built it.
+# A release has neither debug information, names of its own functions nor the folders of whoever built it. What an ELF loader
+# reads stays: the program headers and all that the dynamic section leads to.
 ifeq ($(RELEASE),1)
 CXXFLAGS += "-ffile-prefix-map=$(CURDIR)/="
-LINKFLAGS := -Wl,--strip-debug
+LINKFLAGS := -Wl,--strip-all
 else
 CXXFLAGS += -g
 endif

@@ -66,7 +66,6 @@ void openAimbot() {
     test::put(menu::addresses::cameraShakes, &table);
     test::openMenu();
     CHECK(test::choose("Weapons"));
-    CHECK(test::choose("Aimbot and recoil"));
 }
 
 } // namespace

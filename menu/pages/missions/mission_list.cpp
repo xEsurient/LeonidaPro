@@ -56,6 +56,29 @@ struct CatalogueEntry {
     uint32_t summary;
 };
 
+/* What must be there before the game lets it start. */
+struct Condition {
+    uintptr_t kind; /* the table with its functions */
+    uint32_t unknown;
+    int32_t fromHour;
+    int32_t untilHour;
+};
+
+struct WhoCondition {
+    uintptr_t kind;
+    uint64_t unknown;
+    uint32_t count;
+    uintptr_t list;
+};
+
+static_assert(offsetof(Condition, fromHour) == 0xc, "a condition must match the game");
+static_assert(offsetof(WhoCondition, list) == 0x18, "a condition must match the game");
+
+struct Character {
+    uint32_t name;
+    uint32_t use; /* 1: must be the one that is played */
+};
+
 using Records = GameTable<RecordSlot>;
 using Scripts = GameTable<ScriptSlot>;
 using ScriptsOn = GameTable<OnSlot>;
@@ -63,7 +86,7 @@ using ScriptsReady = GameTable<ReadySlot>;
 
 constexpr uint32_t flagOpen = 1U << 0U;
 constexpr uint32_t flagHeldBack = 1U << 2U;
-constexpr uint32_t flagDone = 1U << 7U;
+constexpr uint32_t flagDone = missionDoneBit;
 constexpr uint32_t flagSeen = 1U << 8U;
 
 constexpr uint32_t storyKind = 0xbd255b9f;
@@ -292,6 +315,59 @@ MissionPart readAgain(const MissionPart &part) {
     const ScriptLock lock;
     update(now);
     return now;
+}
+
+void visitRecords(void (*visit)(const RecordState &record, void *context), void *context) {
+    const ScriptLock lock;
+    Records(menu::addresses::missionRecords).forEach([&](const RecordSlot &record) {
+        visit({.part = {.record = record.key, .flags = record.flags, .isKnown = true},
+               .isMission = contains(storyKinds, kindOf(record))},
+              context);
+    });
+}
+
+void MissionNeeds::write(TextWriter &out) const {
+    if (character) {
+        out.append(character, hasHours() ? ", " : "");
+    }
+    if (hasHours()) {
+        out.append("from ", fromHour, " to ", untilHour, " o'clock");
+    }
+}
+
+MissionNeeds needsOf(const MissionPart &part) {
+    constexpr uintptr_t listField = 0x80;
+    constexpr uintptr_t countField = 0x88;
+    constexpr uint32_t most = 32;
+    constexpr int32_t hoursInDay = 24;
+    constexpr uint32_t jason = 0x257e5bac;
+    constexpr uint32_t lucia = 0x2fe5af54;
+    MissionNeeds needs;
+    if (part.script == 0 || !menu::addresses::missionWhoClass.isKnown() ||
+        !menu::addresses::missionHoursClass.isKnown()) {
+        return needs;
+    }
+    const ScriptLock lock;
+    const uintptr_t script = Scripts(menu::addresses::missionScripts).find(part.script).script;
+    const uintptr_t list = memory::readPointer(script + listField);
+    const uint32_t count = script != 0 && list != 0 ? memory::read<uint16_t>(script + countField) : 0;
+    for (uint32_t i = 0; i < count && i < most; i++) {
+        const uintptr_t at = memory::readPointer(list + (i * sizeof(uintptr_t)));
+        const auto condition = memory::read<Condition>(at);
+        if (condition.kind == menu::addresses::missionWhoClass.get()) {
+            const auto who = memory::read<WhoCondition>(at);
+            const auto only = memory::read<Character>(who.list);
+            if (who.count == 1 && only.use == 1 && (only.name == jason || only.name == lucia)) {
+                needs.character = only.name == jason ? "Jason" : "Lucia";
+            }
+        } else if (condition.kind == menu::addresses::missionHoursClass.get() && condition.fromHour >= 0 &&
+                   condition.fromHour <= hoursInDay && condition.untilHour >= 0 &&
+                   condition.untilHour <= hoursInDay) {
+            needs.fromHour = condition.fromHour;
+            needs.untilHour = condition.untilHour;
+        }
+    }
+    return needs;
 }
 
 bool findStart(const MissionPart &part, Vec3 &out) {

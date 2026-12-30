@@ -10,11 +10,13 @@
 
 #include "core/install_box.hpp"
 #include "ol/install.hpp"
+#include "ol_loader/sha256.hpp"
 #include "ol_loader/web.hpp"
 
 /*
  * Gets a newer version of the menu from the releases of the repository, and hands it to the ELF loader of the console,
- * as the player does from a computer. The new version then takes the place of this one by itself, see handover.hpp.
+ * as the player does from a computer. The new version then takes the place of this one by itself, see handover.hpp. What
+ * the next start of the console uses is not touched here, see store.hpp.
  *
  * The checksum comes the same way as the file, so it finds a broken download, but not somebody between the console and
  * GitHub who changes both. So both only count from a server that proved to be GitHub, and there is no way around that.
@@ -35,6 +37,9 @@ struct Release {
 /* Whether a server may send us there for a file: to the same repository, or to where GitHub keeps its files. */
 bool mayGoTo(std::string_view address, std::string_view releases);
 
+/* What is wrong with a file that should be a program for this console, or nullptr. */
+const char *findElfProblem(std::span<const uint8_t> file);
+
 /* What is wrong with a file that should be this version of the menu, or nullptr. */
 const char *findPayloadProblem(std::span<const uint8_t> file, std::string_view version);
 
@@ -46,6 +51,15 @@ struct Download {
     uint32_t refusal = 0; /* as in WebFile */
 };
 
+/* The SHA-256 of a release, without the file itself. */
+struct ReleaseChecksum {
+    InstallStage stage = InstallStage::None; /* Starting when it is known */
+    std::optional<Checksum> value;
+    const char *problem = nullptr;
+    int32_t error = 0;
+    uint32_t refusal = 0;
+};
+
 struct DownloadLimits {
     size_t most = size_t{16} * 1024 * 1024; /* a release has less than 4 MB */
     std::chrono::seconds patience{180};
@@ -53,6 +67,10 @@ struct DownloadLimits {
 
 Download downloadRelease(const WebLibrary &web, const char *releases, const Release &release,
                          const DownloadLimits &limits = {}, std::atomic<int32_t> *percent = nullptr);
+
+/* Only its checksum, from a server that proved to be GitHub. Takes some seconds. */
+ReleaseChecksum getChecksum(const WebLibrary &web, const char *releases, const Release &release,
+                            const DownloadLimits &limits = {});
 
 /* Where the ELF loader of the console takes payloads. */
 inline constexpr uint16_t elfLoaderPort = 9021;
@@ -90,6 +108,7 @@ class Installer {
     struct Setup {
         int32_t own;          /* the version that runs */
         const char *releases; /* version::releaseUrl */
+        bool isRelease = true; /* or a test build, for which the release with the same version is something new */
         bool (*open)(WebLibrary &web, bool forReleases) = openWeb;
         uint16_t port = elfLoaderPort;
         DownloadLimits limits;

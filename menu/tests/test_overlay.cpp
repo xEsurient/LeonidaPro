@@ -32,7 +32,7 @@ TEST(oneSwitchHidesAllOfItAndKeepsTheChoices) {
     framesOf(16'667, 40);
     CHECK(test::shows(" FPS<"));
     test::openMenu();
-    CHECK(test::choose("Display and sound"));
+    CHECK(test::choose("Display"));
     CHECK(test::choose("Overlay"));
     CHECK(test::choose("Show the overlay"));
     framesOf(16'667, 40);
@@ -108,7 +108,7 @@ TEST(showsTheTemperatures) {
     CHECK(test::shows("#5CE07A\">60 \u00b0C</font>"));
     CHECK(test::shows("#B4B4B4\">--</font>"));
     test::openMenu();
-    CHECK(test::choose("Display and sound"));
+    CHECK(test::choose("Display"));
     CHECK(test::choose("Overlay"));
     CHECK(test::choose("Temperature unit"));
     test::game.cpuTemperature = 95;
