@@ -184,3 +184,15 @@ TEST(plateIsOnlyShownWhereItsTextCannotBeKept) {
     CHECK(writePlate(Player::current().lastVehicle(), "VICE"));
     CHECK_EQUAL(kept(), "A55  GRL");
 }
+
+TEST(aPendingPlateEditDoesNotChangeAnotherSave) {
+    openPlate();
+    CHECK(test::choose("Write my own"));
+    test::game.loading = 1;
+    test::frame();
+    test::game.loading = 0;
+    test::frames(45);
+    fake::Keyboard::confirm("VICE");
+    CHECK_EQUAL(shownOn(0), "A55__GRL");
+    CHECK_EQUAL(shownOn(1), "A55__GRL");
+}

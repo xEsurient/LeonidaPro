@@ -107,10 +107,10 @@ void finish(bool worked, const char *done) {
 Task settling; /* the relationship */
 
 bool changeBond(int32_t value) {
+    settling.cancel();
     if (!fitness::changeRelationship(value)) {
         return fitness::setRelationship(value);
     }
-    settling.cancel();
     const bool wasOn = isMissionOn();
     settling = Scheduler::later({.frames = 10}, [value, wasOn] {
         if (wasOn || !isMissionOn()) { /* one that began since then is left alone */
@@ -228,13 +228,17 @@ void writeProfile(TextWriter &out) {
                                               : profileNames[static_cast<int32_t>(now)]);
 }
 
-Task profileCheck; /* runs while the game may still be changing one */
+Task profileChecks[fitness::people]; /* runs while the game may still be changing one */
+
+Task profileMessages[fitness::people];
 
 /* After some seconds, as this would take the place of what the game says itself. */
 void sayProfile(Who who, Profile profile) {
-    static Task saying;
-    saying.cancel();
+    Task &saying = profileMessages[static_cast<int32_t>(who)];
     saying = Scheduler::later({.seconds = 4.0F}, [who, profile] {
+        if (fitness::profileOf(who) != profile) {
+            return;
+        }
         char text[96];
         TextWriter(text).append(personNames[static_cast<int32_t>(who)], " now has the criminal profile ",
                                 profileNames[static_cast<int32_t>(profile)], ".");
@@ -245,15 +249,22 @@ void sayProfile(Who who, Profile profile) {
 /* In the way of the game first, so that it shows it. What it did not do is written instead. */
 bool putProfile(Who who, Profile wanted) {
     constexpr int32_t patience = 15; /* frames */
+    const auto index = static_cast<int32_t>(who);
+    Task &profileCheck = profileChecks[index];
     profileCheck.cancel();
+    profileMessages[index].cancel();
     if (!fitness::changeProfile(who, wanted)) {
         return fitness::setProfile(who, wanted);
     }
     profileCheck = Scheduler::later({.frames = patience}, [who, wanted] {
-        const bool isDone = fitness::profileOf(who) == wanted;
-        log(isDone ? "criminal profile: the game changed it" : "criminal profile: the game did not change it, so written");
-        if (!isDone) {
-            fitness::setProfile(who, wanted);
+        if (fitness::profileOf(who) != wanted &&
+            (!fitness::setProfile(who, wanted) || fitness::profileOf(who) != wanted)) {
+            log("criminal profile: the change failed");
+            finish(false, "");
+            return;
+        }
+        if (keepsProfile) {
+            keptProfiles[static_cast<int32_t>(who)] = static_cast<uint32_t>(wanted) + 1;
         }
         look();
         sayProfile(who, wanted);
@@ -271,10 +282,10 @@ void applyProfile() {
         return;
     }
     const bool worked = putProfile(chosen(), static_cast<Profile>(wanted));
-    if (worked && keepsProfile) {
+    if (worked && !profileChecks[person] && keepsProfile) {
         keptProfiles[person] = static_cast<uint32_t>(wanted) + 1;
     }
-    if (worked && profileCheck) {
+    if (worked && profileChecks[person]) {
         look(); /* the game may say it itself, and else the menu does later */
     } else {
         finish(worked, "Criminal profile changed.");
@@ -289,10 +300,10 @@ void changeKeptProfiles() {
 
 /* Only ever makes it better: what the player earns stays. */
 void holdProfiles() {
-    if (profileCheck) {
-        return;
-    }
     for (const Who who : everyone) {
+        if (profileChecks[static_cast<int32_t>(who)]) {
+            continue;
+        }
         uint32_t &kept = keptProfiles[static_cast<int32_t>(who)];
         const Profile now = fitness::profileOf(who);
         if (now == Profile::Unknown) {
@@ -543,7 +554,10 @@ constexpr Events events = {
     .playEnded =
         [] {
             settling.cancel();
-            profileCheck.cancel();
+            for (int32_t i = 0; i < fitness::people; i++) {
+                profileChecks[i].cancel();
+                profileMessages[i].cancel();
+            }
             forgetSave();
         },
 };

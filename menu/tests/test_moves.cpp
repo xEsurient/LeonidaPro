@@ -72,6 +72,59 @@ TEST(dashesWithTheOtherButton) {
     CHECK(!movesInTheAir(buttons::square, buttons::square));
 }
 
+namespace {
+
+void startDash() {
+    begin("moves_air_dash=1\n");
+    test::press(buttons::cross);
+    isJumping = true;
+    test::frames(2);
+    test::press(buttons::square);
+    test::frame();
+    CHECK(Move::count > 0);
+    Move::count = 0;
+}
+
+} // namespace
+
+TEST(anAirDashStopsAtTheGround) {
+    startDash();
+    isJumping = false;
+    test::frames(3);
+    CHECK_EQUAL(Move::count, 0);
+}
+
+TEST(anAirDashDoesNotResumeAfterLoading) {
+    startDash();
+    test::game.loading = 1;
+    test::frames(2);
+    test::game.loading = 0;
+    test::frames(60);
+    CHECK(isInPlay());
+    CHECK_EQUAL(Move::count, 0);
+}
+
+TEST(aGlideNeedsANewFallAfterLoading) {
+    using Push = test::Recorded<natives::entitySetVelocity>;
+    begin("moves_wingsuit=1\n");
+    Push::use();
+    static Vec3 speed;
+    speed = {.z = -10.0F};
+    test::put(
+        natives::entityVelocity, +[](NativeContext *context) { std::memcpy(context->result, &speed, sizeof speed); });
+    isJumping = true;
+    test::frame();
+    CHECK(Push::count > 0);
+    test::game.loading = 1;
+    test::frames(2);
+    test::game.loading = 0;
+    speed = {};
+    Push::count = 0;
+    test::frames(60);
+    CHECK(isInPlay());
+    CHECK_EQUAL(Push::count, 0);
+}
+
 TEST(theGameDoesNotSeeTheFlyingButtons) {
     constexpr uint32_t flying = buttons::l2 | buttons::r2 | buttons::r1;
     begin("");
@@ -257,4 +310,21 @@ TEST(aHighJumpDoesNotGoOnAfterADrive) {
     const float before = place.z;
     test::frames(10);
     CHECK_EQUAL(place.z, before);
+}
+
+TEST(freeFlightDoesNotMoveANewSaveToTheOldPosition) {
+    begin("");
+    test::openMenu();
+    CHECK(test::choose("Player"));
+    CHECK(test::choose("Moves"));
+    CHECK(test::choose("Fly through walls"));
+    test::press(test::openCombo);
+    test::frames(20);
+    CHECK(Move::count > 0);
+    test::game.loading = 1;
+    test::frame();
+    const auto before = Move::count;
+    test::game.loading = 0;
+    test::frames(60);
+    CHECK_EQUAL(Move::count, before);
 }

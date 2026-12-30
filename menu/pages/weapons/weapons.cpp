@@ -53,7 +53,8 @@ void give(const WeaponInfo &info) {
         showHelp("The game refused it. There may be no room for it.");
         return;
     }
-    Scheduler::later({.seconds = 0.5F}, [weapon = info.weapon] { Player::current().inventory().equip(weapon); });
+    Scheduler::later({.seconds = 0.5F, .cancelOnLoad = true},
+                     [weapon = info.weapon] { Player::current().inventory().equip(weapon); });
 }
 
 /* One weapon at a time, so that the game keeps up. */

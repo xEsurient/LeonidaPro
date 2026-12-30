@@ -85,7 +85,7 @@ On any other version the menu stops without writing to the game. Options that yo
 | **Money** | Cash and bank |
 | **Weapons** | All weapons and special versions, endless ammo, aimbot and recoil, shooting range medals |
 | **Items** | Any item, a stash bag, or items on the ground to pick up |
-| **Vehicles** | Get any vehicle, search by make, fly a UFO, let it drive to your waypoint, parts and paint, stance and wheels, your own license plate, handling and drift mode, doors and lights, a garage with 100 slots and names, boost, endless fuel |
+| **Vehicles** | Get any vehicle, search by make, fly a UFO, let it drive to your waypoint, parts and paint, stance and wheels, your own license plate, handling and drift mode, doors and lights, a garage with 100 slots, your own names, favourites and saved handling, boost, endless fuel |
 | **Unlock collectibles** | One at a time, a whole list, or all of them |
 | **Missions** | Every mission with its state; go to its start or mark it on the map. Also the animals that Bret wants, and the cars for Moses, Randy and Wyman |
 | **People** | Bodyguards, on the map in the colour you like and in their own cars behind you, and people and animals |

@@ -1,4 +1,8 @@
 #include "core/watcher.hpp"
+#include "core/boarding.hpp"
+#include "core/spawn.hpp"
+#include "core/tasks.hpp"
+#include "core/teleport.hpp"
 
 #include "ol/feature.hpp"
 #include "ol/game.hpp"
@@ -108,7 +112,15 @@ void noticePlay() {
     noticeVehicle({});
     noticeWeapon(Weapon::None);
     noticeStars(0);
+    /* Nothing queued for the old world may claim a new entity or move the new player. */
+    resetBoarding();
+    cancelTeleportForLoad();
+    stopVehicleSpawning();
+    stopPersonSpawning();
+    stopPropSpawning();
+    forgetMade();
     tell<&Events::playEnded>();
+    cancelPlayTasks();
 }
 
 void noticeMenu() {

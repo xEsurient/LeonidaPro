@@ -1,6 +1,7 @@
 #include "vehicle/handling.hpp"
 
 #include "common/common.hpp"
+#include "common/fixed_list.hpp"
 
 using namespace ol;
 
@@ -203,31 +204,70 @@ ChangedNumber numbers[values] = {
 };
 SpeedCap speedCap;
 
+struct CarTune {
+    Vehicle car;
+    HandlingPreset preset;
+};
+
+FixedList<CarTune, 100> tunes;
+const HandlingPreset *activeTune;
+int32_t effectiveSpeed;
+
+const HandlingPreset *tuneFor(const Vehicle &vehicle) {
+    for (const CarTune &entry : tunes) {
+        if (entry.car == vehicle) {
+            return &entry.preset;
+        }
+    }
+    return nullptr;
+}
+
+void forgetTune(const Vehicle &vehicle) {
+    activeTune = nullptr;
+    for (int32_t i = 0; i < tunes.size(); i++) {
+        if (tunes[i].car == vehicle) {
+            tunes.remove(i);
+            return;
+        }
+    }
+}
+
+void forgetTunes() {
+    activeTune = nullptr;
+    tunes.clear();
+}
+
 bool isTopSpeedChanged;
 int32_t appliedSpeed;
 EntitySwitch topSpeedSwitch(isTopSpeedChanged, [](const Entity &vehicle, bool on) {
-    menu::natives::vehicleTopSpeed.call(vehicle, on ? static_cast<float>(topSpeed - normalPercent) : 0.0F);
+    menu::natives::vehicleTopSpeed.call(vehicle, on ? static_cast<float>(effectiveSpeed - normalPercent) : 0.0F);
 });
 
 int32_t wantedPercent(HandlingValue value) {
     constexpr int32_t driftGrip = 60;
     constexpr int32_t driftSlideGrip = 40;
-    if (driftMode && value == HandlingValue::Grip) {
+    const bool drift = activeTune ? (activeTune->data[0] & 2U) != 0 : driftMode;
+    if (drift && value == HandlingValue::Grip) {
         return driftGrip;
     }
-    if (driftMode && value == HandlingValue::SlideGrip) {
+    if (drift && value == HandlingValue::SlideGrip) {
         return driftSlideGrip;
+    }
+    if (activeTune) {
+        return (activeTune->data[0] & 1U) ? static_cast<int32_t>(activeTune->data[1 + static_cast<int32_t>(value)])
+                                          : normalPercent;
     }
     return isOn ? percents[static_cast<int32_t>(value)] : normalPercent;
 }
 
 /* For no vehicle this puts back what was changed. */
 void updateTopSpeed(const Vehicle &vehicle) {
-    isTopSpeedChanged = isOn && topSpeed != normalPercent;
-    if (isTopSpeedChanged && appliedSpeed != topSpeed) {
+    effectiveSpeed = activeTune ? static_cast<int32_t>(activeTune->data[values + 1]) : topSpeed;
+    isTopSpeedChanged = (activeTune ? (activeTune->data[0] & 1U) != 0 : isOn) && effectiveSpeed != normalPercent;
+    if (isTopSpeedChanged && appliedSpeed != effectiveSpeed) {
         topSpeedSwitch.update({}); /* so that the new one does not have to wait */
     }
-    appliedSpeed = topSpeed;
+    appliedSpeed = effectiveSpeed;
     topSpeedSwitch.update(vehicle);
 }
 
@@ -247,6 +287,7 @@ void frame() {
         putAllBack();
         last = vehicle;
     }
+    activeTune = vehicle ? tuneFor(vehicle) : nullptr;
     if (!vehicle) {
         return;
     }
@@ -257,14 +298,17 @@ void frame() {
     for (int32_t i = 0; i < values; i++) {
         numbers[i].set(vehicle, wantedPercent(static_cast<HandlingValue>(i)));
     }
-    if (noSpeedCap) {
+    if (activeTune ? (activeTune->data[0] & 4U) != 0 : noSpeedCap) {
         speedCap.lift(vehicle);
     } else {
         speedCap.putBack();
     }
 }
 
-constexpr Events events = {.playEnded = putAllBack};
+constexpr Events events = {.playEnded = [] {
+    putAllBack();
+    forgetTunes();
+}};
 
 /* A few vehicles do not have what a row changes. */
 void tellIfNothing(const bool &on) {
@@ -317,6 +361,9 @@ constexpr auto allNeeds = listOf<wheelNeeds, menu::addresses::handlingEngine, me
 constexpr const OffsetId *numberNeeds = needs<allNeeds>;
 
 constexpr Item items[] = {
+    Info("Handling in use", [](TextWriter &out) { out.append(activeTune ? "Garage preset" : "My settings"); }),
+    Action("Use my handling settings", [] { forgetTune(currentVehicle()); })
+        .about("Uses the controls below for this car. Its saved preset stays in the garage."),
     Toggle("Drift mode", driftMode)
         .onChange([] { tellIfNothing(driftMode); })
         .needs(needs<wheelNeeds>)
@@ -335,7 +382,9 @@ constexpr Item items[] = {
     Number("Top speed", topSpeed, speedRange, "%").needs(needs<menu::natives::vehicleTopSpeed>),
     Number("Brakes", brakes, strongRange, "%").needs(numberNeeds),
     Number("Handbrake", handbrake, strongRange, "%").needs(numberNeeds),
-    Number("Grip", grip, gripRange, "%").needs(numberNeeds).about("How well the tyres hold the road. Drift mode goes before it."),
+    Number("Grip", grip, gripRange, "%")
+        .needs(numberNeeds)
+        .about("How well the tyres hold the road. Drift mode goes before it."),
     Number("Grip while it slides", slideGrip, gripRange, "%").needs(numberNeeds).about("Low is good for drifting."),
     Number("Steering", steering, steeringRange, "%").needs(numberNeeds).about("How far the front wheels turn."),
     Number("Weight", mass, massRange, "%").needs(numberNeeds).about("A heavy one pushes others away more easily."),
@@ -344,13 +393,47 @@ constexpr Item items[] = {
 
 } // namespace
 
+HandlingPreset captureHandling(const Vehicle &vehicle) {
+    if (const auto *preset = tuneFor(vehicle)) {
+        return *preset;
+    }
+    HandlingPreset preset;
+    preset.data[0] = 8U | (isOn ? 1U : 0U) | (driftMode ? 2U : 0U) | (noSpeedCap ? 4U : 0U);
+    for (int32_t i = 0; i < count(percents); i++) {
+        preset.data[i + 1] = static_cast<uint32_t>(percents[i]);
+    }
+    preset.data[count(percents) + 1] = static_cast<uint32_t>(topSpeed);
+    return preset;
+}
+
+void useHandling(const Vehicle &vehicle, const HandlingPreset &preset) {
+    constexpr IntRange ranges[] = {strongRange, strongRange, strongRange,   gripRange,
+                                   gripRange,   massRange,   steeringRange, speedRange};
+    static_assert(count(ranges) == count(percents) + 1);
+    forgetTune(vehicle);
+    if (preset.data[0] <= 8 || preset.data[0] > 15) { /* with nothing changed, the settings of the page count */
+        return;
+    }
+    for (int32_t i = 0; i < count(ranges); i++) {
+        const auto number = static_cast<int32_t>(preset.data[i + 1]);
+        if (number < ranges[i].min || number > ranges[i].max) {
+            return;
+        }
+    }
+    if (tunes.isFull()) {
+        tunes.remove(0);
+    }
+    tunes.add({vehicle, preset});
+}
+
 void stopHandling() {
+    forgetTunes();
     isOn = false;
     driftMode = false;
     noSpeedCap = false;
     putAllBack();
 }
 
-const Feature handlingFeature = {.settings = settings, .frame = frame, .events = &events};
+const Feature handlingFeature = {.settings = settings, .init = forgetTunes, .frame = frame, .events = &events};
 
 const Page handlingPage = {.title = "Handling and drift", .items = items};

@@ -230,3 +230,16 @@ TEST(everythingOffAlsoEndsTheAlarmAndTheLights) {
     test::frames(40);
     CHECK_EQUAL(StartAlarm::count, alarms);
 }
+
+TEST(anotherSaveDoesNotInheritThePreviousRoute) {
+    begin();
+    go();
+    test::game.loading = 1;
+    test::frame();
+    FakeTraffic::places[0] = {.x = 990.0F};
+    test::game.loading = 0;
+    test::frames(80);
+    CHECK_EQUAL(ClearTasks::count, 0);
+    CHECK_EQUAL(ForgetOrders::count, 0);
+    CHECK(FakeTraffic::speeds[0].x == 20.0F);
+}

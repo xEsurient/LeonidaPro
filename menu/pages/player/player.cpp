@@ -48,7 +48,8 @@ uint32_t bracedAt; /* the frame, while it lasts */
 bool isSteady;     /* for one of the two reasons */
 /* Not the flag 0x419 for the same: with it on, the focus went to 0. */
 EntitySwitch upright(isSteady, [](const Entity &entity, bool on) { menu::natives::pedCanRagdoll.call(entity, !on); });
-EntitySwitch breath(endlessBreath, [](const Entity &entity, bool on) {
+bool hasAir;
+EntitySwitch breath(hasAir, [](const Entity &entity, bool on) {
     constexpr float long_ = 100000.0F; /* seconds */
     constexpr float normal = -1.0F;
     menu::natives::pedMaxBreath.call(entity, on ? long_ : normal);
@@ -203,6 +204,8 @@ void frame() {
     const bool hasController = !isFlyingCamera();
     if (hasController) {
         flight.update();
+    } else {
+        flight.stop();
     }
     if (hasController && !fliesFree && isOnFoot && player.isAlive()) {
         jumpAndRun(player);
@@ -216,6 +219,7 @@ void frame() {
     isBraced = isBraced && pacedFrames() - bracedAt < bracedFrames;
     isSteady = staysUpright || isBraced;
     upright.update(player);
+    hasAir = endlessBreath || sinks;
     breath.update(player);
     updateIgnored(player);
     if (isEvery(keepUpFrames) && player.isAlive()) {
@@ -325,12 +329,20 @@ void bracePlayer() {
     menu::natives::pedCanRagdoll.call(Player::current(), false);
 }
 
-const Feature playerFeature = {.settings = settings, .frame = frame};
+constexpr Events playerEvents = {.playEnded = [] {
+    flight.stop();
+    fliesFree = false;
+    isLanding = false;
+    isBraced = false;
+}};
+
+const Feature playerFeature = {.settings = settings, .frame = frame, .events = &playerEvents};
 
 const Page playerPage = {.title = "Player", .items = items};
 
 void stopFlying() {
     fliesFree = false;
+    flight.stop();
 }
 
 bool isFlying() {

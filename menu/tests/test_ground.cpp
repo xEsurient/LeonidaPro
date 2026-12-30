@@ -916,3 +916,38 @@ TEST(saysWhenThereIsNoMoneyToTake) {
     CHECK(test::choose("Take away"));
     CHECK(test::game.help.find("no money to take") != std::string::npos);
 }
+
+TEST(anotherSaveCannotPickUpThePreviousSavesItems) {
+    startWithItems();
+    ground::put(someItem, 5);
+    test::frames(30);
+    CHECK(world.isThere);
+    test::game.loading = 1;
+    test::frame();
+    world.player = world.object;
+    test::game.loading = 0;
+    test::frames(70);
+    CHECK_EQUAL(world.gives, 0);
+}
+
+TEST(clearingWhileAnItemLoadsCancelsThePickup) {
+    startWithItems();
+    ground::put(someItem, 5);
+    ground::clear();
+    test::frames(30);
+    world.player = world.object;
+    test::frames(20);
+    CHECK_EQUAL(world.gives, 0);
+}
+
+TEST(loadingCancelsADropBeforeTheWeaponChangesHands) {
+    start();
+    Has::result = 1;
+    dropWeapon(Weapon::Duke1922, 0);
+    test::game.loading = 1;
+    test::frame();
+    held = Weapon::Duke1922;
+    test::game.loading = 0;
+    test::frames(90);
+    CHECK_EQUAL(Drop::count, 0);
+}

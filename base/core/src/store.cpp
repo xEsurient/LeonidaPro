@@ -90,15 +90,20 @@ void writeLine(const Setting &setting, TextWriter &out) {
 }
 
 /* One line at a time, as there is no room for a second copy of the file. */
-uint64_t hashOfSettings() {
+uint64_t hashOfSettings(size_t *bytes = nullptr) {
+    size_t total = 0;
     static char line[mostInLine];
     uint64_t hash = 0xcbf29ce484222325;
-    eachSetting([&hash](const Setting &setting) {
+    eachSetting([&hash, &total](const Setting &setting) {
         TextWriter writer(line);
         writeLine(setting, writer);
+        total += writer.length();
         hash = hashOfText(line, writer.length(), hash);
         return true;
     });
+    if (bytes) {
+        *bytes = total;
+    }
     return hash;
 }
 
@@ -379,8 +384,8 @@ void loadSettings(const char *text, size_t length) {
     savedHash = hashOfSettings();
 }
 
-bool haveSettingsChanged() {
-    const uint64_t hash = hashOfSettings();
+bool haveSettingsChanged(size_t *bytes) {
+    const uint64_t hash = hashOfSettings(bytes);
     const bool isChanged = hash != savedHash;
     savedHash = hash;
     return isChanged;

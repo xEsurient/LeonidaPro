@@ -61,7 +61,7 @@ positions. The compiler says so when it is too much. Never use `[&]`: what it st
 
 - Tasks run on the game's script thread, just before the `frame` of all features. They may call natives.
 - Time only passes while the player is in control. A loading screen stops it, and the tasks go on afterwards. To drop a
-  task instead, cancel it in the event `playEnded`.
+  task instead, add `.cancelOnLoad = true` to the wait, or cancel it in the event `playEnded`.
 - What a task remembers may be gone when it runs. An `Entity` that is gone ignores what you do to it.
 - Loading the menu again forgets all tasks. Start one that should always run in a feature's `init`.
 - There is room for 32 tasks, for all features together. When it is full you get an empty task, and a line in the log.

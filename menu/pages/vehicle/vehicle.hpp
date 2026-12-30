@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ol/ol.hpp"
+#include "vehicle/handling.hpp"
 
 extern const ol::Page vehiclePage;
 extern const ol::Feature vehicleFeature;
@@ -23,4 +24,5 @@ uint32_t iconOf(ol::VehicleKind kind);
 
 /* Makes a vehicle in front of the player, some frames later. The parts are what it wears instead of its usual ones.
  * Without a look, the game picks one. */
-void spawnVehicle(ol::VehicleModel model, ol::List<const ol::VehiclePart> parts = {}, const ol::VehicleVariant &look = {});
+void spawnVehicle(ol::VehicleModel model, ol::List<const ol::VehiclePart> parts = {},
+                  const ol::VehicleVariant &look = {}, const HandlingPreset &preset = {});

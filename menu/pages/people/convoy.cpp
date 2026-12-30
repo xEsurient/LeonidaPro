@@ -209,6 +209,9 @@ FixedList<Car, mostCars> cars;
 bool isWaiting; /* for a new car */
 
 void appeared(const Vehicle &vehicle, VehicleResult /*result*/) {
+    if (!isWaiting) {
+        return;
+    }
     isWaiting = false;
     if (!vehicle) {
         hasConvoy = false;
@@ -271,6 +274,12 @@ void clean(const Vehicle &ofPlayer) {
 }
 
 } // namespace
+
+void forgetConvoy() {
+    trail.forget();
+    cars.clear();
+    isWaiting = false;
+}
 
 void changeConvoy() {
     trail.forget();

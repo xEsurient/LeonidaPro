@@ -73,4 +73,6 @@ void dropWeaponInHands() {
     dropWeapon(weapon, 0);
 }
 
-const Feature dropFeature = {.init = [] { falling = Weapon::None; }, .frame = update};
+constexpr Events dropEvents = {.playEnded = [] { falling = Weapon::None; }};
+
+const Feature dropFeature = {.init = dropEvents.playEnded, .frame = update, .events = &dropEvents};

@@ -376,3 +376,35 @@ TEST(handlingIsGrayWhenItsPlaceIsNotKnown) {
     test::press(test::openCombo);
     CHECK(test::game.saved.find("drift_mode=0\n") != std::string::npos);
 }
+
+TEST(garageHandlingOnlyChangesTheCarBeingDriven) {
+    start(allChanged);
+    drive(0);
+    const HandlingPreset saved = captureHandling(Player::current().vehicle());
+    walk();
+    start();
+    drive(0);
+    useHandling(Player::current().vehicle(), saved);
+    drive(0);
+    CHECK_EQUAL(models[0].engine.power, 800.0F);
+    drive(2);
+    checkNormal(models[0]);
+    checkNormal(models[1]);
+    HandlingPreset other = saved;
+    other.data[1] = 150;
+    useHandling(Player::current().vehicle(), other);
+    test::frames(25);
+    CHECK_EQUAL(models[1].engine.power, 600.0F);
+    drive(0);
+    CHECK_EQUAL(models[0].engine.power, 800.0F);
+    checkNormal(models[1]);
+    HandlingPreset unchanged = saved;
+    unchanged.data[0] = 8;
+    useHandling(Player::current().vehicle(), unchanged);
+    CHECK_EQUAL(captureHandling(Player::current().vehicle()).data[1], 100U); /* what the page has */
+    HandlingPreset invalid = saved;
+    invalid.data[1] = 99999;
+    useHandling(Player::current().vehicle(), invalid);
+    test::frames(25);
+    checkNormal(models[0]);
+}

@@ -97,3 +97,22 @@ TEST(bodyguardsStaySafeUntilEverythingIsOff) {
     CHECK(test::choose("Bodyguards"));
     CHECK(test::choose("Send all bodyguards away")); /* the next test has none */
 }
+
+TEST(aLoadForgetsOldBodyguardsAndCreatedEntities) {
+    begin("people_role=1\npeople_weapon=0\npeople_safe_guards=1\npeople_guards_on_map=0\n");
+    test::openMenu();
+    CHECK(test::choose("People"));
+    CHECK(test::choose("People and animals"));
+    CHECK(test::choose("Main Characters (2)"));
+    CHECK(test::choose("Lucia Caminos"));
+    test::frames(45);
+    CHECK(Invincible::count > 0);
+    CHECK_EQUAL(madeEntities().size(), 1);
+    test::game.loading = 1;
+    test::frame();
+    const int32_t before = Invincible::count;
+    test::game.loading = 0;
+    test::frames(100);
+    CHECK_EQUAL(Invincible::count, before);
+    CHECK_EQUAL(madeEntities().size(), 0);
+}

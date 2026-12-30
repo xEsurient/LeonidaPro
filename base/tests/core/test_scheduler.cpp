@@ -172,9 +172,13 @@ TEST(aLoadingScreenStopsTheTime) {
     start();
     Scheduler::later({.frames = 3}, countRun);
     Scheduler::later({.seconds = 0.5F}, countRun);
+    const Task local = Scheduler::later({.frames = 3, .cancelOnLoad = true}, countRun);
+    const Task repeat = Scheduler::every({.frames = 3, .cancelOnLoad = true}, countRun);
     slowFrames(1);
     test::game.loading = 1;
     slowFrames(50);
+    CHECK(!local);
+    CHECK(!repeat);
     CHECK_EQUAL(runs, 0);
     test::game.loading = 0;
     while (!isInPlay()) {

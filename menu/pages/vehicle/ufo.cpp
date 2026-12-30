@@ -290,7 +290,7 @@ void end() {
             left.putOnGround();
         }
         if (!isOwn) { /* not while they fly on in it */
-            Scheduler::later({.frames = timeToLeave}, [left] { left.remove(); });
+            Scheduler::later({.frames = timeToLeave, .cancelOnLoad = true}, [left] { left.remove(); });
         }
     } else if (!isOwn) {
         left.remove();
@@ -512,4 +512,18 @@ void stopUfo() {
     }
 }
 
-const Feature ufoFeature = {.settings = settings, .init = reset, .frame = frame, .isBusy = [] { return step != Step::None || hum.isOn(); }};
+constexpr Events ufoEvents = {.playEnded = [] {
+    for (SoundVolume &sounds : helicopterSounds) {
+        sounds.reset();
+    }
+    hum.setOn(false);
+    hover.stop();
+    if (step == Step::Flying) {
+        saucer.takeOff();
+    }
+    reset();
+}};
+
+const Feature ufoFeature = {.settings = settings, .init = reset, .frame = frame, .events = &ufoEvents, .isBusy = [] {
+                                return step != Step::None || hum.isOn();
+                            }};

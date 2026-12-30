@@ -26,6 +26,7 @@ class TaskWork;
 struct Wait {
     int32_t frames = 0;   /* 1 is the next frame, and so is 0 */
     float seconds = 0.0F; /* real ones, also in slow motion */
+    bool cancelOnLoad = false; /* for work that belongs to the current world */
 };
 
 /* Something that was started with the Scheduler. Keep it to cancel it, or let it go: the task runs anyway.

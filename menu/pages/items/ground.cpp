@@ -20,10 +20,17 @@ struct Lying {
 };
 
 FixedList<Lying, 8> lying;
+bool isCleared;
 Lying next; /* the one that still loads */
 Entity taken; /* the one the player is getting */
 
 void appeared(const Entity &prop) {
+    if (isCleared) {
+        if (prop) {
+            prop.remove();
+        }
+        return;
+    }
     if (!prop) {
         showHelp("It did not appear. Try again, or somewhere else.");
         log("ground: the object did not appear");
@@ -135,10 +142,12 @@ void put(ItemId item, int32_t amount) {
         showHelp("Wait for the last one to appear.");
         return;
     }
+    isCleared = false;
     next = {.item = item, .amount = amount};
 }
 
 void clear() {
+    isCleared = true;
     for (int32_t i = lying.size() - 1; i >= 0; i--) {
         if (lying[i].prop) {
             (void)lying[i].prop.remove();
@@ -148,8 +157,16 @@ void clear() {
 }
 
 /* The next save must not get what was on its way. */
-constexpr Events events = {.playEnded = giving::reset};
+void forgetItems() {
+    lying.clear();
+    next = {};
+    taken = {};
+    isCleared = false;
+    giving::reset();
+}
 
-const Feature feature = {.init = [] { lying.clear(); giving::reset(); }, .frame = update, .events = &events};
+constexpr Events events = {.playEnded = forgetItems};
+
+const Feature feature = {.init = forgetItems, .frame = update, .events = &events};
 
 } // namespace ground

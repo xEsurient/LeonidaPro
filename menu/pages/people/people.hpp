@@ -12,6 +12,7 @@ extern bool hasConvoy;
 extern int32_t convoyCar;
 extern const char *const convoyCarNames[];
 void changeConvoy();
+void forgetConvoy();
 bool isConvoyThere();
 void updateConvoy(ol::List<const ol::Person> guards);
 
@@ -20,6 +21,7 @@ extern bool showsGuards;
 extern int32_t guardColour;
 extern const char *const guardColours[];
 void recolourGuards();
+void forgetGuardMarks();
 bool isAnyGuardMarked();
 void updateGuardMarks(ol::List<const ol::Person> guards);
 

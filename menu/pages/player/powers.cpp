@@ -409,14 +409,6 @@ void updateForcefield() {
 
 /* --- Under water ------------------------------------------------------------------------------- */
 
-
-/* The page of the player has the same for endless breath; the game is told again now and then, so both can be on. */
-EntitySwitch breath(sinks, [](const Entity &entity, bool on) {
-    constexpr float longest = 100000.0F; /* seconds */
-    constexpr float normal = -1.0F;
-    menu::natives::pedMaxBreath.call(entity, on ? longest : normal);
-});
-
 /* Takes a swimmer down. The game sees them as on land from the start and not only at the bottom, as it does when they walk
  * in from the shore: then the camera goes under water with them. It ends where they come out of the water. */
 class Dive {
@@ -542,7 +534,6 @@ SoundLoop underWaterSound({.set = textKeyOf("underwater_sounds"), .sound = 0x88a
 
 void updateUnderWater(const Player &player) {
     const bool isDry = walksUnderWater || dive.isOn();
-    breath.update(player);
     dryPerson.update(player, isDry);
     cameraHelp.update(player);
     auto *const isCameraUnderWater = menu::addresses::cameraUnderWater.function<bool()>();

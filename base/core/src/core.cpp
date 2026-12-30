@@ -116,9 +116,16 @@ bool isTimeToSave() {
 }
 
 void saveSettings() {
-    if (haveSettingsChanged()) {
-        activeHost->shared->saveSettings(writeSettings);
+    size_t bytes = 0;
+    if (!haveSettingsChanged(&bytes)) {
+        return;
     }
+    if (bytes + 1 >= SharedBlock::settingsCapacity) {
+        log("[ol] settings too large, keeping the previous file");
+        showHelp("Settings too large. Changes not saved. Free some garage slots and close the menu again.");
+        return;
+    }
+    activeHost->shared->saveSettings(writeSettings);
 }
 
 /* Not part of startCore, which may run on the render thread. */
@@ -325,7 +332,12 @@ void runFrame() {
     forgetPages();
     readInput();
     updatePlay();
-    updateKeyboard();
+    if (isInPlay()) {
+        updateKeyboard();
+    } else {
+        resetKeyboard(); /* never apply an old keyboard result to the next player or vehicle */
+        waitsForRelease = false;
+    }
 
     /* The open menu takes over the controller, so it may only be open while it is on screen. */
     leaveWhenAsked(isInPlay() && isRenderReady());

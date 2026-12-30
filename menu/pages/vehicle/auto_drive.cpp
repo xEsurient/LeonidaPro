@@ -270,7 +270,9 @@ void stopAutoDrive() {
     drive.stop(nullptr);
 }
 
+constexpr Events driveEvents = {.playEnded = [] { drive = {}; }};
+
 const Feature autoDriveFeature = {
-    .settings = settings, .init = [] { drive = {}; }, .frame = [] { drive.update(); }};
+    .settings = settings, .init = driveEvents.playEnded, .frame = [] { drive.update(); }, .events = &driveEvents};
 
 const Page autoDrivePage = {.title = "Drive to the waypoint", .items = items};

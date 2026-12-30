@@ -838,3 +838,42 @@ TEST(standsInFrontOfArtOnAWall) {
     CHECK((placedAt() - target - Vec3{.x = 90.0F}).horizontalLength() < 20.1F);
     CHECK(__builtin_fabsf(placedAt().z - 6.0F) < 0.01F);
 }
+
+TEST(loadingStopsSeatRetriesAndDoesNotMoveTheNewPlayer) {
+    using Seat = test::Recorded<natives::pedSeat>;
+    using Cars = test::FakeEntities<2>;
+    using Health = test::Recorded<natives::entityHealth>;
+    start();
+    Cars::use(EntityKind::Vehicle);
+    Cars::set(0, 0x100, 1);
+    Seat::use();
+    Health::use();
+    Health::result = 200;
+    test::frame();
+    Player::current().enter(Vehicle(Cars::handle(0)));
+    CHECK(Player::teleport(target, Arrival::Ground));
+    test::frames(2);
+    test::game.loading = 1;
+    test::frame();
+    isWorldLoaded = true;
+    test::game.loading = 0;
+    test::frames(100);
+    CHECK_EQUAL(Seat::count, 0);
+    CHECK_EQUAL(Place::count, 1);
+    CHECK_EQUAL(Freeze::args[2].u, 0);
+    CHECK(!Player::isTeleporting());
+    CHECK(!Player::teleportBack());
+}
+
+TEST(loadingForgetsThePreviousTeleportDestination) {
+    start();
+    isWorldLoaded = true;
+    CHECK(Player::teleport(target, Arrival::Ground));
+    test::frames(80);
+    CHECK(!Player::isTeleporting());
+    test::game.loading = 1;
+    test::frame();
+    test::game.loading = 0;
+    test::frames(40);
+    CHECK(!Player::teleportBack());
+}

@@ -288,18 +288,6 @@ class Sprint {
 
 Sprint running;
 
-uint32_t footFrame; /* the last one on foot */
-
-/* What was going on before a drive, a loading screen or a death does not go on after it. */
-void startOver() {
-    if (frameNumber() - footFrame > 1) {
-        rise.stop();
-        highJump.stop();
-        running.stop();
-    }
-    footFrame = frameNumber();
-}
-
 /* One dash for each jump. */
 class Dash {
   public:
@@ -321,25 +309,43 @@ class Dash {
         }
     }
 
-    void land() { isUsed_ = false; }
-
   private:
     Vec3 direction_;
     float secondsLeft_ = 0.0F;
     bool isUsed_ = false;
 };
 
+Dash dash;
+int32_t jumps;
+bool isGliding;
+uint32_t footFrame; /* the last one on foot */
+
+void resetMovement() {
+    rise.stop();
+    highJump.stop();
+    running.stop();
+    dash = {};
+    jumps = 0;
+    isGliding = false;
+}
+
+/* A drive, a loading screen or a death interrupts movement on foot. */
+void startOver() {
+    if (frameNumber() - footFrame > 1) {
+        resetMovement();
+    }
+    footFrame = frameNumber();
+}
+
 void moveInAir(const Player &player) {
     constexpr float onGround = 1.3F; /* metres */
     constexpr float jumpSpeed = 6.0F;
-    static Dash dash;
-    static int32_t jumps;
-    dash.update(player);
     if (!isJumping(player) && player.height() < onGround) {
         jumps = 0;
-        dash.land();
+        dash = {};
         return;
     }
+    dash.update(player);
     if (jumps < airJumps && padInput().isPressed(button.jump()) && !isMenuOpen()) {
         rise.start(jumpSpeed);
         jumps++;
@@ -355,7 +361,6 @@ void glide(const Player &player) {
     constexpr float speed = 35.0F; /* metres per second */
     constexpr float sinkSpeed = 5.0F;
     constexpr float fallSpeed = 4.0F; /* it starts when they fall faster than this */
-    static bool isGliding;
     const Vec3 camera = cameraForward();
     if (player.height() < lowest) {
         isGliding = false;
@@ -413,7 +418,7 @@ void sprint(const Player &player, float speed) {
 void update(const Player &player) {
     startOver();
     if (Player::isTeleporting()) {
-        rise.stop();
+        resetMovement();
         return;
     }
     if (menu::natives::pedJumping.isKnown()) {
@@ -425,6 +430,11 @@ void update(const Player &player) {
     }
     if (wingsuit) {
         glide(player);
+    } else {
+        isGliding = false;
+    }
+    if (!airDash) {
+        dash = {};
     }
     if (airJumps != 0 || airDash) {
         moveInAir(player);

@@ -574,3 +574,30 @@ TEST(aUfoThatStillLoadsIsWaitedFor) {
     CHECK(!isAround());
     CHECK_EQUAL(vehiclesDeleted, 1);
 }
+
+TEST(loadingWhileWaitingForTheUfoLeavesTheNewPlayerAlone) {
+    openVehicles();
+    ModelLoaded::result = 0;
+    CHECK(test::choose("Fly a UFO"));
+    test::game.loading = 1;
+    test::frame();
+    ModelLoaded::result = 1;
+    test::game.loading = 0;
+    test::frames(80);
+    CHECK_EQUAL(IntoVehicle::count, 0);
+    CHECK(!isAround());
+    CHECK(!ufoFeature.isBusy());
+}
+
+TEST(loadingDuringFlightReleasesTheHelicopter) {
+    openUfo();
+    CHECK_EQUAL(Freeze::args[2].u, 1);
+    test::game.loading = 1;
+    test::frame();
+    CHECK_EQUAL(Freeze::args[2].u, 0);
+    CHECK_EQUAL(Visible::args[0].u, Things::handle(helicopter).lo);
+    CHECK_EQUAL(Visible::args[2].u, 1);
+    test::game.loading = 0;
+    test::frames(300);
+    CHECK_EQUAL(vehiclesDeleted, 0);
+}

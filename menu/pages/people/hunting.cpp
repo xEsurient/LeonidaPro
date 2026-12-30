@@ -346,20 +346,28 @@ bool isHuntingAnimal(const Person &person) {
     return false;
 }
 
+namespace {
+
+void forgetHunt() {
+    orderCount = nextOrder = 0;
+    making = nullptr;
+    isUnwanted = false;
+    for (Still &each : still) {
+        each = {};
+    }
+}
+
+constexpr Events huntEvents = {.playEnded = forgetHunt};
+
+} // namespace
+
 const Feature huntingFeature = {
     .settings = settings,
-    .init =
-        [] {
-            orderCount = nextOrder = 0;
-            making = nullptr;
-            isUnwanted = false;
-            for (Still &each : still) {
-                each = {};
-            }
-        },
+    .init = forgetHunt,
     .frame =
         [] {
             makeNext();
             keepStill();
         },
+    .events = &huntEvents,
 };

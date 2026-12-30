@@ -807,8 +807,11 @@ TEST(theGameChangesTheCriminalProfileItself) {
     CHECK_EQUAL(resets, 1);
 }
 
-TEST(aProfileThatTheGameDoesNotChangeIsWritten) {
-    begin();
+static void requestViolentProfile(bool lock = false) {
+    begin(lock ? "fitness_keeps_profile=1\n" : nullptr);
+    if (lock) {
+        test::frames(700);
+    }
     useProfileNatives();
     isDeaf = true;
     test::openMenu();
@@ -817,9 +820,61 @@ TEST(aProfileThatTheGameDoesNotChangeIsWritten) {
     test::press(buttons::padRight);
     test::press(buttons::cross);
     test::press(buttons::cross);
+}
+
+TEST(aProfileThatTheGameDoesNotChangeIsWritten) {
+    requestViolentProfile();
     CHECK(fitness::profileOf(Who::Lucia) == Profile::Hardened); /* it gets some time for it */
     test::frames(40);
     CHECK(fitness::profileOf(Who::Lucia) == Profile::Violent);
+}
+
+TEST(aFailedProfileWriteDoesNotReportSuccessOrChangeTheLock) {
+    requestViolentProfile(true);
+    data.profiles[0][3] = 0x80;
+    test::frames(20);
+    CHECK(test::game.help.find("Try again") != std::string::npos);
+    data.profiles[0][3] = 0x12;
+    CHECK(fitness::setProfile(Who::Lucia, Profile::Psycho));
+    test::frames(70);
+    CHECK(fitness::profileOf(Who::Lucia) == Profile::Hardened);
+    for (int32_t i = 0; i < 25; i++) {
+        test::game.clock += 200'000;
+        test::frame();
+    }
+    CHECK(test::game.help.find("now has") == std::string::npos);
+}
+
+TEST(bothProfileChangesFinishWhenRequestedTogether) {
+    requestViolentProfile();
+    CHECK(fitness::setProfile(Who::Jason, Profile::Hardened));
+    test::press(buttons::padUp); /* Now */
+    test::press(buttons::padUp); /* Person */
+    CHECK(test::select("Person"));
+    test::frame(buttons::padRight);
+    CHECK(test::select("Criminal profile"));
+    test::frame(buttons::padRight);
+    test::press(buttons::cross);
+    CHECK(fitness::profileOf(Who::Lucia) == Profile::Hardened);
+    test::press(buttons::cross);
+    test::frames(20);
+    CHECK(fitness::profileOf(Who::Lucia) == Profile::Violent);
+    CHECK(fitness::profileOf(Who::Jason) == Profile::Violent);
+}
+
+TEST(aProfileMessageDoesNotFollowThePlayerToAnotherSave) {
+    requestViolentProfile();
+    test::frames(20);
+    CHECK(fitness::profileOf(Who::Lucia) == Profile::Violent);
+    test::game.loading = 1;
+    test::frame();
+    test::game.loading = 0;
+    test::frames(40);
+    for (int32_t i = 0; i < 25; i++) {
+        test::game.clock += 200'000;
+        test::frame();
+    }
+    CHECK(test::game.help.find("now has") == std::string::npos);
 }
 
 TEST(theGameHearsOfEachChangeOnce) {

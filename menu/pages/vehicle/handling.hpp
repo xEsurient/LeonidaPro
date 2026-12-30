@@ -9,3 +9,11 @@ extern const ol::Feature handlingFeature;
 
 /* At once, and not in the next frame. */
 void stopHandling();
+
+/* Flags followed by the seven sliders and top speed. No flags is a slot from before this. */
+struct HandlingPreset {
+    uint32_t data[9] = {};
+};
+
+HandlingPreset captureHandling(const ol::Vehicle &vehicle);
+void useHandling(const ol::Vehicle &vehicle, const HandlingPreset &preset);

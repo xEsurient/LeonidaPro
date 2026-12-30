@@ -330,6 +330,21 @@ TEST(hulkDropsTheCarWhenSomethingComesBetween) {
     CHECK_EQUAL(grip::PassNone::count, 0); /* and nothing is asked of it */
 }
 
+TEST(endingADiveKeepsEndlessBreath) {
+    openPowers(EntityKind::Person);
+    test::press(buttons::circle);
+    CHECK(test::choose("Endless breath"));
+    CHECK(test::choose("Moves"));
+    CHECK(test::choose("Sink to the sea floor"));
+    test::frames(7);
+    CHECK(test::choose("Sink to the sea floor"));
+    CHECK(Breath::argument<float>(2) > 1000.0F);
+    test::press(buttons::circle);
+    CHECK(test::choose("Endless breath"));
+    test::frame();
+    CHECK_EQUAL(Breath::argument<float>(2), -1.0F);
+}
+
 TEST(sinksToTheBottomAndWalksThere) {
     using Speed = test::Recorded<natives::entityVelocity>;
     openPowers(EntityKind::Person);

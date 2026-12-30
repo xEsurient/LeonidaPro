@@ -56,7 +56,11 @@ void useNew(const Person &person) {
     }
     if (!person.isAnimal() && weapons[weapon] != Weapon::None) {
         person.inventory().giveWeapon(weapons[weapon]);
-        Scheduler::later({.seconds = 1.0F}, [person, given = weapons[weapon]] { person.inventory().equip(given); });
+        Scheduler::later({.seconds = 1.0F, .cancelOnLoad = true}, [person, given = weapons[weapon]] {
+            if (person) {
+                person.inventory().equip(given);
+            }
+        });
     }
     if (newRole == Bodyguard) {
         addGuard(person);
@@ -181,12 +185,27 @@ constexpr Item items[] = {
     Action("Remove everybody I got", removeMade).needs(needs<Entity::removeNeeds>),
 };
 
+void forgetPeople() {
+    for (Person &guard : guards) {
+        guard = {};
+    }
+    forgetConvoy();
+    forgetGuardMarks();
+}
+
+constexpr Events events = {.playEnded = forgetPeople};
+
 } // namespace
 
-const Feature peopleFeature = {.settings = settings, .frame = [] {
-    updateSafety();
-    updateConvoy(guards);
-    updateGuardMarks(guards);
-}, .isBusy = [] { return isConvoyThere() || isAnyGuardMarked(); }};
+const Feature peopleFeature = {.settings = settings,
+                               .init = forgetPeople,
+                               .frame =
+                                   [] {
+                                       updateSafety();
+                                       updateConvoy(guards);
+                                       updateGuardMarks(guards);
+                                   },
+                               .events = &events,
+                               .isBusy = [] { return isConvoyThere() || isAnyGuardMarked(); }};
 
 const Page peoplePage = {.title = "People", .items = items};

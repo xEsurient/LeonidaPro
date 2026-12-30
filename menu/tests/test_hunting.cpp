@@ -197,3 +197,22 @@ TEST(oneThatWasRemovedBeforeItAppearedDoesNotStay) {
     CHECK_EQUAL(Calm::count, 0); /* and the one that was on its way is not kept */
     CHECK_EQUAL(Freeze::count, 0);
 }
+
+TEST(loadingCancelsTheWholeHuntingOrder) {
+    begin();
+    ModelLoaded::result = 0;
+    test::openMenu();
+    CHECK(test::choose("Missions"));
+    CHECK(test::choose("Hunting for Bret"));
+    CHECK(test::select("Deck"));
+    test::press(buttons::padRight);
+    CHECK(test::choose("The whole deck"));
+    test::frames(3);
+    test::game.loading = 1;
+    test::frame();
+    ModelLoaded::result = 1;
+    test::game.loading = 0;
+    test::frames(100);
+    CHECK(wanted.empty());
+    CHECK_EQUAL(Freeze::count, 0);
+}

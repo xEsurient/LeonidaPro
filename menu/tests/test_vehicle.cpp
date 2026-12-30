@@ -113,9 +113,18 @@ TEST(aCarMadeTheirsIsNeverRemovedForANewOne) {
     last = 3;
     CHECK(test::choose("Make it mine"));
     test::press(test::openCombo);
-    loadASave(); /* such as after a death: the removal goes on after it */
+    loadASave();
     seconds(5);
     CHECK(!isRemoved(3));
+
+    test::openMenu();
+    spawnAs(5);
+    seconds(5);
+    CHECK(!isRemoved(4)); /* from before the load */
+    spawnAs(6);
+    loadASave();
+    seconds(5);
+    CHECK(!isRemoved(5)); /* a pending removal must not follow a load */
 }
 
 namespace {

@@ -402,3 +402,21 @@ TEST(anEffectGoesOnUntilItIsNotWanted) {
     loop.update(nullptr, entity, 1.0F, 0);
     CHECK_EQUAL(Stop::args[0].u, 5);
 }
+
+TEST(loadingCancelsAVehicleBeforeItCanClaimAnotherCar) {
+    startWithVehicle();
+    CHECK(requestVehicle(someVehicle, vehicleReady));
+    test::frames(5);
+    CHECK_EQUAL(made.requests, 1);
+    test::game.loading = 1;
+    test::frame();
+    putObject(1, 101);
+    test::game.loading = 0;
+    test::frames(40);
+    CHECK_EQUAL(made.answers, 0);
+    CHECK_EQUAL(Keep::count, 0);
+    CHECK_EQUAL(OnGround::count, 0);
+    CHECK_EQUAL(ModelRelease::count, 1);
+    CHECK_EQUAL(madeEntities().size(), 0);
+    CHECK(requestVehicle(someVehicle, vehicleReady));
+}

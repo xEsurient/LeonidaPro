@@ -16,6 +16,18 @@ using namespace ol;
 namespace {
 
 Vehicle lastMade;
+Vehicle lastSpawned;
+HandlingPreset newTune;
+Vehicle lastTrailer;
+FixedList<Vehicle, 32> mine;
+
+void forgetVehicles() {
+    lastMade = {};
+    lastTrailer = {};
+    lastSpawned = {};
+    mine.clear();
+}
+
 bool unbreakable;
 bool repairsItself;
 bool endlessFuel;
@@ -255,6 +267,7 @@ void frame() {
 }
 
 constexpr Events events = {
+    .playEnded = forgetVehicles,
     .vehicleEntered =
         [](const Vehicle &vehicle) {
             if (losesTracker(vehicle)) {
@@ -288,20 +301,62 @@ void turnUpright(const Vehicle &vehicle) {
     vehicle.putOnGround();
 }
 
-void bring(const Vehicle &vehicle) {
-    constexpr float beside = 4.0F;
+float distanceOf(VehicleModel model);
+
+/* Try ahead, either side and behind. A ray checks the approach, then two crossways check the space. When nothing is
+ * clear it is ahead after all, as water or a slope can look blocked too. */
+bool findSpace(VehicleModel model, Vec3 &place) {
     const Player player = Player::current();
-    if (vehicle == player.vehicle()) {
-        return;
+    const Vec3 origin = player.position() + Vec3{.z = 1.0F};
+    const Vec3 ahead = player.forward().horizontal().normalized();
+    if (ahead.lengthSquared() < 0.5F) {
+        showHelp("Cannot read your direction. Try again in a moment.");
+        return false;
     }
-    vehicle.setPosition(alongGround(player.position(), player.forward().horizontal().normalized() * beside) +
-                        Vec3{.z = 1.0F});
-    vehicle.putOnGround();
+    const Vec3 right = {.x = ahead.y, .y = -ahead.x};
+    const float distance = distanceOf(model);
+    const Vec3 directions[] = {ahead, right, right * -1.0F, ahead * -1.0F};
+    const Vehicle current = player.vehicle();
+    const Entity ignored = current ? Entity(current) : Entity(player);
+    for (const Vec3 &direction : directions) {
+        place = alongGround(player.position(), direction * distance) + Vec3{.z = 1.0F};
+        if (!areKnown(needs<rayNeeds>)) {
+            return true;
+        }
+        const auto clear = [&](const Vec3 &from, const Vec3 &to) {
+            RayEnd end;
+            return castRay(from, to, RayKind::Everything, ignored, end) && !end.hit;
+        };
+        const Vec3 length = ahead * (distance * 0.4F);
+        const Vec3 width = right * (distance * 0.4F);
+        if (clear(origin, place) && clear(place - length, place + length) && clear(place - width, place + width)) {
+            return true;
+        }
+    }
+    place = alongGround(player.position(), ahead * distance) + Vec3{.z = 1.0F};
+    return true;
 }
 
-/* The last ones that the player made theirs, for a removal that already waits. That one also goes on after a loading
- * screen, so these are not forgotten there. */
-FixedList<Vehicle, 32> mine;
+void bring(const Vehicle &vehicle) {
+    if (vehicle == Player::current().vehicle()) {
+        showHelp("You are already in this vehicle.");
+        return;
+    }
+    Vec3 place;
+    if (findSpace(static_cast<VehicleModel>(vehicle.model()), place)) {
+        vehicle.setVelocity({});
+        vehicle.setPosition(place);
+        vehicle.putOnGround();
+    }
+}
+
+void recover() {
+    if (lastSpawned) {
+        bring(lastSpawned);
+    } else {
+        showHelp("There is no spawned vehicle to recover.");
+    }
+}
 
 void own(const Vehicle &vehicle) {
     constexpr int32_t open = 1;
@@ -329,7 +384,7 @@ void removeTrackerNow(const Vehicle &vehicle) {
         return;
     }
     /* The game takes it off some frames later. */
-    Scheduler::later({.frames = 30}, [vehicle] {
+    Scheduler::later({.frames = 30, .cancelOnLoad = true}, [vehicle] {
         showHelp(vehicle.partIn(tracker) ? "The game kept the tracker." : "The tracker is gone.");
     });
 }
@@ -366,7 +421,6 @@ void remove(const Vehicle &vehicle) {
 
 /* --- New vehicles ------------------------------------------------------------------------------ */
 
-Vehicle lastTrailer;
 VehiclePart newPartRoom[mostWornParts];
 List<const VehiclePart> newParts; /* for the one that is loading */
 VehicleModel newModel;
@@ -396,7 +450,7 @@ bool isTrailer(const Vehicle &vehicle) {
 
 /* Nobody can sit in a trailer, and what pulls it has to stay, so only the trailer before it goes. */
 void useNewTrailer(const Vehicle &trailer) {
-    if (removesOld && lastTrailer) {
+    if (removesOld && lastTrailer && !mine.has(lastTrailer)) {
         lastTrailer.remove();
     }
     lastTrailer = trailer;
@@ -409,15 +463,17 @@ void useNew(const Vehicle &vehicle, VehicleResult result) {
                                                     : "The game did not make it. There may be too many vehicles.");
         return;
     }
+    lastSpawned = vehicle;
+    if (newParts.size() > 0) {
+        vehicle.wear(newParts);
+    }
     if (isTrailer(vehicle)) {
         useNewTrailer(vehicle);
         return;
     }
     const Vehicle old = lastMade;
     lastMade = vehicle;
-    if (newParts.size() > 0) {
-        vehicle.wear(newParts);
-    }
+    useHandling(vehicle, newTune);
     lastKeepsTracker = keepsNewTracker;
     if (!keepsNewTracker) {
         removeTracker(vehicle);
@@ -434,8 +490,8 @@ void useNew(const Vehicle &vehicle, VehicleResult result) {
     }
     if (removesOld && old) {
         /* The player leaves it first, which may need some tries. */
-        Scheduler::later({.seconds = 4.5F}, [old] {
-            if (!mine.has(old)) { /* asked then, as the player may make it theirs while this waits */
+        Scheduler::later({.seconds = 4.5F, .cancelOnLoad = true}, [old] {
+            if (removesOld && !mine.has(old)) { /* asked then, as the player may make it theirs while this waits */
                 old.remove();
             }
         });
@@ -603,6 +659,9 @@ constexpr Page drivingPage = {.title = "Driving", .items = drivingItems};
 constexpr Item items[] = {
     Submenu("Get a vehicle", spawnPage).icon(icons::carKey),
     Submenu("Garage", garagePage).icon(icons::chest).about("Save up to 100 vehicles with their parts and paint."),
+    Action("Recover last spawn", recover)
+        .needs(needs<natives::entityMove, natives::vehicleOnGround>)
+        .about("Brings back the last vehicle you spawned, even if you never drove it."),
     Action("Bring my last vehicle", withVehicle<bring>).needs(needs<natives::entityMove, natives::vehicleOnGround>),
     Action("Remove my last vehicle", withVehicle<remove>).needs(needs<Entity::removeNeeds>),
     Submenu("Driving", drivingPage)
@@ -641,8 +700,7 @@ constexpr Item items[] = {
         .about("Removes the tracker and the alarm, and makes it your own vehicle.")
         .needs(needs<trackerNeeds, menu::natives::vehicleLock, menu::natives::vehicleOwner,
                      menu::natives::playerAddVehicle>),
-    Action("Remove the tracker", withVehicle<removeTrackerNow>)
-        .needs(needs<trackerNeeds>),
+    Action("Remove the tracker", withVehicle<removeTrackerNow>).needs(needs<trackerNeeds>),
     Toggle("Always remove trackers", dropsTrackers)
         .about("From each vehicle that you get into. New ones have their own setting.")
         .needs(needs<trackerNeeds>),
@@ -687,12 +745,17 @@ uint32_t iconOf(VehicleKind kind) {
     }
 }
 
-void spawnVehicle(VehicleModel model, List<const VehiclePart> parts, const VehicleVariant &look) {
+void spawnVehicle(VehicleModel model, List<const VehiclePart> parts, const VehicleVariant &look,
+                  const HandlingPreset &preset) {
     const Player player = Player::current();
     const Vec3 forward = player.forward().horizontal().normalized();
+    Vec3 place;
+    if (!findSpace(model, place)) {
+        return;
+    }
     const VehicleRequest request = {
         .model = model,
-        .position = alongGround(player.position(), forward * distanceOf(model)) + Vec3{.z = 1.0F},
+        .position = place,
         .forward = entersNew ? forward : player.right(),
         .look = look,
     };
@@ -707,6 +770,7 @@ void spawnVehicle(VehicleModel model, List<const VehiclePart> parts, const Vehic
         newParts = {newPartRoom, used};
         newModel = model;
         newLook = look;
+        newTune = preset;
     } else {
         showHelp("Wait for the last one to appear.");
     }
@@ -718,6 +782,6 @@ void turnVehicleDevicesOff() {
     indicators = 0;
 }
 
-const Feature vehicleFeature = {.settings = settings, .frame = frame, .events = &events};
+const Feature vehicleFeature = {.settings = settings, .init = forgetVehicles, .frame = frame, .events = &events};
 
 const Page vehiclePage = {.title = "Vehicles", .items = items};

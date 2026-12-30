@@ -108,7 +108,16 @@ class Teleport {
         }
     }
 
+    void cancelForLoad() {
+        if (isRunning_ && moved_) {
+            moved_.setFrozen(false);
+        }
+        reset();
+    }
+
     void reset() {
+        hasLast_ = false;
+        moved_ = {};
         isRunning_ = false;
         isWatching_ = false;
     }
@@ -521,6 +530,10 @@ void updateTeleport() {
 
 void resetTeleport() {
     teleporter.reset();
+}
+
+void cancelTeleportForLoad() {
+    teleporter.cancelForLoad();
 }
 
 void stopTeleport() {

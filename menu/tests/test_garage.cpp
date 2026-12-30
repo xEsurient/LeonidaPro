@@ -1,9 +1,11 @@
 #include "check.hpp"
 #include "fake_car.hpp"
 #include "fake_entities.hpp"
+#include "fake_keyboard.hpp"
 #include "fake_natives.hpp"
 #include "recorded.hpp"
 
+#include "vehicle/handling.hpp"
 #include "vehicle/looks.hpp"
 
 #include "ol/ol.hpp"
@@ -123,6 +125,53 @@ TEST(savesTheCarWithItsParts) {
     test::press(test::openCombo);
     CHECK(test::game.saved.find("garage0=000007000000" /* the model */ "00000a00000k\n") != std::string::npos);
     CHECK(test::game.saved.find("garage1=\n") != std::string::npos);
+}
+
+TEST(anUnreadableModelDoesNotEraseASavedCar) {
+    test::start("garage0=000005000001\n");
+    FakeCar::use({}, {});
+    test::openMenu();
+    CHECK(test::choose("Vehicles"));
+    CHECK(test::choose("Garage"));
+    CHECK(test::choose("Save current car here"));
+    test::FakeEntities<1>::set(0, archetypeField, uintptr_t{0});
+    CHECK(test::choose("Save current car here"));
+    CHECK(test::game.help != "Vehicle saved.");
+    test::press(test::openCombo);
+    CHECK(test::game.saved.find("garage0=000005000001") != std::string::npos);
+}
+
+TEST(savingInAFreeSlotWrapsAndSkipsOccupiedSlots) {
+    test::start("garage_bank=10\ngarage_slot=10\ngarage99=000005000001\ngarage0=000005000001\n");
+    FakeCar::use({}, {});
+    test::openMenu();
+    CHECK(test::choose("Vehicles"));
+    CHECK(test::choose("Garage"));
+    CHECK(test::choose("Save in a free slot"));
+    CHECK_EQUAL(test::game.help, "Vehicle saved in bank 1, slot 2.");
+    test::press(test::openCombo);
+    CHECK(test::game.saved.find("garage99=000005000001") != std::string::npos);
+    CHECK(test::game.saved.find("garage0=000005000001") != std::string::npos);
+    CHECK(test::game.saved.find("garage1=000007\n") != std::string::npos);
+    CHECK(test::game.saved.find("garage_slot=2\n") != std::string::npos);
+}
+
+TEST(aFullGarageNeverOverwritesACarWhenLookingForSpace) {
+    std::string settings;
+    for (int32_t i = 0; i < 100; i++) {
+        settings += "garage" + std::to_string(i) + "=000005000001\n";
+    }
+    test::start(settings.c_str());
+    FakeCar::use({}, {});
+    test::openMenu();
+    CHECK(test::choose("Vehicles"));
+    CHECK(test::choose("Garage"));
+    CHECK(test::choose("Save in a free slot"));
+    CHECK_EQUAL(test::game.help, "All 100 slots are full. Nothing saved.");
+    test::press(test::openCombo);
+    for (int32_t i = 0; i < 100; i++) {
+        CHECK(test::game.saved.find("garage" + std::to_string(i) + "=000005000001\n") != std::string::npos);
+    }
 }
 
 TEST(spawnsASavedCar) {
@@ -315,4 +364,128 @@ TEST(saysThatNothingIsSaved) {
     CHECK(test::choose("Garage"));
     CHECK(test::choose("Saved vehicles"));
     CHECK(test::shows("Nothing is saved yet"));
+}
+
+TEST(garageNamesAndFavouritesSurviveRestartAndClearWithTheSlot) {
+    openVehicles("garage0=000007\n");
+    fake::Keyboard::use();
+    test::putRest(needs<Vehicle::partNeeds>);
+    CHECK(test::choose("Garage"));
+    CHECK(test::choose("Rename saved vehicle"));
+    fake::Keyboard::confirm("  Night Rider  ");
+    CHECK(test::choose("Add or remove favourite"));
+    test::press(test::openCombo);
+    const std::string saved = test::game.saved;
+    CHECK(saved.find("car_name0=Night Rider\n") != std::string::npos);
+    openVehicles(saved.c_str());
+    test::putRest(needs<Vehicle::partNeeds>);
+    CHECK(test::choose("Garage"));
+    CHECK(test::choose("Favourites"));
+    CHECK(test::choose("Bank 1, slot 1: Night Rider"));
+    waitForVehicle(101);
+    CHECK_EQUAL(requests, 1);
+    CHECK_EQUAL(requested, 7U);
+    test::press(buttons::circle);
+    CHECK(test::choose("Clear this slot"));
+    CHECK(test::choose("Clear this slot"));
+    CHECK(test::choose("Favourites"));
+    CHECK(test::shows("No favourites yet"));
+    test::press(test::openCombo);
+    CHECK(test::game.saved.find("car_name0=Night Rider") == std::string::npos);
+}
+
+TEST(aSpawnWithNoClearSpaceIsAhead) {
+    openVehicles("garage0=000007\n");
+    test::putRest(needs<Vehicle::partNeeds, rayNeeds>);
+    test::put(
+        natives::rayResult, +[](NativeContext *context) {
+            *static_cast<int32_t *>(context->args[1].p) = 1;
+            context->result[0].i = 2;
+        });
+    CHECK(test::choose("Garage"));
+    CHECK(test::choose("Spawn saved car"));
+    waitForVehicle(101);
+    CHECK_EQUAL(requests, 1);
+    CHECK_EQUAL(requestedPlace.x, fake::playerPosition.x);
+    CHECK(requestedPlace.y > fake::playerPosition.y);
+}
+
+TEST(recoveryFindsAnUndrivenSpawnAndForgetsItAfterLoading) {
+    openVehicles("garage0=000007\nvehicle_enters_new=0\n");
+    using Move = test::Recorded<natives::entityMove>;
+    Move::use();
+    test::putRest(needs<Vehicle::partNeeds>);
+    CHECK(test::choose("Garage"));
+    CHECK(test::choose("Spawn saved car"));
+    waitForVehicle(101);
+    test::press(buttons::circle);
+    CHECK(test::choose("Recover last spawn"));
+    CHECK_EQUAL(Move::count, 1);
+    CHECK_EQUAL(Move::args[0].u, Vehicles::handle(spawned).lo);
+    test::game.loading = 1;
+    test::frame();
+    test::game.loading = 0;
+    test::frames(45);
+    test::openMenu();
+    CHECK(test::choose("Recover last spawn"));
+    CHECK_EQUAL(Move::count, 1);
+    CHECK(test::game.help.find("no spawned vehicle") != std::string::npos);
+}
+
+TEST(aBlockedApproachUsesAClearSideInstead) {
+    openVehicles("garage0=000007\n");
+    test::putRest(needs<Vehicle::partNeeds, rayNeeds>);
+    static int32_t rays;
+    rays = 0;
+    test::put(
+        natives::rayResult, +[](NativeContext *context) {
+            *static_cast<int32_t *>(context->args[1].p) = ++rays == 1 ? 1 : 0;
+            context->result[0].i = 2;
+        });
+    CHECK(test::choose("Garage"));
+    CHECK(test::choose("Spawn saved car"));
+    waitForVehicle(101);
+    CHECK_EQUAL(requests, 1);
+    CHECK_EQUAL(requestedPlace.x, fake::playerPosition.x + 7.0F);
+    CHECK_EQUAL(requestedPlace.y, fake::playerPosition.y);
+}
+
+TEST(aGarageTuneSurvivesSavingAndLoading) {
+    test::start("handling_on=1\nhandling_engine=200\n");
+    FakeCar::use({}, {});
+    test::openMenu();
+    CHECK(test::choose("Vehicles"));
+    CHECK(test::choose("Garage"));
+    CHECK(test::choose("Save current car here"));
+    test::press(test::openCombo);
+    const std::string saved = test::game.saved;
+    CHECK(saved.find("car_tune0=000009000038") != std::string::npos);
+    const std::string reloaded = saved + "handling_engine=100\n";
+    openVehicles(reloaded.c_str());
+    test::putRest(needs<Vehicle::partNeeds>);
+    CHECK(test::choose("Garage"));
+    CHECK(test::choose("Spawn saved car"));
+    waitForVehicle(101);
+    const auto preset = captureHandling(Vehicle(Vehicles::handle(spawned)));
+    CHECK_EQUAL(preset.data[1], 200U);
+}
+
+TEST(anOversizedGarageDoesNotPublishAPartialSettingsFile) {
+    std::string settings;
+    std::string parts;
+    for (int32_t i = 0; i < mostWornParts; i++) {
+        parts += "000001";
+    }
+    for (int32_t i = 0; i < 82; i++) {
+        settings += "garage" + std::to_string(i) + "=000007000000" + parts + "\n";
+    }
+    CHECK(settings.size() < 0x28000U);
+    test::start(settings.c_str());
+    test::openMenu();
+    CHECK(test::choose("Vehicles"));
+    CHECK(test::choose("Garage"));
+    CHECK(test::choose("Add or remove favourite"));
+    test::press(test::openCombo);
+    CHECK_EQUAL(test::game.saves, 0);
+    CHECK(test::game.help.find("Settings too large") != std::string::npos);
 }

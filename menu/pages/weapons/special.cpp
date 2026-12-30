@@ -38,7 +38,7 @@ void choose(const CatalogEntry &entry) {
         showHelp("The game refused it. There may be no room for it.");
         return;
     }
-    Scheduler::later({.seconds = 0.5F}, [weapon = variant->weapon] {
+    Scheduler::later({.seconds = 0.5F, .cancelOnLoad = true}, [weapon = variant->weapon] {
         const Inventory now = Player::current().inventory();
         if (now.hasWeapon(weapon)) {
             now.equip(weapon);

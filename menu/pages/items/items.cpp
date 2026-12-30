@@ -23,7 +23,7 @@ void given(ItemId item, giving::Outcome outcome, int32_t arrived) {
         return;
     }
     /* It arrives some frames later. */
-    Scheduler::later({.seconds = 0.5F}, [item] {
+    Scheduler::later({.seconds = 0.5F, .cancelOnLoad = true}, [item] {
         showHelp(TextWriter(text).append("You have ", Player::current().inventory().amountOf(item), " now.").text());
     });
 }

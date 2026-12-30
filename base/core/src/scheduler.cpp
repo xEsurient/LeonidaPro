@@ -101,6 +101,14 @@ Task Scheduler::start(const Wait &wait, bool repeats, const detail::TaskWork &wo
     return Task(slot->number);
 }
 
+void cancelPlayTasks() {
+    for (Slot &slot : slots) {
+        if (slot.wait.cancelOnLoad) {
+            slot.number = 0;
+        }
+    }
+}
+
 void resetTasks() {
     for (Slot &slot : slots) {
         slot.number = 0;
