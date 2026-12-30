@@ -52,6 +52,24 @@ class FakeWardrobe {
         add(id, slot);
     }
 
+    /* The ways to wear a piece, which the game lists with its pattern. In those of `open`, skin shows. */
+    void setStylesOf(uint32_t id, const std::vector<uint32_t> &styles, const std::vector<uint32_t> &open = {}) {
+        Pattern &pattern = patterns_.emplace_back();
+        pattern.styles = styles;
+        pattern.all = {.key = 0x1c65c1aa, .valueCount = static_cast<uint16_t>(styles.size()), .values = pattern.styles.data()};
+        for (const uint32_t style : open) {
+            pattern.ways.push_back({.style = style, .properties = &openProperty, .propertyCount = 1});
+        }
+        const uint32_t patternId = 0x70000000 | id;
+        std::ranges::find(pieces_, id, &Piece::id)->pattern = patternId;
+        pieces_.push_back({.id = patternId,
+                           .wayCount = static_cast<uint32_t>(open.size()),
+                           .ways = pattern.ways.data(),
+                           .properties = &pattern.all,
+                           .propertyCount = 1});
+        connect();
+    }
+
     /* A garment has its colour as the name of the item. */
     void name(uint32_t id, const std::string &garmentName, const std::string &colour) {
         const auto place = std::ranges::find_if(described_, [id](const Described &item) { return item.id >= id; });
@@ -199,11 +217,40 @@ class FakeWardrobe {
         uint8_t unknown4[0x26];
     };
 
+    struct Property {
+        uint32_t key;
+        uint32_t unknown;
+        uint16_t valueCount;
+        const uint32_t *values;
+    };
+
+    struct Way {
+        uint32_t style;
+        uint8_t unknown[0xa4];
+        const Property *properties;
+        uint16_t propertyCount;
+    };
+
+    static constexpr uint32_t openTags[] = {5, 0x74077ca0};
+    static constexpr Property openProperty = {.key = 0x2f77d9, .unknown = 0, .valueCount = 2, .values = openTags};
+
+    struct Pattern {
+        std::vector<uint32_t> styles;
+        Property all;
+        std::vector<Way> ways;
+    };
+
     struct Piece {
         uint32_t id;
-        uint8_t unknown1[0x14];
+        uint32_t pattern;
+        uint8_t unknown1[0x4];
+        uint32_t wayCount;
+        const Way *ways;
         ClothesSlot slot;
-        uint8_t unknown2[0x3c];
+        uint8_t unknown2[0x14];
+        const Property *properties;
+        uint16_t propertyCount;
+        uint8_t unknown3[0x1e];
     };
 
     struct Group {
@@ -457,6 +504,7 @@ class FakeWardrobe {
     std::deque<Described> described_; /* sorted by id */
     std::vector<DescribedEntry> describedEntries_;
     std::vector<Piece> pieces_;
+    std::deque<Pattern> patterns_;
     std::vector<Group> groups_;
     std::vector<StyledPiece> worn_;
     std::vector<StyledPiece> draft_;

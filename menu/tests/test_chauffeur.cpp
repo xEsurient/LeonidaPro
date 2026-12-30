@@ -3,6 +3,9 @@
 
 #include "common/fight.hpp"
 
+#include <algorithm>
+#include <cstring>
+
 /* Somebody else drives the player to the waypoint. */
 
 using namespace ol;
@@ -21,8 +24,9 @@ using Skill = test::Recorded<menu::natives::pedDriverSkill>;
 using Ignore = test::Recorded<menu::natives::pedIgnoreEvents>;
 using Flag = test::Recorded<natives::pedSetFlag>;
 using Lock = test::Recorded<menu::natives::vehicleLock>;
+using OnlyDriver = test::Recorded<menu::natives::vehicleOnlyDriver>;
 using Group = test::Recorded<natives::pedSetGroup>;
-using Keep = test::Recorded<natives::entityKeep>;
+using WalkTo = test::Recorded<natives::pedWalkTo>;
 using Invincible = test::Recorded<natives::entityInvincible>;
 using ModelLoaded = test::Recorded<natives::modelLoaded>;
 using OutfitLoaded = test::Recorded<natives::outfitLoaded>;
@@ -99,12 +103,13 @@ void begin() {
         context->result[0].u = isDriverDead && FakeTraffic::slotOf(context) == driver ? 0 : 200;
     });
     Lock::use();
+    OnlyDriver::use();
     Group::use();
-    Keep::use();
     Invincible::use();
     Skill::use();
     Ignore::use();
     Flag::use();
+    WalkTo::use();
     ModelLoaded::use();
     ModelLoaded::result = 1;
     OutfitLoaded::use();
@@ -189,7 +194,7 @@ TEST(aDriverTakesThePlayerThereAndLeaves) {
     test::frames(35);
     CHECK_EQUAL(test::game.help, "You have arrived.");
     CHECK_EQUAL(left, 0); /* not before it stands */
-    test::frames(200);
+    test::frames(100);
     CHECK_EQUAL(left, 1);
     CHECK_EQUAL(ClearTasks::args[0].u, FakeTraffic::Entities::handle(driver).lo);
     CHECK_EQUAL(Flag::args[3].i, 0); /* the player may take the wheel again */
@@ -314,7 +319,6 @@ TEST(aDriverIsOneOfThePlayersPeopleBehindLockedDoors) {
     begin();
     go();
     CHECK_EQUAL(Group::args[2].u, static_cast<uint64_t>(PersonGroup::Player));
-    CHECK_EQUAL(Keep::args[0].u, FakeTraffic::Entities::handle(driver).lo);
     CHECK_EQUAL(Invincible::args[2].i, 1);
     CHECK_EQUAL(Lock::count, 0); /* not while others may still get in */
     test::frames(70);
@@ -699,6 +703,10 @@ TEST(aPushDoesNotEndTheWait) {
 
 namespace {
 
+uint64_t handleOf(int32_t slot) {
+    return FakeTraffic::Entities::handle(slot).lo;
+}
+
 /* Both ways to ask for its place. */
 void park(int32_t slot, float x) {
     FakeTraffic::places[slot] = {.x = x};
@@ -718,6 +726,44 @@ void standBeside(float metres) {
 }
 
 } // namespace
+
+TEST(onlyTheDriverMayTakeTheWheelUntilTheEnd) {
+    begin();
+    mark(1000.0F);
+    CHECK(test::choose("Get a driver"));
+    CHECK_EQUAL(OnlyDriver::count, 0); /* the player still has it */
+    test::frames(120);
+    CHECK(OnlyDriver::count > 0);
+    CHECK_EQUAL(OnlyDriver::args[0].u, handleOf(0));
+    CHECK_EQUAL(OnlyDriver::args[2].u, handleOf(driver));
+    CHECK_EQUAL(OnlyDriver::args[4].i, 0);
+    CHECK(test::choose("Stop"));
+    test::frames(300);
+    CHECK_EQUAL(OnlyDriver::args[0].u, handleOf(0));
+    CHECK_EQUAL(OnlyDriver::args[2].u, 0); /* everybody may again */
+    const int32_t count = OnlyDriver::count;
+    test::frames(1000);
+    CHECK_EQUAL(OnlyDriver::count, count);
+}
+
+TEST(theWheelStaysTheDriversWhileTheyWait) {
+    getOut();
+    road.frames(300);
+    CHECK_EQUAL(OnlyDriver::args[2].u, handleOf(driver));
+    CHECK(test::choose("Stop"));
+    checkEnd();
+    CHECK_EQUAL(OnlyDriver::args[2].u, 0);
+}
+
+TEST(everythingOffGivesTheWheelBack) {
+    begin();
+    go();
+    for (int32_t i = 0; i < 2; i++) {
+        test::press(buttons::circle);
+    }
+    CHECK(test::choose("Turn everything off"));
+    CHECK_EQUAL(OnlyDriver::args[2].u, 0);
+}
 
 /* As in the log of test 11: the passenger moves over, which throws the driver out. The driver got in again while the player was
  * still on the way to the wheel, and that threw the player out. */
@@ -752,6 +798,7 @@ TEST(aPassengerWhoMovesOverSitsStillBeforeTheDriverComesBack) {
     CHECK(!isThrownOut);
     CHECK_EQUAL(seatOf[driver], seats::driver);
     CHECK_EQUAL(test::game.help, "Your driver takes you to the waypoint.");
+    CHECK_EQUAL(OnlyDriver::args[2].u, handleOf(driver));
 }
 
 /* --- Triangle at the waiting car --------------------------------------------------------------------- */
@@ -829,4 +876,337 @@ TEST(triangleIsTheGamesAwayFromTheWaitingCar) {
     go();
     test::press(test::openCombo);
     CHECK_EQUAL(test::frame(buttons::triangle) & buttons::triangle, 0);
+}
+
+/* --- After the ride --------------------------------------------------------------------------------- */
+
+namespace {
+
+bool isInLog(const char *text) {
+    const SharedBlock &shared = *test::game.host.shared;
+    return std::ranges::any_of(shared.logLines, [&](const char *line) { return std::strstr(line, text) != nullptr; });
+}
+
+/* The game as the owner saw it: whoever has no order goes back to the car they drove, and pulls out who sits at the
+ * wheel, or whoever else is inside. Only locked doors and a wheel that is somebody else's keep them out. */
+struct Street {
+    enum class Mood : uint8_t { Obeys, TurnsBack, Stands, ForgetsOnce };
+
+    static inline Vec3 camera;
+    static inline Vec3 look;
+
+    Mood mood = Mood::Obeys;
+    int32_t orders = 0;
+    int32_t exitFrames = -1; /* until they are out */
+    int32_t outside = 0;     /* frames */
+    int32_t thefts = 0;
+    int32_t refusals = 0;
+    float farthest = 0.0F;
+
+    static inline int32_t exits;
+
+    void start(Mood how = Mood::Obeys) {
+        *this = {.mood = how, .orders = WalkTo::count};
+        exits = 0;
+        look = {.y = 1.0F};
+        camera = {.y = -1000.0F}; /* sees all of it */
+        test::put(menu::natives::pedLeaveVehicle, +[](NativeContext *) { exits++; });
+        test::put(natives::cameraPosition,
+                  +[](NativeContext *context) { std::memcpy(context->result, &camera, sizeof camera); });
+        test::put(addresses::cameraForward, &look);
+    }
+
+    [[nodiscard]] static float metres() { return (FakeTraffic::places[driver] - FakeTraffic::places[0]).length(); }
+
+    void step() {
+        constexpr float pace = 0.05F; /* metres in a frame */
+        const int32_t gone = removed;
+        test::frame();
+        if (made == 0 || removed > gone || removed >= made) {
+            return;
+        }
+        if (seatOf[driver] != nobody) {
+            FakeTraffic::places[driver] = FakeTraffic::places[0];
+            if (exits > 0 && exitFrames < 0) {
+                exitFrames = 45;
+            }
+            if (exitFrames > 0 && --exitFrames == 0) {
+                putOut();
+            }
+            return;
+        }
+        outside++;
+        const bool hasOrder = WalkTo::count > orders + (mood == Mood::ForgetsOnce ? 1 : 0);
+        if (mood == Mood::Stands) {
+            return;
+        }
+        const bool goesBack = !hasOrder || (mood == Mood::TurnsBack && outside > 90);
+        const Vec3 place = FakeTraffic::places[driver];
+        const Vec3 way = (goesBack ? FakeTraffic::places[0] : WalkTo::argument<Vec3>(2)) - place;
+        if (goesBack && way.length() < 1.2F) {
+            steal();
+        } else {
+            FakeTraffic::places[driver] = place + (way.normalized() * pace);
+            farthest = std::max(farthest, metres());
+        }
+    }
+
+    void frames(int32_t count) {
+        for (int32_t i = 0; i < count; i++) {
+            step();
+        }
+    }
+
+    void putOut() {
+        sit(driver, nobody);
+        FakeTraffic::places[driver] = FakeTraffic::places[0] - Vec3{.x = 1.5F}; /* their door is on the left */
+        exitFrames = -1;
+        exits = 0;
+    }
+
+    void steal() {
+        const bool isLocked = Lock::count > 0 && Lock::args[2].i == 2;
+        const bool isTaken = OnlyDriver::args[2].u != 0 && OnlyDriver::args[2].u != handleOf(driver);
+        if (isLocked || isTaken) {
+            refusals++;
+            return;
+        }
+        thefts++;
+        if (seatOf[me] == seats::driver) {
+            sit(me, nobody);
+        }
+        sit(driver, seats::driver);
+    }
+} street;
+
+/* At the waypoint, with the player beside the driver. */
+void arrive(Street::Mood mood = Street::Mood::Obeys) {
+    begin();
+    go();
+    street.start(mood);
+    FakeTraffic::places[0] = {.x = 990.0F};
+    FakeTraffic::speeds[0] = {};
+    street.frames(20);
+    CHECK_EQUAL(test::game.help, "You have arrived.");
+}
+
+void waitUntilOut() {
+    for (int32_t i = 0; i < 400 && street.outside == 0; i++) {
+        street.step();
+    }
+    CHECK(street.outside > 0);
+    street.frames(6);
+}
+
+/* Nobody took the car, and it is as it was before. */
+void checkGone(const char *why) {
+    CHECK_EQUAL(street.thefts, 0);
+    CHECK_EQUAL(removed, made);
+    CHECK_EQUAL(seatOf[driver], nobody);
+    CHECK(isInLog(why));
+    CHECK_EQUAL(OnlyDriver::args[2].u, 0);
+    CHECK(Lock::count == 0 || Lock::args[2].i == 1);
+    CHECK_EQUAL(Flag::args[3].i, 0);
+    const int32_t calls = OnlyDriver::count + Lock::count + WalkTo::count;
+    street.frames(300);
+    CHECK_EQUAL(OnlyDriver::count + Lock::count + WalkTo::count, calls);
+}
+
+} // namespace
+
+TEST(aDriverWhoArrivedWalksAwayAndIsGone) {
+    arrive();
+    waitUntilOut();
+    CHECK_EQUAL(WalkTo::count, 1);
+    CHECK_EQUAL(WalkTo::args[0].u, handleOf(driver));
+    CHECK(WalkTo::argument<Vec3>(2).x < 990.0F - 20.0F); /* away from their door */
+    CHECK(WalkTo::argument<Vec3>(2).y < 0.0F);           /* and behind the car */
+    CHECK_EQUAL(OnlyDriver::args[2].u, Player::current().handle().lo);
+    CHECK_EQUAL(Lock::args[2].i, 2);
+    CHECK_EQUAL(Flag::args[3].i, 0); /* the player may move over */
+    sit(me, seats::driver);
+    street.frames(150);
+    CHECK_EQUAL(removed, 0); /* not in front of the player at once */
+    CHECK_EQUAL(WalkTo::count, 1);
+    street.frames(150);
+    CHECK(street.farthest > 10.0F);
+    checkGone("driver: gone, walked long enough");
+    CHECK_EQUAL(seatOf[me], seats::driver);
+}
+
+TEST(aDriverOutOfSightIsGoneSooner) {
+    arrive();
+    waitUntilOut();
+    Street::camera = {.x = 995.0F, .y = 0.0F};
+    Street::look = {.x = 1.0F};
+    street.frames(20);
+    CHECK_EQUAL(removed, 0); /* still at the car */
+    street.frames(80);
+    checkGone("driver: gone, out of sight");
+}
+
+/* As in the log of test 8: the player and the car go to the waypoint while the driver still drives there. */
+TEST(aDriverWhoArrivesInATeleportWalksAwayToo) {
+    begin();
+    go();
+    street.start();
+    test::putRest(needs<Player::teleportNeeds, rayNeeds>);
+    FakeTraffic::speeds[0] = {};
+    CHECK(Player::current().teleport({.x = 995.0F}, Arrival::Exact));
+    CHECK(Player::isTeleporting());
+    FakeTraffic::places[0] = {.x = 990.0F};
+    street.frames(20);
+    CHECK_EQUAL(test::game.help, "You have arrived.");
+    waitUntilOut();
+    CHECK(WalkTo::count > 0);
+    street.frames(300);
+    checkGone("driver: gone, ");
+}
+
+/* The car leaves without them, far away or just past them. */
+TEST(aCarThatMovesDoesNotTakeTheDriverAwayEarly) {
+    arrive();
+    waitUntilOut();
+    street.frames(60);
+    FakeTraffic::speeds[0] = {.x = -5.0F};
+    for (int32_t i = 0; i < 60; i++) {
+        FakeTraffic::places[0].x -= 5.0F / 30.0F;
+        street.step();
+    }
+    CHECK_EQUAL(removed, 0);
+    street.frames(200);
+    checkGone("driver: gone, walked long enough");
+}
+
+TEST(aDriverWhoTurnsBackIsGoneBeforeTheyGetThere) {
+    arrive(Street::Mood::TurnsBack);
+    waitUntilOut();
+    sit(me, seats::driver);
+    street.frames(130);
+    CHECK_EQUAL(street.refusals, 0); /* they did not even reach the door */
+    checkGone("driver: gone, turned back to the vehicle");
+    CHECK_EQUAL(seatOf[me], seats::driver);
+}
+
+TEST(aDriverWhoForgetsTheOrderGetsItAgain) {
+    arrive(Street::Mood::ForgetsOnce);
+    waitUntilOut();
+    sit(me, seats::driver);
+    street.frames(40);
+    CHECK_EQUAL(street.thefts, 0);
+    CHECK_EQUAL(WalkTo::count, 2);
+    street.frames(300);
+    checkGone("driver: gone, walked long enough");
+    CHECK_EQUAL(seatOf[me], seats::driver);
+}
+
+TEST(aDriverWhoStaysAtTheDoorIsGone) {
+    arrive(Street::Mood::Stands);
+    waitUntilOut();
+    street.frames(160);
+    CHECK(WalkTo::count > 2);
+    CHECK(WalkTo::count < 7);
+    checkGone("driver: gone, did not walk away");
+}
+
+/* Whatever let them in. */
+TEST(aDriverWhoGotBackInIsTakenOutAtOnce) {
+    arrive();
+    waitUntilOut();
+    street.frames(30);
+    sit(driver, seats::driver);
+    test::frames(6);
+    CHECK_EQUAL(removed, 1);
+    checkGone("driver: gone, GOT BACK IN");
+    CHECK_EQUAL(seatOf[me], seats::passenger);
+}
+
+/* The doors are open for the player at any time. */
+TEST(theDoorsAreLockedOnlyWhileThePlayerSitsInside) {
+    arrive();
+    waitUntilOut();
+    CHECK_EQUAL(Lock::args[2].i, 2);
+    sit(me, nobody);
+    street.frames(6);
+    CHECK_EQUAL(Lock::args[2].i, 1);
+    CHECK_EQUAL(OnlyDriver::args[2].u, Player::current().handle().lo);
+    sit(me, seats::driver);
+    street.frames(6);
+    CHECK_EQUAL(Lock::args[2].i, 2);
+    street.frames(300);
+    checkGone("driver: gone, walked long enough");
+}
+
+/* Each other way in which a ride ends. */
+TEST(noDriverTakesTheCarAfterAnyOtherEnd) {
+    static uint8_t mission;
+    enum class End : uint8_t { Stop, Mission, WaypointGone, StopInTheWait, WaitedTooLong, WheelTaken, ThrownOutInTheWait, ThrownOutTwice };
+    for (const End end : {End::Stop, End::Mission, End::WaypointGone, End::StopInTheWait, End::WaitedTooLong, End::WheelTaken,
+                          End::ThrownOutInTheWait, End::ThrownOutTwice}) {
+        begin();
+        mission = 0;
+        test::put(menu::addresses::missionFlag, &mission);
+        go();
+        street.start();
+        FakeTraffic::speeds[0] = {};
+        FakeTraffic::places[0] = {};
+        const bool waits = end == End::StopInTheWait || end == End::WaitedTooLong || end == End::WheelTaken ||
+                           end == End::ThrownOutInTheWait;
+        if (waits) {
+            sit(me, nobody);
+            street.frames(200);
+            CHECK_EQUAL(test::game.help, "Your driver waits. Get back in to drive on.");
+        }
+        if (end == End::Stop || end == End::StopInTheWait) {
+            CHECK(test::choose("Stop"));
+        } else if (end == End::Mission) {
+            mission = 1;
+        } else if (end == End::WaypointGone) {
+            IsSet::result = 0;
+        } else if (end == End::WaitedTooLong) {
+            street.frames(5400);
+        } else {
+            for (int32_t i = end == End::ThrownOutTwice ? 0 : 1; i < 2; i++) {
+                street.putOut();
+                street.thefts = 0; /* the first time they may get in again */
+                if (end == End::WheelTaken) {
+                    sit(me, seats::driver);
+                }
+                street.frames(i == 0 ? 40 : 6);
+            }
+        }
+        waitUntilOut();
+        CHECK(WalkTo::count > 0);
+        if (seatOf[me] == nobody) {
+            CHECK_EQUAL(Lock::count == 0 ? 1 : Lock::args[2].i, 1);
+        }
+        street.frames(320);
+        checkGone("driver: gone, ");
+        CHECK_EQUAL(made, 1);
+        mission = 0;
+    }
+}
+
+TEST(aLoadingScreenForgetsADriverWhoWalksAway) {
+    arrive();
+    waitUntilOut();
+    test::game.loading = 1;
+    test::frames(5);
+    const int32_t calls = OnlyDriver::count + Lock::count + WalkTo::count;
+    test::frames(50);
+    test::game.loading = 0;
+    test::frames(400);
+    CHECK_EQUAL(OnlyDriver::count + Lock::count + WalkTo::count, calls);
+    CHECK_EQUAL(removed, 0);
+    CHECK(isInLog("driver: gone with the world"));
+}
+
+TEST(everythingOffTakesADriverAwayWhoWalks) {
+    arrive();
+    waitUntilOut();
+    for (int32_t i = 0; i < 2; i++) {
+        test::press(buttons::circle);
+    }
+    CHECK(test::choose("Turn everything off"));
+    checkGone("driver: gone, everything is turned off");
 }

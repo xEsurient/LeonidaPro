@@ -206,6 +206,9 @@ class TargetList {
     ol::Person followed_;
 };
 
+/* Whether somebody under the crosshair may be shot at: the same rules, friends and walls as for the aimbot. */
+bool canShootAt(const ol::Person &person, const ol::Vec3 &point);
+
 /* Writes what was in the way of the last ones to the log. */
 void logSight();
 void forgetSight();

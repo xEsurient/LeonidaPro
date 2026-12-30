@@ -33,14 +33,17 @@ ol::Clothes shownClothes();
 /* Who the player is: 0 for Lucia, 1 for Jason, or -1 for anybody else. */
 int32_t storyPersonNow();
 
-/* The rows of one list of clothes at a time, as they take a lot of memory. */
+/* The rows of one list of clothes at a time, in the room of ol::longList. */
 namespace clothesRows {
 
 inline constexpr int32_t labelSize = 128; /* a letter may take 3 bytes, as in Japanese */
 
-extern const ol::Page *owner; /* the first page of those that use them now */
+static_assert(ol::mostClothesInSlot <= ol::longList::mostRows && ol::mostClothesInSlot * labelSize <= ol::longList::textRoom);
+
 extern ol::ClothesPiece pieces[ol::mostClothesInSlot];
-extern ol::Item rows[ol::mostClothesInSlot];
-extern char labels[ol::mostClothesInSlot][labelSize];
+
+inline char *labelAt(int32_t row) {
+    return &ol::longList::texts[row * labelSize];
+}
 
 } // namespace clothesRows

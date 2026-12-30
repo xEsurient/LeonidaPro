@@ -7,7 +7,7 @@ namespace {
 Task check; /* until it shows whether the trailer is on */
 
 bool hasTrailer(const Vehicle &vehicle) {
-    return vehicle && menu::natives::vehicleHasTrailer.call<bool>(vehicle);
+    return vehicle && ol::natives::vehicleHasTrailer.call<bool>(vehicle);
 }
 
 /* Within reach of the player, or an empty one. */
@@ -46,7 +46,7 @@ void attachTrailer() {
         showHelp("There is no trailer within 30 metres.");
         return;
     }
-    menu::natives::vehicleAttachTrailer.call(vehicle, trailer, 0.0F);
+    ol::natives::vehicleAttachTrailer.call(vehicle, trailer, 0.0F);
     check.cancel();
     check = Scheduler::later({.frames = settleFrames}, [vehicle] {
         showHelp(hasTrailer(vehicle) ? "The trailer is on." : "This trailer does not fit on your vehicle.");
@@ -56,7 +56,7 @@ void attachTrailer() {
 void releaseTrailer() {
     const Vehicle vehicle = Player::current().lastVehicle();
     if (hasTrailer(vehicle)) {
-        menu::natives::vehicleDetachTrailer.call(vehicle);
+        ol::natives::vehicleDetachTrailer.call(vehicle);
         showHelp("The trailer is off.");
     } else {
         showHelp("Your vehicle has no trailer.");

@@ -110,7 +110,6 @@ using Objects = test::FakeEntities<2>;
 using ModelRequest = test::Recorded<natives::modelRequest>;
 using ModelLoaded = test::Recorded<natives::modelLoaded>;
 using ModelRelease = test::Recorded<natives::modelRelease>;
-using Keep = test::Recorded<natives::entityKeep>;
 using RayStart = test::Recorded<natives::rayStart>;
 
 constexpr auto someItem = static_cast<ItemId>(0x1234);
@@ -246,7 +245,6 @@ void startWithItems() {
     ModelLoaded::use();
     ModelLoaded::result = 1;
     ModelRelease::use();
-    Keep::use();
     RayStart::use();
     Objects::use(EntityKind::Object);
     tree.car.childCount = 0;
@@ -337,7 +335,6 @@ TEST(anItemIsPickedUpByWalkingToIt) {
     test::frames(30);
     CHECK(world.isThere);
     CHECK_EQUAL(world.model, duffelBag); /* it has no model of its own */
-    CHECK_EQUAL(Keep::count, 1);
     CHECK_EQUAL(world.gives, 0); /* not from where the player stands */
     world.player = world.object;
     test::frames(12);

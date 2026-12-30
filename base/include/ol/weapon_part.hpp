@@ -90,6 +90,10 @@ class Gun {
      * every frame. */
     List<WeaponPart> fittingParts(List<WeaponPart> room) const;
 
+    /* The same one by one, for who looks for a few of them: a gun can have more than a thousand, which take much room.
+     * `context` is for `visit`. */
+    void eachFittingPart(void (*visit)(void *context, const WeaponPart &part), void *context) const;
+
     /* These replace what is in the same slots. The change arrives some frames later. They return false when the game
      * refuses it. */
     bool fit(const WeaponPart &part) const { return fit(List<const WeaponPart>(&part, 1)); }

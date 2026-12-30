@@ -2,6 +2,8 @@
 
 #include "core/free_spot.hpp"
 #include "core/street_search.hpp"
+#include "core/towed.hpp"
+#include "core/vehicle_spot.hpp"
 
 #include "ol/camera.hpp"
 #include "ol/game.hpp"
@@ -11,6 +13,7 @@
 #include "ol/player.hpp"
 #include "ol/ray.hpp"
 #include "ol/vehicle.hpp"
+#include "ol/vehicle_list.hpp"
 
 namespace ol {
 
@@ -65,13 +68,17 @@ class Teleport {
         started_ = pacedFrames();
         isRunning_ = true;
         isBeside_ = false;
-        moved_.setFrozen(true);
         height_ = 0;
         search_ = Search::None;
         searches_ = 0;
         room_ = 0;
         isClearing_ = false;
         isWatching_ = false;
+        isParking_ = false;
+        isParked_ = false;
+        wasParkingTried_ = false;
+        parked_ = {};
+        guarded_ = {};
         report(arrival_ == Arrival::Beside    ? "to the street beside"
                : arrival_ == Arrival::View    ? "to a view"
                : arrival_ == Arrival::ViewOnFloor ? "to a view on a floor"
@@ -79,7 +86,13 @@ class Teleport {
                : arrival_ == Arrival::OnFloor ? "to a floor"
                : arrival_ == Arrival::Ground  ? "to the ground"
                                               : "to a point");
-        moved_.setPosition(needsGround() ? above(0) : target_);
+        const Vec3 way = moved_.forward().horizontal().normalized();
+        way_ = way.lengthSquared() > 0.0F ? way : Vec3{.y = 1.0F};
+        towed_.start(vehicle);
+        isLettingGo_ = towed_.isLettingGo();
+        if (!isLettingGo_) {
+            begin();
+        }
         return true;
     }
 
@@ -88,14 +101,22 @@ class Teleport {
     void update() {
         const uint32_t waited = pacedFrames() - started_;
         if (!isRunning_) {
+            towed_.update();
+            guard();
             watch();
+            return;
+        }
+        if (isLettingGo_) {
+            waitForTrailer(waited);
             return;
         }
         stopFall();
         if (waited < firstLook) {
             return;
         }
-        if (isClearing_) {
+        if (isParking_) {
+            park();
+        } else if (isClearing_) {
             standClear();
         } else if (room_ != 0) {
             waitForRoom();
@@ -111,6 +132,7 @@ class Teleport {
     void cancelForLoad() {
         if (isRunning_ && moved_) {
             moved_.setFrozen(false);
+            towed_.release();
         }
         reset();
     }
@@ -120,12 +142,13 @@ class Teleport {
         moved_ = {};
         isRunning_ = false;
         isWatching_ = false;
+        guarded_ = {};
+        towed_.forget();
     }
 
     void stop() {
         if (isRunning_) {
-            target_ = origin_;
-            release();
+            goHome();
         }
         reset();
     }
@@ -133,6 +156,39 @@ class Teleport {
     [[nodiscard]] bool isRunning() const { return isRunning_; }
 
   private:
+    void begin() {
+        isLettingGo_ = false;
+        started_ = pacedFrames();
+        letGoOfGround();
+        moved_.setFrozen(true);
+        holdAt(needsGround() ? above(0) : target_);
+    }
+
+    /* A frozen vehicle may never let go of its trailer. */
+    void waitForTrailer(uint32_t waited) {
+        constexpr uint32_t longest = 15;
+        if (!towed_.isLettingGo()) {
+            begin();
+        } else if (waited > longest) {
+            report("the trailer stays");
+            towed_.giveUp();
+            begin();
+        }
+    }
+
+    /* The game ties somebody to a thing that they stand on or hang from, such as a boat, and would take them back to it.
+     * Who sits in a vehicle moves with it and stays in it. */
+    void letGoOfGround() const {
+        if (!isInVehicle() && areKnown(needs<natives::entityDetach>)) {
+            natives::entityDetach.call(moved_, true, true);
+        }
+    }
+
+    void holdAt(const Vec3 &position) const {
+        moved_.setPosition(position);
+        towed_.hold(position);
+    }
+
     enum class Search : uint8_t { None, Loading, Looking, Done };
 
     [[nodiscard]] bool needsGround() const { return arrival_ == Arrival::Ground || needsSearch(); }
@@ -145,6 +201,7 @@ class Teleport {
     void stopFall() const {
         if (areKnown(needs<natives::entitySetVelocity>)) {
             moved_.setVelocity({});
+            towed_.stopFall();
         }
     }
 
@@ -168,7 +225,7 @@ class Teleport {
             }
             return;
         }
-        const StreetSearch::State state = street_.update();
+        StreetSearch::State state = street_.update();
         if (state == StreetSearch::State::Looking) {
             return;
         }
@@ -181,6 +238,13 @@ class Teleport {
         if (arrival_ == Arrival::Inside && state == StreetSearch::State::Beside && !isInVehicle() && goInside()) {
             enterRoom();
             return;
+        }
+        if (isAfloat()) {
+            state = StreetSearch::State::AtMiddle;
+        } else if (state == StreetSearch::State::Beside && street_.isTooFar()) {
+            report("that is too far away, so nearer");
+            state = street_.chooseNearer();
+            reportStreet(state);
         }
         isBeside_ = state == StreetSearch::State::Beside;
         if (isBeside_) {
@@ -197,6 +261,12 @@ class Teleport {
     }
 
     [[nodiscard]] bool isInVehicle() const { return moved_.kind() == EntityKind::Vehicle; }
+
+    /* A boat to a place on the water stays there, and does not go to the shore. */
+    [[nodiscard]] bool isAfloat() const {
+        constexpr float dry = 0.6F; /* the sea is at 0 */
+        return isInVehicle() && surface_ < dry && !standsOnGround(Vehicle(moved_.handle()));
+    }
 
     /* A book or a car is on a floor that somebody can reach, so what looks like a roof has one below it. */
     bool goInside() {
@@ -266,7 +336,7 @@ class Teleport {
             report("no floor");
             arrival_ = arrival_ == Arrival::ViewOnFloor ? Arrival::View : Arrival::Beside;
             started_ = pacedFrames();
-            moved_.setPosition(above(0));
+            holdAt(above(0));
         }
     }
 
@@ -279,7 +349,7 @@ class Teleport {
         isUnderRoof_ = true;
         floorHeight_ = height;
         target_.z = height + aboveGround;
-        moved_.setPosition(target_);
+        holdAt(target_);
         startSearch();
     }
 
@@ -290,7 +360,7 @@ class Teleport {
             startClearing();
             return;
         }
-        moved_.setPosition(target_); /* the game loads what is around the player */
+        holdAt(target_); /* the game loads what is around the player */
         roomStarted_ = pacedFrames();
         roomReady_ = 0;
     }
@@ -406,7 +476,7 @@ class Teleport {
         } else if (height != height_) {
             height_ = height;
             report("trying higher");
-            moved_.setPosition(above(height));
+            holdAt(above(height));
         }
     }
 
@@ -424,11 +494,11 @@ class Teleport {
         Vec3 place = target_ + way;
         float height = 0.0F;
         if (!surfaceBelow({.x = place.x, .y = place.y, .z = sky}, height)) {
-            moved_.setPosition(target_);
+            holdAt(target_);
             return;
         }
         place.z = height + aboveGround;
-        moved_.setPosition(place);
+        holdAt(place);
         if (arrival_ == Arrival::View && !isInVehicle()) {
             moved_.turnTo(target_ - place);
         }
@@ -446,17 +516,33 @@ class Teleport {
 
     void goBack() {
         report("nothing to stand on");
-        target_ = origin_;
-        release();
+        goHome();
         showHelp("There is nothing to stand on there.");
     }
 
+    /* Where a vehicle was, there is room for it. */
+    void goHome() {
+        target_ = origin_;
+        isParked_ = false;
+        release();
+        towed_.land(placeAtTarget());
+    }
+
+    [[nodiscard]] VehiclePlace placeAtTarget() const {
+        return {.ground = target_ - Vec3{.z = VehicleSize::of(moved_).bottom}, .way = way_};
+    }
+
     void finish() {
+        if (needsParking()) {
+            startParking();
+            return;
+        }
         report("arrived");
         last_ = origin_;
         wasOnFloor_ = isFromFloor_;
         hasLast_ = true;
         release();
+        towed_.land(isParked_ ? parked_ : placeAtTarget());
         if (isBeside_) {
             if (!isInVehicle()) {
                 moved_.turnTo(middle_ - target_);
@@ -466,11 +552,127 @@ class Teleport {
     }
 
     void release() {
+        letGoOfGround();
         moved_.setPosition(target_);
         stopFall();
+        if (isParked_ && isInVehicle()) {
+            putVehicle(Vehicle(moved_.handle()), parked_);
+        }
         moved_.setFrozen(false);
         isRunning_ = false;
     }
+
+    /* --- Room for a vehicle ---------------------------------------------------------------------- */
+
+    /* An aircraft that goes to an exact place may be meant to be in the air there. */
+    [[nodiscard]] bool needsParking() const {
+        if (isParked_ || wasParkingTried_ || !isInVehicle() || !areKnown(needs<rayNeeds>)) {
+            return false;
+        }
+        const VehicleInfo *const info = infoOf(static_cast<VehicleModel>(moved_.model()));
+        const bool flies = info != nullptr && (info->kind == VehicleKind::Helicopter || info->kind == VehicleKind::Plane);
+        return standsOnGround(Vehicle(moved_.handle())) && VehicleSize::of(moved_) && !(flies && arrival_ == Arrival::Exact);
+    }
+
+    void startParking() {
+        isParking_ = true;
+        isLooking_ = false;
+        parkingSince_ = pacedFrames();
+        holdAt(target_); /* the walls there load later than the ground */
+    }
+
+    void park() {
+        constexpr uint32_t framesForWalls = 15;
+        constexpr float above = 1.0F;
+        constexpr float below = 4.0F;
+        if (pacedFrames() - parkingSince_ < framesForWalls) {
+            return;
+        }
+        const Vehicle vehicle(moved_.handle());
+        if (!isLooking_) {
+            Vec3 ground;
+            if (!groundNear(target_, above, below, vehicle, ground)) { /* in the air or on the water */
+                endParking(false);
+                return;
+            }
+            parked_ = {.ground = ground, .way = way_};
+            spot_.start(vehicle, parked_, towed_.trailer(), towed_.place());
+            isLooking_ = true;
+        }
+        const VehicleSpot::State state = spot_.update();
+        if (state == VehicleSpot::State::Looking) {
+            return;
+        }
+        if (state == VehicleSpot::State::Found) {
+            const float away = spot_.place().ground.distance(parked_.ground);
+            parked_ = spot_.place();
+            report(away > 1.0F ? "something is there, so the vehicle goes beside it" : "there is room for the vehicle");
+            endParking(true);
+        } else if (towed_) {
+            towed_.sendBack();
+            showHelp("There is no room for the trailer there. It stays where it was.");
+            spot_.leaveTrailer();
+        } else {
+            report("no room for the vehicle"); /* at least on the ground */
+            endParking(true);
+        }
+    }
+
+    void endParking(bool onGround) {
+        isParking_ = false;
+        isLooking_ = false;
+        wasParkingTried_ = true;
+        isParked_ = onGround;
+        if (onGround) {
+            target_ = parked_.ground + Vec3{.z = VehicleSize::of(moved_).bottom};
+            guarded_ = Vehicle(moved_.handle());
+            guardedSince_ = pacedFrames();
+        }
+        finish();
+    }
+
+    /* The ground may load only after a vehicle has fallen through it. This puts it back up. */
+    void guard() {
+        constexpr uint32_t longest = 150;
+        constexpr float slowestFall = 4.0F; /* metres per second */
+        constexpr float above = 1.5F;
+        constexpr float overRoof = 2.0F;
+        if (!guarded_) {
+            return;
+        }
+        if (pacedFrames() - guardedSince_ > longest || Player::current().vehicle() != guarded_ ||
+            !areKnown(needs<Entity::velocityNeeds>)) {
+            guarded_ = {};
+            return;
+        }
+        const Vec3 velocity = guarded_.velocity();
+        const Vec3 position = guarded_.position();
+        if (-velocity.z < slowestFall || -velocity.z < velocity.horizontalLength()) {
+            return;
+        }
+        const Vec3 from = {.x = position.x, .y = position.y, .z = parked_.ground.z + above};
+        const Vec3 to = position + Vec3{.z = overRoof};
+        RayEnd ground;
+        if (from.z <= to.z || !castRay(from, to, RayKind::World, guarded_, ground) || !ground.hit) {
+            return;
+        }
+        report("fell through the ground, so back up");
+        guarded_.setVelocity({});
+        putVehicle(guarded_, {.ground = ground.position, .way = parked_.way});
+        guarded_.setVelocity({});
+    }
+
+    Towed towed_;
+    VehicleSpot spot_;
+    VehiclePlace parked_;           /* where the vehicle comes down */
+    Vec3 way_;                      /* forward, at the start */
+    Vehicle guarded_;               /* for some seconds after it came down */
+    uint32_t guardedSince_ = 0;
+    uint32_t parkingSince_ = 0;
+    bool isLettingGo_ = false;      /* of the trailer, before anything moves */
+    bool isParking_ = false;        /* looks for room */
+    bool isParked_ = false;         /* `parked_` is on the ground */
+    bool wasParkingTried_ = false;
 
     bool isRunning_ = false;
     Arrival arrival_ = Arrival::Exact;

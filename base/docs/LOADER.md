@@ -77,6 +77,31 @@ makes objects in the HUD needs `leaveHud`. One that needs more than two seconds 
 A routine that the game calls through such a pointer begins with a `Visit` (`ol/visit.hpp`), so that the memory waits for its thread.
 What does not end within 30 seconds of play, or a HUD that is not drawn for 10, counts as left behind, and the memory stays.
 
+## Memory of the loader
+
+The menu goes into memory of the loader, which does not count for the game: on firmware 14.42 the game keeps the 2 MB of flexible memory that
+it has left, while the old way takes all of it. The idea is from OpenLeonidaMenu 0.7. `make SHARED_STEP=0` builds the old way only, and
+`make shared-tests` builds three payloads for a console on which it does not work. Each goes further than the one before:
+
+| Build | What it does in the game |
+|---|---|
+| `shared1` | opens and maps the memory, compares all of it, gives its code the right to run, and gives it back. No code runs in it. The menu goes in the old way |
+| `shared2` | also runs three instructions on each page of the code, then gives it back. The menu goes in the old way |
+| `shared3` | leaves the menu in it |
+
+1. `SharedMemory::create` makes the memory and fills it. `tryHere` runs code in it in the loader first, where a crash is caught.
+2. `SharedGame::open` lets the game open and map it (`shareStub`), and takes the name away at once. The loader reads all of it through the system and compares.
+3. The game makes the code read-only for an entry of its own, the loader gives it the right to run, and the game calls each page once (`tryStub`).
+4. The menu is written through the loader's own view of the memory. The game has the code only as read and run.
+
+When a step is refused, the game gives the memory back and the menu goes in the old way, with its limit of 0x350000 bytes. When that cannot be given back,
+nothing else is put in. A crash of the game while code runs in the new memory cannot be caught. For that, `/data/<id>/loader.shared` is there from
+the first try until the menu has worked for 10 seconds. When it is left over twice, that version uses the old way until somebody removes the file.
+
+A later loader of any version takes such a menu out in the same way as the others, up to 0x1000000 bytes.
+
+The lines `left ...` say what `sceKernelAvailableFlexibleMemorySize` and `sceKernelAvailableDirectMemorySize` answer in the game.
+
 ## Notifications
 
 The loader has no window, so it uses notifications of the console, from `notify` in `log.cpp`. The first one shows that it is

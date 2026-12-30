@@ -9,8 +9,11 @@
 
 namespace places {
 
-inline constexpr const char *arrivalNames[] = {"The best spot", "On the street", "On the roof", nullptr};
+inline constexpr const char *arrivalNames[] = {"The best spot", "On the street", "On the roof", "Exactly there", nullptr};
 extern int32_t arrival;
+
+/* How to arrive at a point whose height nobody knows, such as the waypoint, as chosen in "Where to land". */
+ol::Arrival arrivalAtPoint();
 
 /* Tells the player when they are still on the way to the last place. */
 bool go(const ol::Vec3 &place, ol::Arrival how, ol::Floor floor = ol::Floor::Street);

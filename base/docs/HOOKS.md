@@ -32,6 +32,8 @@ All stubs look alike and their numbers differ between versions, so find the one 
   `+0x4c`. Bit 31 of the buttons belongs to the system and must be kept.
 - The sticks are the four bytes at `+0x04`: left x and y, right x and y, with 128 in the middle. The quick wheel puts the
   right one there while it is open.
+- How far L2 and R2 are pulled is at `+0x08` and `+0x09`, up to 255. When the core presses one of them for the game, the
+  hook writes 255 there too.
 - Pattern at `0x8789fac`, just before the call:
   `8b bf b0 05 00 00 85 ff 78 ?? 48 8d b5 60 ff ff ff e8`
 
@@ -63,6 +65,17 @@ calls through the slot when it finds another.
 - The count at `+0x1548` of `sound_clock` goes up each time all sounds have made their samples.
 - To find the slot, look for the routine that compares the first entry of a vtable with four known routines, one after
   the other. The first of them is `sound_routine`.
+
+## Scripts: `script_thread_class`, `script_routine`
+
+Each entry of `script_threads` is an object that starts with a pointer to `script_thread_class`, a list of 14 functions.
+The one at `+0x20`, `script_routine`, runs the script for a frame. The list cannot be written to, but the object can.
+While a feature asks for `runAfterScript`, the core gives the main script's object a copy of the list with its own function
+there (`core/src/after_script.cpp`). It calls the game's function and then runs the tasks. The loader has no part in it.
+
+- It is only done when the list holds `script_routine`. If not, the log has `script: not as expected, holds ...`.
+- The object gets the game's list back when nobody asks for a second, and before another version takes over.
+- `script: tasks run after number 7` is the sign that it works, and `no run any more` that the script stands still.
 
 ## Texts: `text_files`, `text_plain`, `text_forms`
 

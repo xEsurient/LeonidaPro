@@ -46,7 +46,10 @@ enum class Answer : int32_t { None = 0, Busy = 1, Queued = 5 };
 
 using CreateVehicle = int32_t(const VehicleOptions *options, const void *extras, Answer *answer);
 
-/* Makes one vehicle at a time. The game does not say which one it made, so this looks for a new one of the model. */
+/* The game makes it as one of a script (its origin is 7), as it does with people from requestPerson, and does not take
+ * those away when the player is far off. So there is nothing more to do for it to stay.
+ *
+ * Makes one vehicle at a time. The game does not say which one it made, so this looks for a new one of the model. */
 class VehicleSpawner {
   public:
     bool start(const VehicleRequest &request, VehicleReady ready) {
@@ -109,7 +112,6 @@ class VehicleSpawner {
     void create();
 
     void settle(const Vehicle &vehicle) const {
-        natives::entityKeep.call(vehicle, true, 0);
         if (!request_.inTheAir) {
             vehicle.putOnGround();
         }

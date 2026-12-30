@@ -15,7 +15,19 @@ bool findPoint(const ol::Vec3 &place, ScreenPoint &point);
 
 /* `line` is how thick it is on the stage. What is beside the screen is left out. */
 void drawLine(const ScreenPoint &from, const ScreenPoint &to, uint32_t color, float line = 4.0F);
+
+/* The bar that such a line is. Returns false when nothing of it is on the screen. */
+struct Stroke {
+    ScreenPoint middle;
+    float length = 0.0F; /* on a screen that is a square of 1 by 1 */
+    float thickness = 0.0F;
+    float angle = 0.0F;
+};
+bool findStroke(const ScreenPoint &from, const ScreenPoint &to, float line, Stroke &stroke);
+
 void drawDot(const ScreenPoint &middle, float size, uint32_t color);
+/* Around a point. The size is on the stage, and `alpha` up to 255. */
+void drawBlockAt(const ScreenPoint &middle, float width, float height, uint32_t color, int32_t alpha);
 /* The radius is a part of the height of the screen. */
 void drawCircle(const ScreenPoint &middle, float radius, uint32_t color, float line = 4.0F, int32_t corners = 12);
 
@@ -45,6 +57,9 @@ void drawOutline(const ScreenBox &box, uint32_t color, float line = 4.0F);
 
 /* A filled bar on its left side, from the bottom up. `part` is from 0 to 1. */
 void drawMeter(const ScreenBox &box, float part, uint32_t color);
+constexpr int32_t meterBars(float part) {
+    return part < 1.0F ? 2 : 1;
+}
 
 /* Below the box, in the middle. Returns false when the overlay has no line left. */
 bool writeBelow(const ScreenBox &box, const char *text, uint32_t color);

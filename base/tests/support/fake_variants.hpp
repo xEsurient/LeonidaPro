@@ -46,6 +46,11 @@ class FakeVariants {
         connect();
     }
 
+    /* The game knows a set of parts for a weapon that is given by its name. */
+    void setUsualParts(Weapon weapon, uint32_t parts) {
+        std::ranges::find(items_, static_cast<uint32_t>(weapon), &Item::id)->usualParts = parts;
+    }
+
     void unloadLast() {
         assemblies_.back().isLoaded = 0;
         connect();
@@ -102,7 +107,9 @@ class FakeVariants {
         uint32_t id;
         uint32_t unknown1;
         const Type *type;
-        uint8_t unknown2[0x58];
+        uint8_t unknown2[0xc];
+        uint32_t usualParts;
+        uint8_t unknown3[0x48];
     };
 
     struct Field {

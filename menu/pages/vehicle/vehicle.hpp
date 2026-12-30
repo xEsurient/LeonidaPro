@@ -11,6 +11,9 @@ extern const ol::Page autoDrivePage;
 extern const ol::Feature autoDriveFeature;
 void stopAutoDrive();
 
+/* Also while it still slows down, or while a driver comes and goes. */
+bool isAutoDriving();
+
 /* The alarm, the lights and the indicators, which are not settings. */
 void turnVehicleDevicesOff();
 
@@ -26,6 +29,9 @@ uint32_t iconOf(ol::VehicleKind kind);
  * Without a look, the game picks one. */
 void spawnVehicle(ol::VehicleModel model, ol::List<const ol::VehiclePart> parts = {},
                   const ol::VehicleVariant &look = {}, const HandlingPreset &preset = {});
+
+/* Free room for a vehicle beside the player, on the ground. Returns false when there is none. */
+bool findFreeSpace(ol::VehicleModel model, ol::Vec3 &place);
 
 /* How far from the player it is made. */
 float distanceOf(ol::VehicleModel model);

@@ -21,7 +21,7 @@ Page kindPages[vehicleKinds];
 Item vehicleItems[mostShown];
 char vehicleLabels[mostShown][64];
 Page vehiclePages[mostShown];
-Item versionItems[mostVersions];
+static_assert(mostVersions <= longList::mostRows);
 
 /* The ones there is room for. */
 List<const VehicleLook> versionsOf(const VehicleInfo &info) {
@@ -43,8 +43,9 @@ void openVehicle(const Page &page) {
     const VehicleInfo &info = shownVehicles(shownKind)[static_cast<int32_t>(&page - vehiclePages)];
     const List<const VehicleLook> versions = versionsOf(info);
     shownModel = info.model;
+    longList::take(vehiclePages);
     for (int32_t i = 0; i < versions.size(); i++) {
-        versionItems[i] = Action(versions[i].name(), spawn).with(&versions[i]).needs(needs<vehicleNeeds>);
+        longList::rows[i] = Action(versions[i].name(), spawn).with(&versions[i]).needs(needs<vehicleNeeds>);
     }
 }
 
@@ -56,7 +57,7 @@ void openKind(const Page &page) {
         const int32_t versions = versionsOf(info).size();
         TextWriter(vehicleLabels[i]).append(info.englishName, " (", versions, ")");
         vehiclePages[i] = {
-            .title = info.englishName, .items = {versionItems, versions}, .opened = openVehicle, .keepsRows = true};
+            .title = info.englishName, .items = {longList::rows, versions}, .opened = openVehicle, .keepsRows = true};
         vehicleItems[i] = Submenu(vehicleLabels[i], vehiclePages[i]).with(&info);
     }
 }

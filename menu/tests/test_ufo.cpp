@@ -38,7 +38,7 @@ constexpr size_t placeInProp = 0x40;
 
 alignas(8) uint8_t archetypes[2][0x80];
 using Freeze = test::Recorded<natives::entityFreeze>;
-using Detach = test::Recorded<menu::natives::entityDetach>;
+using Detach = test::Recorded<ol::natives::entityDetach>;
 using Light = test::Recorded<menu::natives::light>;
 using Passable = test::Recorded<menu::natives::entityCollision>;
 

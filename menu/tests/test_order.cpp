@@ -277,7 +277,7 @@ TEST(pagesAreInGoodOrder) {
         if (path == "heading") {
             continue;
         }
-        CHECK(rows.size() <= 21);
+        CHECK(rows.size() <= 22);
         std::set<std::string> names;
         for (const Row &row : rows) {
             CHECK_EQUAL(path + row.label + (names.insert(row.label).second ? "" : " twice"), path + row.label);

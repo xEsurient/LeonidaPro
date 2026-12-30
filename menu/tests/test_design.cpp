@@ -225,7 +225,7 @@ void frameWithNatives() {
         }
     };
     lend(natives::playerHandle.index, addresses::codeEnd.index - 1);
-    lend(menu::natives::entityWake.index, menu::addresses::vehicleDrawing.index - 1);
+    lend(menu::natives::vehicleRandomPlate.index, menu::addresses::vehicleDrawing.index - 1);
     lend(menu::addresses::vehicleHandling.index, menu::addresses::handlingBody.index);
     for (const auto id : {addresses::vehicleCreate, addresses::entityLists, addresses::entityHandle, addresses::keyboardOpen,
                           addresses::keyboardState, addresses::keyboardBusy, addresses::keyboardText, addresses::systemScreen}) {

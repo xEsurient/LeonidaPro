@@ -5,12 +5,18 @@
 /* One of the game's hash tables. The low 7 bits of a key are its tag, and the bits above choose the group it is in. */
 template <typename Slot> class GameTable {
   public:
-    explicit GameTable(ol::AddressId address) {
-        const auto header = ol::memory::read<Header>(address.get());
-        const bool isValid = header.groups <= mostGroups && (header.groups & (header.groups - 1)) == 0;
-        if (isValid && ol::memory::isReadable(header.first, header.groups * sizeof(Group))) {
-            groups_ = header.groups;
-            first_ = header.first;
+    static constexpr uintptr_t usualFirst = 0x8;
+
+    explicit GameTable(ol::AddressId address) : GameTable(address.get()) {}
+
+    /* `firstField` is where its header has the pointer to the groups. */
+    explicit GameTable(uintptr_t header, uintptr_t firstField = usualFirst) {
+        const auto groups = ol::memory::read<uint32_t>(header); /* a power of two */
+        const uintptr_t first = ol::memory::readPointer(header + firstField);
+        const bool isValid = groups <= mostGroups && (groups & (groups - 1)) == 0;
+        if (isValid && ol::memory::isReadable(first, groups * sizeof(Group))) {
+            groups_ = groups;
+            first_ = first;
         }
     }
 
@@ -57,12 +63,6 @@ template <typename Slot> class GameTable {
     static constexpr uint32_t slotsPerGroup = 16;
     static constexpr uint32_t mostGroups = 0x1000;
     static constexpr uint8_t empty = 0x80; /* and those above it are not in use either */
-
-    struct Header {
-        uint32_t groups; /* a power of two */
-        uint32_t slots;
-        uintptr_t first;
-    };
 
     struct Group {
         uint8_t tags[slotsPerGroup];

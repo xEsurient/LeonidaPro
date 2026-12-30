@@ -7,6 +7,13 @@
 extern const ol::Page handlingPage;
 extern const ol::Feature handlingFeature;
 
+/* What the gears of a vehicle are made for, in metres per second. 0 when the game has no such number for
+ * it. */
+float topSpeedOf(const ol::Vehicle &vehicle);
+
+/* The same for the part with the gears itself. */
+float topSpeedIn(uintptr_t gears);
+
 /* At once, and not in the next frame. */
 void stopHandling();
 

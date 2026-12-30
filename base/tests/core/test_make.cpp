@@ -234,7 +234,6 @@ TEST(makesAnObject) {
 
 namespace {
 
-using Keep = test::Recorded<natives::entityKeep>;
 using OnGround = test::Recorded<natives::vehicleOnGround>;
 
 constexpr VehicleRequest someVehicle = {
@@ -248,7 +247,6 @@ void vehicleReady(const Vehicle &vehicle, VehicleResult result) {
 /* One of the same model is already there. */
 void startWithVehicle() {
     start();
-    Keep::use();
     OnGround::use();
     Entities::use(EntityKind::Vehicle);
     test::put(addresses::vehicleCreate, createVehicle);
@@ -272,7 +270,6 @@ TEST(makesAVehicle) {
     test::frames(3);
     CHECK_EQUAL(made.answers, 1);
     CHECK(made.entity == Entities::entity(1));
-    CHECK_EQUAL(Keep::count, 1);
     CHECK_EQUAL(OnGround::count, 1);
     CHECK_EQUAL(ModelRelease::count, 1);
 }
@@ -414,7 +411,6 @@ TEST(loadingCancelsAVehicleBeforeItCanClaimAnotherCar) {
     test::game.loading = 0;
     test::frames(40);
     CHECK_EQUAL(made.answers, 0);
-    CHECK_EQUAL(Keep::count, 0);
     CHECK_EQUAL(OnGround::count, 0);
     CHECK_EQUAL(ModelRelease::count, 1);
     CHECK_EQUAL(madeEntities().size(), 0);

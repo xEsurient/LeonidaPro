@@ -273,7 +273,9 @@ void record(uint64_t object, std::string_view name, const void *args, uint32_t c
         const uint8_t *const value = static_cast<const uint8_t *>(args) + (i * valueSize);
         uint32_t type = 0;
         std::memcpy(&type, value + typePlace, sizeof type);
-        call.numbers.push_back(type == numberType ? readData<double>(value) : 0.0);
+        call.numbers.push_back(type == numberType      ? readData<double>(value)
+                               : type == countedObject ? static_cast<double>(readData<uint64_t>(value))
+                                                       : 0.0);
     }
     target.calls.push_back(std::move(call));
 }

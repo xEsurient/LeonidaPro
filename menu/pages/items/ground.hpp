@@ -16,6 +16,6 @@ void clear();
 
 extern const ol::Feature feature;
 
-inline constexpr auto putNeeds = ol::listOf<ol::propNeeds, ol::natives::entityKeep, ol::Inventory::itemNeeds>;
+inline constexpr auto putNeeds = ol::listOf<ol::propNeeds, ol::Inventory::itemNeeds>;
 
 } // namespace ground

@@ -87,14 +87,14 @@ Texture pictureOfRow(const Item &item) {
 
 /* A check mark for what they wear. */
 void writeRows() {
-    if (clothesRows::owner != kindPages) {
+    if (!longList::isTakenBy(kindPages)) {
         return; /* another list uses them now */
     }
-    const List<Item> rows = clothesRows::rows;
+    const List<Item> rows = longList::rows;
     static ClothesPiece wornRoom[mostClothesOnPerson];
     const List<ClothesPiece> worn = shownClothes().pieces(wornRoom);
     for (int32_t i = 0; i < pieces.size(); i++) {
-        rows[i] = Action(clothesRows::labels[i], choose).with(&pieces[i]).needs(needs<Clothes::needs>);
+        rows[i] = Action(clothesRows::labelAt(i), choose).with(&pieces[i]).needs(needs<Clothes::needs>);
         for (const ClothesPiece &other : worn) {
             if (other == pieces[i]) {
                 rows[i] = rows[i].icon(icons::check);
@@ -127,7 +127,7 @@ void choose(const Item &item) {
 
 void writeLabel(int32_t index) {
     const ClothesPiece &piece = pieces[index];
-    TextWriter label(clothesRows::labels[index]);
+    TextWriter label(clothesRows::labelAt(index), clothesRows::labelSize);
     const char *const name = nameOf(piece);
     label.append(name != nullptr ? name : "Without a name");
     if (const char *const colour = colourOf(piece)) {
@@ -143,7 +143,7 @@ void openKind(const Page &page) {
     static const Item nothing[] = {Section("Nothing here for this character")};
     shownKind = kindOf[index];
     pieces = {};
-    clothesRows::owner = kindPages;
+    longList::take(kindPages);
     if (areKnown(needs<Clothes::needs>)) {
         pieces = shownKind->area != TattooArea::None
                      ? tattoosFor(shownKind->area, clothesRows::pieces)
@@ -153,7 +153,7 @@ void openKind(const Page &page) {
         writeLabel(i);
     }
     writeRows();
-    kindPages[index].items = pieces.size() > 0 ? List<const Item>(clothesRows::rows, pieces.size()) : List<const Item>(nothing);
+    kindPages[index].items = pieces.size() > 0 ? List<const Item>(longList::rows, pieces.size()) : List<const Item>(nothing);
 }
 
 /* --- The pages above ----------------------------------------------------------------------------- */
@@ -170,7 +170,7 @@ void openList(const Page & /*page*/) {
         const int32_t first = used;
         for (const Kind &kind : kindGroups[group].kinds) {
             kindOf[used] = &kind;
-            kindPages[used] = {.title = kind.name, .opened = openKind, .picture = pictureOfRow};
+            kindPages[used] = {.title = kind.name, .opened = openKind, .picture = pictureOfRow, .usesLongList = true};
             kindItems[used] = Submenu(kind.name, kindPages[used]).needs(needs<Clothes::needs>);
             used++;
         }
@@ -216,9 +216,6 @@ Clothes shownClothes() {
     return isShownFirst && model ? model.clothes() : Player::current().clothes();
 }
 
-const Page *clothesRows::owner;
 ClothesPiece clothesRows::pieces[mostClothesInSlot];
-Item clothesRows::rows[mostClothesInSlot];
-char clothesRows::labels[mostClothesInSlot][labelSize];
 
 const Page clothesPage = {.title = "Clothes and looks", .items = items};

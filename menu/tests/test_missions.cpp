@@ -1,7 +1,10 @@
 #include "check.hpp"
 #include "fake_car.hpp"
 #include "fake_missions.hpp"
+#include "fake_pause_menu.hpp"
 #include "recorded.hpp"
+
+#include <cstring>
 
 #include "ol/ol.hpp"
 
@@ -740,6 +743,265 @@ TEST(aLoadedSaveIsNotChangedByAStoryReplay) {
     test::press(buttons::cross);
     CHECK(test::shows("none"));
     CHECK_EQUAL(story.missions.flags(story.mission), FakeMissions::open | FakeMissions::seen);
+}
+
+namespace {
+
+/* The page with the missions, from wherever the menu is. */
+void openMissions() {
+    if (!isMenuOpen()) {
+        test::openMenu();
+    }
+    for (int32_t i = 0; i < 6; i++) {
+        test::press(buttons::circle);
+    }
+    test::openMenu();
+    CHECK(test::choose("Missions"));
+    test::frames(40); /* it reads what the game offers */
+}
+
+/* In the middle of a story mission that is replayed: tells the game this, which then shows a loading screen. */
+void orderAndLoad(FakeStory &story, FakePauseMenu &pauseMenu, const char *label) {
+    pauseMenu.offer(true, true, true, true);
+    story.play();
+    openMissions();
+    CHECK(test::choose(label));
+    CHECK(helpHas("Press again"));
+    test::press(buttons::cross);
+    CHECK_EQUAL(FakePauseMenu::sent.size(), 1U);
+    test::frames(30); /* it takes a moment to begin */
+    story.missions.setState(story.mission, -1);
+    pauseMenu.withdraw();
+    test::frames(30);
+    loadASave();
+}
+
+} // namespace
+
+TEST(aRestartDoesNotDisturbAStoryReplay) {
+    for (const char *label : {"Restart from checkpoint", "Restart mission", "Skip this section"}) {
+        start();
+        FakeStory story;
+        FakePauseMenu pauseMenu;
+        story.offer();
+        orderAndLoad(story, pauseMenu, label);
+        story.play(); /* the same mission, from its checkpoint */
+        story.missions.setState(story.mission, 0);
+        test::frames(untilLeft);
+        CHECK(story.isUntouched()); /* known as the same save, so it is put back when it is left */
+    }
+}
+
+TEST(aRestartedStoryReplayIsStillCompared) {
+    start();
+    FakeStory story;
+    FakePauseMenu pauseMenu;
+    story.offer();
+    orderAndLoad(story, pauseMenu, "Restart mission");
+    story.play();
+    story.finish();
+    test::frames(untilCompared);
+    CHECK(helpHas("no other mission changed."));
+}
+
+/* The mission does not run after it, so it may be another save. */
+TEST(aSaveLoadedAfterARestartIsNotChanged) {
+    start();
+    FakeStory story;
+    FakePauseMenu pauseMenu;
+    story.offer();
+    orderAndLoad(story, pauseMenu, "Restart mission");
+    test::frames(30 * 15);
+    story.play();
+    story.missions.setState(story.mission, 0);
+    test::frames(untilLeft);
+    CHECK_EQUAL(story.missions.flags(story.mission), FakeMissions::open | FakeMissions::seen);
+}
+
+/* The mission is left, but whether it is the same save is not known. */
+TEST(aQuitWithALoadingScreenLeavesAStoryReplayPending) {
+    start();
+    FakeStory story;
+    FakePauseMenu pauseMenu;
+    story.offer();
+    orderAndLoad(story, pauseMenu, "Quit mission");
+    test::frames(untilLeft);
+    CHECK_EQUAL(story.missions.flags(story.mission), FakeMissions::open | FakeMissions::seen);
+    CHECK(story.missions.isOffered(story.mission));
+}
+
+namespace {
+
+/* What tells one save from another: its clock and its money. */
+struct FakeSave {
+    alignas(16) uint8_t scripts[0x1000] = {};
+    uintptr_t scriptStart = reinterpret_cast<uintptr_t>(scripts);
+    uint64_t scriptSize = sizeof scripts;
+    static inline int64_t money;
+    static inline uint8_t component[0x20];
+    static inline uint8_t inventory[0x100];
+
+    FakeSave() {
+        constexpr uint32_t jason = textKeyOf("player_jason");
+        uint8_t *const object = scripts + 0x100;
+        const uintptr_t holder = scriptStart + 0x400;
+        const uintptr_t all = reinterpret_cast<uintptr_t>(inventory);
+        const uint32_t person = 0x25350e5c;
+        std::memcpy(object + 0x0c, &jason, sizeof jason);
+        std::memcpy(object + 0x14, &person, sizeof person);
+        std::memcpy(object + 0x50, &holder, sizeof holder);
+        std::memcpy(scripts + 0x408, &jason, sizeof jason);
+        std::memcpy(component + 0x18, &all, sizeof all);
+        money = 1234;
+        setClock(1'566'000'000);
+        test::put(menu::addresses::scriptMemory, &scriptStart);
+        test::put(menu::addresses::scriptMemorySize, &scriptSize);
+        test::put(
+            addresses::inventoryOf, +[](uint32_t /*number*/) { return reinterpret_cast<uintptr_t>(component); });
+        test::put(
+            addresses::inventoryBalance,
+            +[](const void * /*all*/, uint32_t /*kind*/, uint32_t /*balance*/) { return money; });
+        test::putRest(needs<Player::moneyNeeds>);
+    }
+
+    int32_t clock = 0;
+    void setClock(int32_t seconds) {
+        clock = seconds;
+        std::memcpy(scripts + 0x160, &clock, sizeof clock);
+    }
+
+    /* The clock of the game runs 30 times as fast. */
+    void run(int32_t seconds) {
+        for (int32_t i = 0; i < seconds; i++) {
+            setClock(clock + 30);
+            test::frames(30);
+        }
+    }
+};
+
+/* A story mission is replayed, and then comes a loading screen, after which it does not run. */
+void replayUntilALoad(FakeStory &story, FakeSave &save) {
+    story.offer();
+    save.run(3);
+    story.play();
+    save.run(5);
+    test::press(test::openCombo);
+    story.missions.setState(story.mission, -1);
+}
+
+constexpr int32_t longEnough = 60; /* seconds */
+
+} // namespace
+
+TEST(aQuitInTheSameSavePutsAStoryReplayBack) {
+    start();
+    FakeStory story;
+    FakeSave save;
+    replayUntilALoad(story, save);
+    loadASave();
+    save.run(longEnough);
+    CHECK(story.isUntouched());
+    CHECK(helpHas("counts as done again") || helpHas("no other mission changed"));
+}
+
+TEST(aQuitCanTakeTheClockAndTheMoneyBackToTheStart) {
+    start();
+    FakeStory story;
+    FakeSave save;
+    story.offer();
+    save.run(3);
+    const int32_t atStart = save.clock;
+    story.play();
+    FakeSave::money += 500; /* loot */
+    save.run(20);
+    test::press(test::openCombo);
+    story.missions.setState(story.mission, -1);
+    save.setClock(atStart);
+    FakeSave::money -= 500;
+    loadASave();
+    save.run(longEnough);
+    CHECK(story.isUntouched());
+}
+
+/* Each of these is another save, or may be one. It is told once and nothing is marked. */
+TEST(aSaveThatIsNotTheSameIsNotMarked) {
+    for (int32_t i = 0; i < 5; i++) {
+        start();
+        FakeStory story;
+        FakeSave save;
+        replayUntilALoad(story, save);
+        switch (i) {
+        case 0:
+            save.setClock(save.clock - 3600); /* before it was offered */
+            break;
+        case 1:
+            save.setClock(save.clock + 7200);
+            break;
+        case 2:
+            FakeSave::money += 1;
+            break;
+        case 3:
+            story.missions.flags(story.other) = 0;
+            break;
+        default:
+            test::remove(menu::addresses::scriptMemory);
+            break;
+        }
+        loadASave();
+        save.run(longEnough);
+        CHECK_EQUAL(story.missions.flags(story.mission), FakeMissions::open | FakeMissions::seen);
+        CHECK(helpHas("go to Missions, \"Put it back as it was\""));
+        test::game.help.clear();
+        loadASave();
+        save.run(longEnough);
+        CHECK_EQUAL(test::game.help, "");
+        CHECK_EQUAL(story.missions.flags(story.mission), FakeMissions::open | FakeMissions::seen);
+    }
+}
+
+/* What is left of the old world says nothing about the new one. */
+TEST(aClockThatStandsStillProvesNothing) {
+    start();
+    FakeStory story;
+    FakeSave save;
+    replayUntilALoad(story, save);
+    loadASave();
+    test::frames(30 * longEnough);
+    CHECK_EQUAL(story.missions.flags(story.mission), FakeMissions::open | FakeMissions::seen);
+}
+
+/* The player died on the way to its start. */
+TEST(aReplayThatHasNotStartedGoesOnAfterALoadingScreen) {
+    start();
+    FakeStory story;
+    FakeSave save;
+    story.offer();
+    save.run(5);
+    test::press(test::openCombo);
+    loadASave();
+    save.run(longEnough);
+    CHECK(story.missions.isOffered(story.mission));
+    story.play();
+    story.finish();
+    test::frames(untilCompared);
+    CHECK(helpHas("no other mission changed."));
+}
+
+TEST(aQuitWithoutALoadingScreenPutsAReplayBack) {
+    start();
+    FakeStory story;
+    FakePauseMenu pauseMenu;
+    story.offer();
+    pauseMenu.offer(true, true, true, true);
+    story.play();
+    openMissions();
+    CHECK(test::choose("Quit mission"));
+    test::press(buttons::cross);
+    CHECK_EQUAL(FakePauseMenu::sent.size(), 1U);
+    pauseMenu.withdraw();
+    story.missions.setState(story.mission, 0);
+    test::frames(untilLeft);
+    CHECK(story.isUntouched());
 }
 
 TEST(aSaveWithoutTheMissionEndsAStoryReplay) {

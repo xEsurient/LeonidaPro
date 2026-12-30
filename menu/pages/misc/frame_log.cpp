@@ -2,6 +2,7 @@
 
 #include "misc/frame_rate.hpp"
 #include "misc/resolution.hpp"
+#include "weapons/esp.hpp"
 #include "world/density.hpp"
 
 using namespace ol;
@@ -19,6 +20,7 @@ struct Conditions {
     int32_t height = 0;
     int32_t traffic = 0;
     int32_t people = 0;
+    int32_t esp = 0; /* what it shows */
 
     bool operator==(const Conditions &) const = default;
 };
@@ -36,7 +38,7 @@ int32_t lines; /* in the log so far */
 
 void write() {
     constexpr uint64_t second = 1'000'000;
-    char text[192];
+    char text[320];
     TextWriter out(text);
     out.append("frames: ", static_cast<int32_t>(((now.frames * second) + (now.passed / 2)) / now.passed), " FPS; ms <18/21/24/27/30/35/50/more:");
     for (const int32_t frames : now.found) {
@@ -44,6 +46,12 @@ void write() {
     }
     out.append(" %; 60 ").append(now.conditions.isSixty ? "on" : "off").append(", ", now.conditions.height, "p, traffic ");
     out.append(now.conditions.traffic, ", people ", now.conditions.people);
+    if (const EspUse &use = espUse; now.conditions.esp != 0 && use.frames > 0) {
+        /* In a frame, to compare its styles. */
+        out.append("; ESP ", espStyle(), ": ", use.marks / use.frames, " marks, ", use.glowing / use.frames, " glow, ");
+        out.append(use.bars / use.frames, " bars, ", use.texts / use.frames, " texts, ", use.time / use.frames);
+        out.append(" us, drawn in ", (use.frames * 100) / now.frames, " %");
+    }
     log(text);
 }
 
@@ -57,9 +65,10 @@ void measure() {
         return;
     }
     const Conditions conditions = {
-        .isSixty = sixtyFps, .height = drawnHeight(), .traffic = trafficPercent, .people = peoplePercent};
+        .isSixty = sixtyFps, .height = drawnHeight(), .traffic = trafficPercent, .people = peoplePercent, .esp = espLook()};
     if (conditions != now.conditions) {
         now = {.conditions = conditions, .last = time};
+        espUse = {};
         return;
     }
     const uint64_t took = time - now.last; /* huge when the clock went backwards */
@@ -70,6 +79,7 @@ void measure() {
     }
     if (now.skipped < settling) {
         now.skipped += took;
+        espUse = {};
         return;
     }
     int32_t group = 0;
@@ -83,6 +93,7 @@ void measure() {
         write();
         lines++;
         now = {.conditions = conditions, .last = time, .skipped = settling};
+        espUse = {};
     }
 }
 

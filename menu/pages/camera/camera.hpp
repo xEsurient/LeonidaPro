@@ -45,6 +45,17 @@ uint32_t posesShown();
  * a pose was shown. */
 float headingUnderPose();
 
+/* What the game's own camera has just worked out for the picture of this frame, with all changes of the menu. The place is
+ * in the world. */
+struct CameraView {
+    CameraPose pose;
+    float fieldOfView = 0.0F; /* degrees */
+};
+
+/* Calls it in the game's camera update, after the features had their turn and possibly on another thread. nullptr ends
+ * that. */
+void watchCamera(void (*seen)(const CameraView &view));
+
 /* What changing the game's own camera takes. */
 inline constexpr auto cameraHookNeeds =
     ol::listOf<menu::addresses::gameCamera, menu::addresses::gameCameraClass, menu::values::gameCameraView>;

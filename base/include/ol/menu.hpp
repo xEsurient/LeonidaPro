@@ -367,6 +367,10 @@ struct Page {
      * to quick access and the like (see shortcuts.hpp) from pages with one of these two, or without `opened`. */
     bool hasFixedRows = false;
 
+    /* For a page that `opened` fills in the room of longList, without `keepsRows`: another list may take that room, so
+     * `opened` is called again before a row that a search on this page found is used. */
+    bool usesLongList = false;
+
     /* Writes a short text beside its name in the list of categories. */
     void (*note)(TextWriter &out) = nullptr;
 };

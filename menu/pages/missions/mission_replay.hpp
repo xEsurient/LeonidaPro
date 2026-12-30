@@ -1,6 +1,7 @@
 #pragma once
 
 #include "missions/mission_list.hpp"
+#include "missions/same_save.hpp"
 #include "missions/story_watch.hpp"
 
 /* Lets the game offer a finished mission again. It starts and ends the mission itself, as it did the first time, so
@@ -24,13 +25,23 @@ class MissionReplay {
         part_ = {};
         forgetRun();
         isSameSave_ = false;
+        restartChecks_ = 0;
+        same_.forget();
+        hadRun_ = false;
+        isTold_ = false;
         watch_.begin();
     }
 
-    /* Another save may be loaded now, so what ran before says nothing any more. */
-    void playEnded() {
+    /* Another save may be loaded now, so what ran before says nothing any more. Only after `isRestart`, when the menu had
+     * told the game to go back or on in the mission, it is the same save as soon as the mission is seen running again: no
+     * save is made in the middle of one. Otherwise `same_` may prove it. */
+    void playEnded(bool isRestart) {
+        constexpr int32_t restartTakes = 10; /* checks, one a second */
+        restartChecks_ = isRestart && isSameSave_ && hasRun_ ? restartTakes : 0;
+        hadRun_ = hadRun_ || hasRun_;
         forgetRun();
         isSameSave_ = false;
+        same_.playEnded();
         watch_.playEnded();
     }
 
@@ -58,6 +69,8 @@ class MissionReplay {
     bool markDone();
     bool undoStart(uint32_t flags);
     void endWhenLeft();
+    void lookForSameSave();
+    void tellOnce();
     bool endInOtherSave();
     void end(bool tell);
     void forget();
@@ -74,7 +87,12 @@ class MissionReplay {
     StoryWatch watch_;        /* on for a story mission */
     int32_t lockedChecks_ = 0;
     uint32_t learnChecks_ = 0;
-    bool isSameSave_ = false; /* no loading screen and no new start of the menu since it was offered */
+    int32_t restartChecks_ = 0; /* left to see the mission running again */
+    bool isSameSave_ = false; /* the one it was offered in, for certain */
+    SameSave same_;
+    bool hadRun_ = false; /* before a loading screen */
+    bool isTold_ = false; /* that it is still pending */
+    int32_t waitedToTell_ = 0;
 };
 
 inline constexpr auto replayNeeds = ol::listOf<missionNeeds, menu::natives::missionScriptSwitch,

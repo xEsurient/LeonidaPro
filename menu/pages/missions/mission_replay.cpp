@@ -119,6 +119,10 @@ void MissionReplay::startStory(const MissionPart &part) {
     pending_[UndoneField] = 1; /* until it is known to be undone */
     forgetRun();
     isSameSave_ = true;
+    hadRun_ = false;
+    isTold_ = false;
+    same_.forget();
+    same_.see(watch_, false);
     switchScript(part_, true);
     bool isRight = readPart().isOffered && part_.flags == before && !watch_.hasOtherChanged();
     if (isRight) {
@@ -202,8 +206,8 @@ void MissionReplay::end(bool tell) {
 }
 
 /* It ran, and now it does not: the player failed or left it. The game may still ask whether to try again, so this waits
- * until no mission has run for a while. A story mission is left alone after a loading screen, as it may be one of an
- * older save that is played for the first time. */
+ * until no mission has run for a while. After a loading screen a story mission is left alone until it is proven to be
+ * the same save, as it may be one of an older save that is played for the first time. */
 void MissionReplay::endWhenLeft() {
     constexpr int32_t enoughChecks = 20; /* one a second */
     if (isFromBefore() || !hasRun_ || part_.isRunning || !part_.isOpen() || !isInPlay() || isMissionOn() ||
@@ -219,6 +223,37 @@ void MissionReplay::endWhenLeft() {
         log("mission: left, and put back");
         showHelp("You left the replayed mission. It counts as done again.");
     }
+}
+
+/* After a loading screen, such as when the player quits the mission in the pause menu. */
+void MissionReplay::lookForSameSave() {
+    if (isSameSave_) {
+        same_.see(watch_, hasRun_);
+        return;
+    }
+    if (!isInPlay() || !part_.isOpen() || part_.isDone() || !isUndone() || !same_.isProven(watch_)) {
+        return;
+    }
+    log("mission: still the same save after a loading screen");
+    isSameSave_ = true;
+    hasRun_ = hasRun_ || hadRun_;
+}
+
+/* It may be another save, and then to mark it as done would be wrong. So the player decides. */
+void MissionReplay::tellOnce() {
+    constexpr int32_t enoughChecks = 20;
+    if (isTold_ || !isFromBefore() || same_.isLooking() || !isUndone() || part_.isDone() || !part_.isOpen() ||
+        part_.isRunning || !isInPlay() || isMissionOn() || isAnyMissionRunning()) {
+        waitedToTell_ = 0;
+        return;
+    }
+    if (++waitedToTell_ < enoughChecks) {
+        return;
+    }
+    isTold_ = true;
+    log("mission: maybe another save, so it stays pending");
+    showHelp("The story mission you replay still counts as not done. If this is the save you replay it in, go to Missions, "
+             "\"Put it back as it was\". If it is another save, choose \"Forget it\" there.");
 }
 
 /* A story mission that was offered is always open in the save it was offered in. */
@@ -250,6 +285,13 @@ void MissionReplay::update() {
     }
     const MissionPart &part = readPart();
     hasRun_ = hasRun_ || part.isRunning;
+    if (restartChecks_ > 0) {
+        restartChecks_ = part.isRunning ? 0 : restartChecks_ - 1;
+        isSameSave_ = isSameSave_ || part.isRunning;
+    }
+    if (isOfStory()) {
+        lookForSameSave();
+    }
     if (isOfStory() && isSameSave_ && !hasRun_ && ++learnChecks_ % learnEvery == 0) {
         watch_.learnOwnChanges();
     }
@@ -269,6 +311,7 @@ void MissionReplay::update() {
     }
     if (!endInOtherSave()) {
         endWhenLeft();
+        tellOnce();
     }
 }
 

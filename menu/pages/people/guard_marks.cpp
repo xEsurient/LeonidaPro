@@ -72,7 +72,6 @@ void add(Mark &mark) {
     char text[96];
     TextWriter(text).append("bodyguard mark: about to add ", mark.way == 0 ? guardColours[guardColour] : "another");
     log(text);
-    natives::entityKeep.call(mark.guard, true, 0); /* the game marks only what belongs to a script */
     mark.number = menu::natives::mapMarkAdd.call<uint32_t>(style, mark.guard.position());
     if (mark.number != 0 && gameText(companion) != nullptr) {
         menu::natives::markName.call(mark.number, companion);

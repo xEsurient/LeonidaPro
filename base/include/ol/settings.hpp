@@ -24,6 +24,39 @@ namespace ol {
 
 class TextWriter;
 
+/* Many lists of numbers that share one room. Each takes as much of it as it has numbers, without the zeros at its end, so
+ * a few long ones or many short ones fit. All of them always fit in settings.ini at the same time when the room has
+ * `mostKept` numbers. */
+class NumberLists {
+  public:
+    static constexpr int32_t mostKept = 27'306; /* the file has no room for more */
+
+    /* `sizes` has one element for each list, all 0 at first. */
+    constexpr NumberLists(List<uint32_t> room, List<uint16_t> sizes, int32_t longest)
+        : room_(room), sizes_(sizes), longest_(longest) {}
+
+    /* Do not keep it: the numbers move when another list changes. */
+    [[nodiscard]] List<const uint32_t> at(int32_t list) const;
+
+    /* Makes room for a list with this many numbers in place of the one there. They are 0 at first. Nothing changes when
+     * there is no room, and the result is empty then. */
+    [[nodiscard]] List<uint32_t> replace(int32_t list, int32_t size) const;
+
+    /* Returns false when there is no room. All stays as it was then. The numbers may not be from one of these lists. */
+    [[nodiscard]] bool set(int32_t list, List<const uint32_t> numbers) const;
+
+    void clear(int32_t list) const { static_cast<void>(replace(list, 0)); }
+
+    [[nodiscard]] constexpr int32_t longest() const { return longest_; }
+
+  private:
+    [[nodiscard]] int32_t startOf(int32_t list) const;
+
+    List<uint32_t> room_;
+    List<uint16_t> sizes_;
+    int32_t longest_;
+};
+
 class Setting {
   public:
     constexpr Setting(const char *key, bool &value, bool initial)
@@ -44,6 +77,10 @@ class Setting {
     /* An array of ids or other numbers, all 0 at first. The zeros at its end are not written to the file. */
     constexpr Setting(const char *key, List<uint32_t> numbers)
         : key_(key), kind_(Kind::Numbers), numbers_{.first = numbers.begin(), .size = numbers.size()} {}
+
+    /* One of several lists of numbers. In the file it looks the same as an array. */
+    constexpr Setting(const char *key, const NumberLists &lists, int32_t list)
+        : key_(key), kind_(Kind::NumberList), numberList_{.lists = &lists, .index = list} {}
 
     /* A text in an array, which is empty at first. Spaces at its ends are not kept. */
     template <size_t size>
@@ -71,7 +108,7 @@ class Setting {
     void read(const char *text, size_t length) const;
 
   private:
-    enum class Kind : uint8_t { Toggle, Number, Decimal, Choice, Color, Numbers, Text };
+    enum class Kind : uint8_t { Toggle, Number, Decimal, Choice, Color, Numbers, NumberList, Text };
 
     const char *key_;
     Kind kind_;
@@ -95,6 +132,10 @@ class Setting {
             uint32_t *first;
             int32_t size;
         } numbers_;
+        struct {
+            const NumberLists *lists;
+            int32_t index;
+        } numberList_;
         struct {
             char *first;
             size_t size;

@@ -1,7 +1,10 @@
 #include "weapons/esp.hpp"
 
 #include "camera/camera.hpp"
+#include "common/glow.hpp"
+#include "misc/frame_rate.hpp"
 #include "weapons/marks.hpp"
+#include "weapons/steady.hpp"
 
 using namespace ol;
 
@@ -24,6 +27,12 @@ bool showsRiders;
 
 int32_t colour;
 int32_t thickness; /* on the stage */
+int32_t style;     /* of the boxes */
+
+/* The game draws a glow itself, so it takes no bars. */
+constexpr const char *styleNames[] = {"Boxes", "Glow (lighter)", "Glow, only behind walls", nullptr};
+constexpr int32_t boxStyle = 0;
+constexpr int32_t hiddenGlow = 2;
 
 constexpr const char *nameNames[] = {"Off", "Kind", "Full name", nullptr};
 constexpr int32_t kindOnly = 1;
@@ -48,24 +57,116 @@ constexpr uint32_t drivenColour = 0x40D8E8;
 
 /* The game has room for 400 bars and pictures of all scripts in a frame, and leaves out the rest. So the marks stop
  * before that: the farthest ones are left out first, then what is inside of the others. */
-constexpr int32_t mostBars = 280;
+constexpr int32_t mostBars = 260;
 constexpr int32_t barsForOthers = 80;
-constexpr int32_t mostTexts = 8;
-constexpr int32_t mostDetailed = 8;          /* people with a skeleton */
-constexpr float leastHeight = 50.0F;         /* on the stage: a skeleton in less is only a blot */
+constexpr float leastHeight = 50.0F; /* on the stage: a skeleton in less is only a blot */
 
 constexpr int32_t outlineBars = 4;
-constexpr int32_t meterBars = 2;
+
+/* Each bar is a drawing of its own for the game (Xbox 0x29e3220), and each text is made anew in every frame. */
+struct Limits {
+    int32_t bars;
+    int32_t texts;
+    int32_t detailed; /* people with a skeleton */
+};
+constexpr Limits limits[] = {{mostBars, 8, 8}, {150, 6, 6}, {100, 4, 4}, {60, 3, 2}};
+
+/* Takes less while the game is too slow, but only as long as that helps: often something else is the reason. */
+class Pace {
+  public:
+    [[nodiscard]] const Limits &now() const { return limits[level_]; }
+
+    /* Once in each frame, with what was drawn in the last one. */
+    void update(int32_t bars, int32_t texts) {
+        constexpr uint64_t gap = 200'000; /* microseconds: a pause and no frame */
+        constexpr int32_t window = 90;    /* frames */
+        const uint64_t time = clockMicroseconds();
+        const uint64_t took = time - last_;
+        last_ = time;
+        if (took > gap) {
+            restart(level_);
+            return;
+        }
+        const uint64_t slow = 1'050'000U / static_cast<uint32_t>(frameRateLimit()); /* 5 percent too long: 35 ms at 30 FPS */
+        slowFrames_ += took > slow ? 1 : 0;
+        bars_ = bars > bars_ ? bars : bars_;
+        texts_ = texts > texts_ ? texts : texts_;
+        if (++frames_ >= window) {
+            judge(slowFrames_ * 100 / frames_);
+            restart(level_);
+        }
+    }
+
+  private:
+    void restart(int32_t level) {
+        level_ = level;
+        frames_ = slowFrames_ = bars_ = texts_ = 0;
+    }
+
+    /* The next one that would take away something, or this one. */
+    [[nodiscard]] int32_t nextLevel() const {
+        for (int32_t i = level_ + 1; i < count(limits); i++) {
+            if (limits[i].bars < bars_ || limits[i].texts < texts_) {
+                return i;
+            }
+        }
+        return level_;
+    }
+
+    void judge(int32_t slowShare) {
+        constexpr int32_t tooSlow = 20; /* percent of the frames */
+        constexpr int32_t fine = 4;
+        constexpr int32_t longestRest = 160; /* windows, of 3 seconds at 30 FPS */
+        rest_ -= rest_ > 0 ? 1 : 0;
+        if (isTrying_) {
+            isTrying_ = false;
+            if (slowShare * 10 > before_ * 6) {
+                level_ = levelBefore_; /* it was something else */
+                rest_ = nextRest_;
+                nextRest_ = nextRest_ < longestRest ? nextRest_ * 2 : longestRest;
+                return;
+            }
+        }
+        fineWindows_ = slowShare <= fine ? fineWindows_ + 1 : 0;
+        if (slowShare >= tooSlow && rest_ == 0 && nextLevel() != level_) {
+            before_ = slowShare;
+            levelBefore_ = level_;
+            level_ = nextLevel();
+            isTrying_ = true;
+        } else if (level_ > 0 && fineWindows_ >= fineNeeded_) {
+            level_--;
+            fineWindows_ = 0;
+            fineNeeded_ = fineNeeded_ < longestRest ? fineNeeded_ * 2 : longestRest; /* or it would go back and forth */
+        }
+    }
+
+    uint64_t last_ = 0;
+    int32_t level_ = 0;
+    int32_t frames_ = 0;
+    int32_t slowFrames_ = 0;
+    int32_t bars_ = 0; /* the most of them in a frame */
+    int32_t texts_ = 0;
+    bool isTrying_ = false;
+    int32_t before_ = 0; /* how many were slow, before the try */
+    int32_t levelBefore_ = 0;
+    int32_t rest_ = 0; /* windows without a try */
+    int32_t nextRest_ = 20;
+    int32_t fineWindows_ = 0;
+    int32_t fineNeeded_ = 10;
+};
 
 Drawing keptRoom[mostBars];
 constinit KeptDrawings kept(keptRoom);
+
+Pace pace;
 
 /* How many bars are left in this frame. */
 class Room {
   public:
     void start() {
         const int32_t free = freeDrawings() - barsForOthers;
-        left_ = free < mostBars ? free : mostBars;
+        const int32_t most = pace.now().bars;
+        left_ = free < most ? free : most;
     }
 
     bool take(int32_t bars) {
@@ -81,9 +182,11 @@ class Room {
 };
 
 Room room;
+Glow glow;
 Lens lens;
 MarkList marks;
 int32_t texts;
+bool canGlow; /* in this frame */
 bool wasShown;
 
 /* --- Where nothing is drawn -------------------------------------------------------------------- */
@@ -142,6 +245,7 @@ class Report {
         constexpr int32_t first = 300; /* frames */
         constexpr int32_t last = 3000;
         const auto passed = static_cast<int32_t>(clockMicroseconds() - startedAt_);
+        espUse.add(espCost, texts, passed);
         if (frames_ >= last) {
             return;
         }
@@ -204,12 +308,15 @@ bool hasBones(const Mark &mark) {
            (showsSkeletons || showsHeads);
 }
 
+float healthOf(const Mark &mark) {
+    return clamp(static_cast<float>(mark.health) / static_cast<float>(mark.mostHealth), 0.0F, 1.0F);
+}
+
 void drawHealth(const ScreenBox &box, const Mark &mark) {
     constexpr uint32_t healthy = 0x40E060;
     constexpr uint32_t hurt = 0xFFD040;
     constexpr uint32_t dying = 0xFF4040;
-    const float part =
-        clamp(static_cast<float>(mark.health) / static_cast<float>(mark.mostHealth), 0.0F, 1.0F);
+    const float part = healthOf(mark);
     drawMeter(box, part, part > 0.6F ? healthy : (part > 0.3F ? hurt : dying));
 }
 
@@ -260,13 +367,24 @@ bool findMarkBox(const Mark &mark, const SkeletonPicture *skeleton, ScreenBox &b
                : findPersonBox(lens, mark.pose.place, !mark.isAlive, box);
 }
 
+/* Whether they may be in the picture. The bones of somebody beside it would take 15 natives for nothing. */
+bool isInPicture(const Mark &mark) {
+    constexpr ScreenBox nearly = {.left = -0.05F, .top = -0.1F, .right = 1.05F, .bottom = 1.1F};
+    ScreenBox box;
+    return findPersonBox(lens, mark.pose.place, true, box) && box.overlaps(nearly);
+}
+
 /* Returns false when it had no room. */
 bool draw(const Mark &mark, int32_t &detailed) {
     const auto line = static_cast<float>(thickness);
     const uint32_t color = colourOf(mark);
+    /* Whoever cannot shine now gets a box: the game takes only four colours at once. */
+    const bool isFramed = mark.isVehicle() ? showsVehicles : showsPeople;
+    const bool isGlowing = isFramed && canGlow && glow.show(mark.entity, usualColourOf(mark), style == hiddenGlow);
+    espCost.glowing += isGlowing ? 1 : 0;
     const float depth = lens.depthOf(mark.pose.place);
-    const bool isDetailed = hasBones(mark) && detailed < mostDetailed && depth > 0.0F &&
-                            lens.heightOf(1.9F, depth) * stageHeight > leastHeight;
+    const bool isDetailed = hasBones(mark) && detailed < pace.now().detailed && depth > 0.0F &&
+                            lens.heightOf(1.9F, depth) * stageHeight > leastHeight && isInPicture(mark);
     SkeletonPicture skeleton;
     if (isDetailed) {
         skeleton.find(lens, mark.entity, mark.skeleton, mark.pose, showsSkeletons);
@@ -276,14 +394,15 @@ bool draw(const Mark &mark, int32_t &detailed) {
         box.right - box.left > 1.5F) {
         return true;
     }
-    const bool hasBox = mark.isVehicle() ? showsVehicles : showsPeople;
+    const bool hasBox = isFramed && !isGlowing;
     const bool hasMeter = !mark.isVehicle() && showsHealth && mark.mostHealth > 0 && mark.isAlive;
-    const ScreenPoint from = {.x = 0.5F, .y = 1.0F};
+    const ScreenPoint from = steady::lineStart;
     const ScreenPoint to = {.x = (box.left + box.right) * 0.5F, .y = box.bottom};
     const bool hasLine = !mark.isVehicle() && showsLines && !crossesMenu(from, to);
-    if (!room.take((hasBox ? outlineBars : 0) + (hasMeter ? meterBars : 0) + (hasLine ? 1 : 0))) {
+    if (!room.take((hasBox ? outlineBars : 0) + (hasMeter ? meterBars(healthOf(mark)) : 0) + (hasLine ? 1 : 0))) {
         return false;
     }
+    steady::Piece piece = {.object = mark.object, .place = mark.pose.place, .box = box, .first = kept.drawn()};
     if (hasBox) {
         drawOutline(box, color, line);
     }
@@ -291,18 +410,21 @@ bool draw(const Mark &mark, int32_t &detailed) {
         drawHealth(box, mark);
     }
     if (hasLine) {
+        const int32_t before = kept.drawn();
         drawLine(from, to, color, line * 0.5F);
+        piece.line = kept.drawn() > before ? before : -1;
     }
     if (isDetailed) {
         detailed++;
-        if (showsSkeletons && room.take(SkeletonPicture::lines)) {
+        if (showsSkeletons && room.take(skeleton.findLines(line))) {
             skeleton.draw(color, line);
         }
-        if (showsHeads && room.take(SkeletonPicture::mostHeadLines)) {
+        if (showsHeads && room.take(skeleton.headLines(lens))) {
             skeleton.drawHead(lens, color, line);
         }
     }
-    if (texts < mostTexts) {
+    steady::add(piece);
+    if (texts < pace.now().texts) {
         writeText(box, mark, color);
     }
     return true;
@@ -321,6 +443,7 @@ bool showsAnyVehicles() {
 
 void hide() {
     if (wasShown) {
+        steady::forget();
         kept.clear();
         marks.clear();
         wasShown = false;
@@ -330,6 +453,7 @@ void hide() {
 void frame() {
     if (!isOn || !(showsAnyPeople() || showsAnyVehicles())) {
         hide();
+        steady::stop();
         return;
     }
     report.start();
@@ -341,14 +465,19 @@ void frame() {
     wasShown = true;
     markRules.people = showsAnyPeople();
     markRules.vehicles = showsAnyVehicles();
-    markRules.skeletons = (showsSkeletons || showsHeads) && areKnown(needs<skeletonNeeds>);
+    markRules.skeletons = (showsSkeletons || showsHeads) && areKnown(needs<skeletonNeeds>) ? limits[0].detailed : 0;
     markRules.health = showsHealth;
     marks.update(lens, isFlyingCamera() ? lens.camera() : objectPosition(player.object()), frameSeconds());
 
+    pace.update(espCost.bars, texts);
+    canGlow = style != boxStyle && areKnown(needs<glowNeeds>);
     const int32_t free = freeDrawings();
+    covered = menuParts();
+    if (!steady::begin(lens, kept, covered, static_cast<float>(thickness))) {
+        return;
+    }
     kept.begin();
     room.start();
-    covered = menuParts();
     texts = 0;
     espCost = {};
     int32_t detailed = 0;
@@ -363,7 +492,9 @@ void frame() {
         espCost.marked++;
     }
     kept.end();
-    report.end(free - freeDrawings());
+    steady::end();
+    espCost.bars = free - freeDrawings();
+    report.end(espCost.bars);
 }
 
 /* With nothing chosen, the main switch alone would show nothing. */
@@ -371,6 +502,13 @@ void chooseSomething() {
     if (isOn && !showsAnyPeople() && !showsAnyVehicles()) {
         showsPeople = true;
         showHelp("Boxes around people are on. Choose more in Weapons, ESP.");
+    }
+}
+
+void chooseWhoGlows() {
+    if (style != boxStyle && !showsPeople && !showsVehicles) {
+        showsPeople = true;
+        showHelp("People shine now. Vehicles do so with Boxes around vehicles.");
     }
 }
 
@@ -402,6 +540,7 @@ constexpr Setting settings[] = {
     {"esp_colour", colour, colourNames, 0},
     {"esp_thickness", thickness, thicknessRange},
     {"esp_dim_hidden", markRules.dimsHidden, false},
+    {"esp_style", style, styleNames, boxStyle},
 };
 
 constexpr const OffsetId *espNeeds = needs<markNeeds, drawingNeeds>;
@@ -412,6 +551,10 @@ constexpr Item items[] = {
         .needs(espNeeds)
         .onChange(chooseSomething)
         .about("Marks people and vehicles, also behind walls. Choose below what it shows."),
+    Choice("Style of the boxes", style, styleNames)
+        .needs(needs<markNeeds, drawingNeeds, glowNeeds>)
+        .onChange(chooseWhoGlows)
+        .about("Glow: whoever would get a box shines, drawn by the game itself. In 4 colours at once, the rest get boxes. It rests while you use Focus."),
     Section("People"),
     Toggle("Boxes around people", showsPeople).needs(espNeeds),
     Toggle("Skeletons", showsSkeletons)
@@ -446,7 +589,7 @@ constexpr Item items[] = {
     Number("Range of the ESP (m)", markRules.reach, reachRange).needs(espNeeds),
     Number("How many marks at once", markRules.most, mostRange)
         .needs(espNeeds)
-        .about("The nearest ones. The game can only draw so much, so with everything on it may be fewer."),
+        .about("The nearest ones. With everything on it may be fewer, and also for a while when the game gets slow."),
     Choice("Colour of the marks", colour, colourNames)
         .needs(espNeeds)
         .about("By kind: red enemies, orange gangs, blue police, green friends, yellow animals."),
@@ -454,14 +597,38 @@ constexpr Item items[] = {
 };
 
 /* Everybody is gone with the old world. Nothing is asked here. */
-constexpr Events events = {.playEnded = hide};
+constexpr Events events = {.playEnded = [] {
+    hide();
+    steady::stop();
+    glow.forgetEntities();
+}};
 
 } // namespace
 
 EspCost espCost;
+EspUse espUse;
 
 void stopEsp() {
     isOn = false;
+}
+
+int32_t espLook() {
+    if (!isOn) {
+        return 0;
+    }
+    const bool shown[] = {showsPeople,       showsSkeletons,      showsHeads,           peopleNames != 0,
+                          showsHealth,       showsPeopleDistance, showsLines,           showsVehicles,
+                          showsVehicleNames, showsRiders,         showsVehicleDistance, markRules.animals,
+                          markRules.dead,    markRules.inVehicles};
+    int32_t look = 1 + style;
+    for (const bool is : shown) {
+        look = (look * 2) + (is ? 1 : 0);
+    }
+    return look;
+}
+
+const char *espStyle() {
+    return styleNames[style];
 }
 
 const Feature espFeature = {
@@ -470,11 +637,17 @@ const Feature espFeature = {
         [] {
             wasShown = true;
             hide();
+            steady::reset();
             report = {};
+            pace = {};
+            glow = {};
+            espCost = {};
         },
+    .background = [] { glow.update(); }, /* also in a loading screen, to give the effect back */
     .frame = frame,
     .events = &events,
     .render = [] { kept.restore(); },
+    .isBusy = [] { return !glow.isGone(); },
     .stop = stopEsp,
     .switches = Switches::Stay, /* what it shows stays chosen */
     .clear = stopEsp,

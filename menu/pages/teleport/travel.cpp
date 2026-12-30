@@ -15,9 +15,10 @@ MapMark placeMark;
 
 namespace {
 
-constexpr int32_t exactPlace = 0;
+constexpr int32_t bestSpot = 0;
 constexpr int32_t groundThere = 1;
 constexpr int32_t onTop = 2;
+constexpr int32_t exactlyThere = 3;
 
 const ScanTarget *faced; /* looked at when the player is there, or nullptr */
 
@@ -31,6 +32,9 @@ Arrival arrivalFor(Kind kind, bool hasHeight) {
     }
     if (arrival == groundThere) {
         return kind == Kind::Thing ? Arrival::NearView : isSeen ? Arrival::View : Arrival::Beside;
+    }
+    if (arrival == exactlyThere) {
+        return hasHeight ? Arrival::OnFloor : Arrival::Inside;
     }
     if (hasHeight) {
         return isSeen ? Arrival::ViewOnFloor : Arrival::OnFloor;
@@ -88,6 +92,12 @@ const WayIn *wayTo(const CatalogEntry &entry) {
 
 } // namespace
 
+Arrival arrivalAtPoint() {
+    return arrival == onTop          ? Arrival::Ground
+           : arrival == exactlyThere ? Arrival::Inside
+                                     : Arrival::Beside; /* the nearest point under the sky that is not a roof */
+}
+
 bool go(const Vec3 &place, Arrival how, Floor floor) {
     const bool goes = Player::teleport(place, how, floor);
     if (!goes) {
@@ -133,7 +143,7 @@ void goTo(const CatalogEntry &entry) {
     }
     Kind kind = kindOf(entry);
     bool isLandmark = false;
-    const ScanTarget *const target = arrival == exactPlace ? scanAt(entry, isLandmark) : nullptr;
+    const ScanTarget *const target = arrival == bestSpot ? scanAt(entry, isLandmark) : nullptr;
     if (target != nullptr) {
         placeMark.takeAway();
         goToTarget(*target, isLandmark);
@@ -148,14 +158,14 @@ void goTo(const CatalogEntry &entry) {
     if (spot.z <= noHeight) {
         spot.z = guessHeight(spot);
     }
-    if (floor == PlaceFloor::Roof && arrival == exactPlace) {
+    if (floor == PlaceFloor::Roof && (arrival == bestSpot || (arrival == exactlyThere && how == Arrival::Inside))) {
         how = Arrival::Ground;
     }
     if (floor == PlaceFloor::Water) { /* the ground is the bottom of the sea */
         spot.z = 0.0F;
         how = Arrival::Exact;
     }
-    if (floor == PlaceFloor::Beside && arrival == exactPlace) {
+    if (floor == PlaceFloor::Beside && arrival == bestSpot) {
         how = Arrival::Beside;
     }
     if (how == Arrival::OnFloor && isOnOuterWall(entry)) {

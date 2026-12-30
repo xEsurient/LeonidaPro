@@ -55,7 +55,7 @@ void turnFeaturesOff();
 
 /* A switch that the list of what is on treats in its own way: see core/active_list.hpp. */
 struct ActiveName {
-    static constexpr int32_t mostMains = 3;
+    static constexpr int32_t mostMains = 4;
 
     const char *label; /* of its row */
     const char *name;  /* for a label that says nothing by itself. nullptr for the label */

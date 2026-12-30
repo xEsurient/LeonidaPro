@@ -47,7 +47,7 @@ PRIVATE_INC := -Ibase/core/include
 LANGUAGE    := -std=c++20 -fconstexpr-steps=8000000
 WARNINGS    := -Wall -Wextra -Wno-missing-field-initializers -Werror
 
-.PHONY: payload debug release check-only write-test code-test slot-test hook-test image test test-base test-menu test-docs check format format-check tidy lint deploy natives \
+.PHONY: payload debug release shared-tests check-only write-test code-test slot-test hook-test image test test-base test-menu test-docs check format format-check tidy lint deploy natives \
         native-shapes pointers clean help
 
 help:
@@ -145,6 +145,12 @@ release: $(PAYLOAD_PARTS)
 	@mkdir -p $(BUILD)/release
 	+@$(MAKE) --no-print-directory -f base/loader/Makefile OUT=$(RELEASE_FILE) GENERATED=$(GENERATED) RELEASE=1
 
+# The menu with memory of the loader, step by step: see base/loader/Makefile. For tests on a console, the first one first.
+shared-tests: $(PAYLOAD_PARTS)
+	@mkdir -p $(BUILD)/release
+	+@for step in 1 2 3; do $(MAKE) --no-print-directory -f base/loader/Makefile GENERATED=$(GENERATED) RELEASE=1 SHARED_STEP=$$step \
+	    OUT=$(BUILD)/release/$(MENU_NAME)-shared$$step.elf || exit 1; done
+
 # Only looks at the game and writes a log. Send it before the menu on a new firmware or game version.
 check-only: $(PAYLOAD_PARTS)
 	@mkdir -p $(BUILD)/release
@@ -198,7 +204,7 @@ $(eval $(call TEST_BINARY,base,$(TEST_CORE) $(SUPPORT) base/tests/support/menu.c
 $(eval $(call TEST_BINARY,menu,$(TEST_CORE) $(SUPPORT) $(MENU_SRC) \
     $(call find,menu/tests,*.cpp),))
 $(eval $(call TEST_BINARY,loader,$(addprefix base/loader/src/,verify.cpp stub.cpp builds.cpp relocations.cpp song.cpp \
-    mp3_decoder.cpp flac_decoder.cpp vorbis_decoder.cpp music_player.cpp start.cpp update.cpp web.cpp sha256.cpp install.cpp keep.cpp by_hand.cpp mark.cpp json.cpp manager.cpp store.cpp files.cpp own_look.cpp pack.cpp claim.cpp loader_lock.cpp) base/core/src/text.cpp base/core/src/unpack.cpp \
+    mp3_decoder.cpp flac_decoder.cpp vorbis_decoder.cpp music_player.cpp start.cpp update.cpp web.cpp sha256.cpp install.cpp keep.cpp by_hand.cpp mark.cpp json.cpp manager.cpp store.cpp files.cpp own_look.cpp pack.cpp claim.cpp loader_lock.cpp shared_trial.cpp) base/core/src/text.cpp base/core/src/unpack.cpp \
     base/tests/support/main.cpp $(wildcard base/tests/loader/*.cpp),-Ibase/loader/include -isystem base/third_party))
 
 # With the real offsets, for a game that hides its code or not.

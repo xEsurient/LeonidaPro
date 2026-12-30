@@ -9,9 +9,13 @@ const Catalog *current;
 Item groupItems[Catalog::mostGroups + 1]; /* with the item above them */
 char groupLabels[Catalog::mostGroups][64];
 Page groupPages[Catalog::mostGroups];
-Item entryItems[Catalog::mostEntries];
-char gameNames[4096]; /* one after the other */
 size_t gameNamesLength;
+
+/* The texts of the entries that are open: first their ids, then the names from the game, one after the other. */
+constexpr int32_t idSize = 12;
+constexpr int32_t idRoom = Catalog::mostEntries * idSize;
+constexpr int32_t gameNameRoom = 4096;
+static_assert(idRoom + gameNameRoom <= longList::textRoom);
 
 void choose(const Item &item) {
     current->choose(item.context<CatalogEntry>());
@@ -19,7 +23,7 @@ void choose(const Item &item) {
 
 /* The items of a group, without the entries there is no room for. */
 List<const Item> itemsOf(const CatalogGroup &group) {
-    return {entryItems, clamp(group.entries.size(), 0, Catalog::mostEntries)};
+    return {longList::rows, clamp(group.entries.size(), 0, Catalog::mostEntries)};
 }
 
 /* What stands in brackets at the end of a name, with the space before it. */
@@ -34,38 +38,39 @@ const char *noteOf(const char *name) {
 const char *nameOf(const CatalogEntry &entry) {
     const char *const name = current->gameNameOf ? current->gameNameOf(entry) : nullptr;
     constexpr size_t longest = 64;
-    if (!name || gameNamesLength + longest > sizeof gameNames) {
+    if (!name || gameNamesLength + longest > gameNameRoom) {
         return entry.name;
     }
-    TextWriter copy(&gameNames[gameNamesLength], longest);
+    TextWriter copy(&longList::texts[idRoom + gameNamesLength], longest);
     copy.append(name, noteOf(entry.name));
     gameNamesLength += copy.length() + 1;
     return copy.text();
 }
 
-char entryIds[Catalog::mostEntries][12];
-
 void writeEntries(const CatalogGroup &group) {
+    longList::take(&current);
     gameNamesLength = 0;
     for (int32_t i = 0; i < itemsOf(group).size(); i++) {
         const CatalogEntry &entry = group.entries[i];
-        entryItems[i] = Action(nameOf(entry), choose).with(&entry).needs(current->needs);
+        Item &row = longList::rows[i];
+        row = Action(nameOf(entry), choose).with(&entry).needs(current->needs);
         if (current->gameNameOf) {
-            entryItems[i] = entryItems[i].id(entry.name); /* the same in every language */
+            row = row.id(entry.name); /* the same in every language */
         }
         if (current->usesIds) {
-            TextWriter(entryIds[i]).append("n", static_cast<uint32_t>(entry.id));
-            entryItems[i] = entryItems[i].id(entryIds[i]);
+            char *const id = &longList::texts[i * idSize];
+            TextWriter(id, idSize).append("n", static_cast<uint32_t>(entry.id));
+            row = row.id(id);
         }
         if (current->foundByOf) {
-            entryItems[i] = entryItems[i].foundBy(current->foundByOf(entry));
+            row = row.foundBy(current->foundByOf(entry));
         }
         if (current->aboutOf) {
-            entryItems[i] = entryItems[i].about(current->aboutOf(entry));
+            row = row.about(current->aboutOf(entry));
         }
         const uint32_t icon = current->iconOf ? current->iconOf(entry) : 0;
         if (icon != 0) {
-            entryItems[i] = entryItems[i].mark(icon);
+            row = row.mark(icon);
         }
     }
 }

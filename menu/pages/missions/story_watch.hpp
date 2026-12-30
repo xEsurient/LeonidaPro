@@ -29,6 +29,9 @@ class StoryWatch {
 
     [[nodiscard]] bool isComparing() const { return checksLeft_ > 0; }
 
+    /* A number that is the same as long as all other missions are open and done as they are now. */
+    [[nodiscard]] uint32_t missionsNow() const { return sum().missions; }
+
     /* Whether another mission or place is not as it was. */
     bool hasOtherChanged();
 

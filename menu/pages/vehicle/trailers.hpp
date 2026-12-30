@@ -10,6 +10,6 @@ void releaseTrailer();
 void forgetTrailer();
 
 inline constexpr auto releaseTrailerNeeds =
-    ol::listOf<menu::natives::vehicleDetachTrailer, menu::natives::vehicleHasTrailer>;
+    ol::listOf<ol::natives::vehicleDetachTrailer, ol::natives::vehicleHasTrailer>;
 inline constexpr auto attachTrailerNeeds =
-    ol::listOf<menu::natives::vehicleAttachTrailer, menu::natives::vehicleHasTrailer, ol::nearbyNeeds>;
+    ol::listOf<ol::natives::vehicleAttachTrailer, ol::natives::vehicleHasTrailer, ol::nearbyNeeds>;

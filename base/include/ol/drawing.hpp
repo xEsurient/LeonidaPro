@@ -12,6 +12,20 @@ struct Drawing {
     uint64_t data[10];
 };
 
+/* Where a filled rectangle is on the screen, from 0 to 1. The game turns it around its middle, by degrees. */
+struct DrawnBar {
+    static constexpr size_t place = 0xc; /* in its drawing: Xbox 0x3c34710, and the same in the memory of a PS5 */
+
+    float left;
+    float top;
+    float right;
+    float bottom;
+    float angle;
+
+    static DrawnBar of(const Drawing &drawing);
+    void putInto(Drawing &drawing) const;
+};
+
 /* What all scripts together drew in one frame. The game leaves out what has no room (Xbox 0x29e31f0). */
 struct DrawList {
     static constexpr uint32_t capacity = 400;
@@ -49,6 +63,14 @@ class KeptDrawings {
     void begin();
     void end();
 
+    /* How many there are since begin(). */
+    [[nodiscard]] int32_t drawn() const;
+
+    /* What was kept, to change it later in the same frame. It is empty when the game has begun another list since end(). Call
+     * close() after the change, and only if it was not empty. */
+    [[nodiscard]] List<Drawing> open();
+    void close();
+
     /* For a frame without a drawing, and when it is switched off. */
     void clear();
 
@@ -62,6 +84,7 @@ class KeptDrawings {
 
     List<Drawing> room_;
     uint32_t used_ = 0;
+    uint32_t index_ = 0;    /* of the list that end() saw */
     uint32_t first_ = 0;    /* the first one of this frame in the game's list */
     uint32_t sequence_ = 0; /* odd while the tick writes */
     uint32_t rendersLeft_ = 0;

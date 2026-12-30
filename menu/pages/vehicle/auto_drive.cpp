@@ -513,6 +513,7 @@ class Chauffeur {
         }
         if (isOn()) {
             unlock();
+            keepWheel({});
             freePlayer();
         }
         forget();
@@ -599,6 +600,7 @@ class Chauffeur {
             leave();
         } else {
             logDriver("sits at the wheel");
+            keepWheel(person_);
             menu::natives::pedDriverSkill.call(person_, 1.0F);
             drive.begin(person_, vehicle_, waypoint);
             showHelp("Your driver takes you to the waypoint.");
@@ -622,7 +624,6 @@ class Chauffeur {
     void guard() {
         constexpr uint32_t framesBetween = 60;
         constexpr float drivingOff = 3.0F; /* metres per second; whoever comes along is inside then */
-        constexpr int32_t locked = 2;
         if (!drive.isOn()) {
             return;
         }
@@ -631,8 +632,16 @@ class Chauffeur {
             return;
         }
         protect();
-        if (!isLocked_ && vehicle_.speed() > drivingOff) {
-            isLocked_ = true; /* nobody pulls the driver out from the street */
+        keepWheel(person_);
+        if (vehicle_.speed() > drivingOff) {
+            lock(); /* nobody pulls the driver out from the street */
+        }
+    }
+
+    void lock() {
+        constexpr int32_t locked = 2;
+        if (!isLocked_ && vehicle_) {
+            isLocked_ = true;
             menu::natives::vehicleLock.call(vehicle_, locked);
         }
     }
@@ -643,6 +652,17 @@ class Chauffeur {
             menu::natives::vehicleLock.call(vehicle_, open);
         }
         isLocked_ = false;
+    }
+
+    /* Nobody else gets the driver's seat then: neither a passenger who moves over nor who comes from the street. For
+     * nobody it is everybody's again. */
+    void keepWheel(const Person &whose) {
+        const bool isKept = static_cast<bool>(whose.handle());
+        if (vehicle_ && (isKept || isWheelKept_)) {
+            constexpr int32_t first = 0; /* of the two that a vehicle can have */
+            menu::natives::vehicleOnlyDriver.call(vehicle_, whose, first);
+        }
+        isWheelKept_ = isKept;
     }
 
     /* What the player pressed in the last second or two, for the log. */
@@ -754,6 +774,7 @@ class Chauffeur {
             return;
         }
         unlock();
+        keepWheel({});
         /* They may be on the way to the wheel themselves, and would be pushed out of the vehicle by who sits there first. */
         const Player player = Player::current();
         if (player.vehicle() == vehicle_) {
@@ -820,6 +841,7 @@ class Chauffeur {
             endWaiting("Your driver does not wait any longer.");
         } else if (waited_ % framesBetween == 0) {
             protect();
+            keepWheel(person_);
         }
     }
 
@@ -858,36 +880,122 @@ class Chauffeur {
     void leave() {
         logDriver("gets out");
         unlock();
+        keepWheel({});
         if (person_ && person_.isAlive() && person_.vehicle()) {
             menu::natives::pedLeaveVehicle.call(person_, 0, 0);
         }
         go(Step::Leaving);
+        if (person_ && person_.isAlive() && !person_.vehicle()) {
+            stepOut(); /* thrown out already */
+        }
     }
 
-    /* Out of the vehicle, a few steps away, and then gone. A dead one stays in the seat, so that one goes at once. */
+    /* Out of the vehicle, some steps away, and then gone. A dead one stays in the seat, so that one goes at once. */
     void goAway() {
         constexpr uint32_t longestExit = 240;
-        constexpr uint32_t longestWalk = 300;
         const bool isOut = !person_ || !person_.vehicle();
-        if (!person_ || !person_.isAlive() || (!isOut && (waited_ > longestExit || drive.isRestless()))) {
-            logDriver(isOut ? "is gone" : "taken out of the seat");
-            takeAway();
+        if (!person_ || !person_.isAlive()) {
+            endWalk(person_ ? "dead" : "the game took them away");
+        } else if (!isOut && isOutside_) {
+            endWalk(person_.vehicle() == vehicle_ ? "GOT BACK IN" : "got into another vehicle");
         } else if (!isOut) {
-            leftAt_ = waited_;
+            if (waited_ > longestExit || drive.isRestless()) {
+                endWalk("taken out of the seat");
+            }
+        } else if (!isOutside_) {
+            stepOut();
         } else {
-            if (!isOutside_) {
-                isOutside_ = true;
-                char text[120];
-                log(TextWriter(text)
-                        .append("driver: is out after ", static_cast<int32_t>(waited_), " frames, the vehicle does ")
-                        .append(static_cast<int32_t>(vehicle_ ? vehicle_.speed() : 0.0F), " m/s")
-                        .text());
-            }
-            freePlayer();
-            if (waited_ - leftAt_ > longestWalk) {
-                takeAway();
-            }
+            walkOn();
         }
+    }
+
+    void stepOut() {
+        isOutside_ = true;
+        leftAt_ = waited_;
+        char text[120];
+        log(TextWriter(text)
+                .append("driver: is out after ", static_cast<int32_t>(waited_), " frames, the vehicle does ")
+                .append(static_cast<int32_t>(vehicle_ ? vehicle_.speed() : 0.0F), " m/s")
+                .text());
+        keepVehicle(); /* before the player moves over */
+        freePlayer();
+        exit_ = place_ = person_.position();
+        metres_ = metresAway();
+        walkAway();
+    }
+
+    /* With nothing to do, somebody who just drove a vehicle may well get into it again, and pull the player out for it.
+     * So they always have an order, cannot get in, and are gone before they get there. */
+    void walkOn() {
+        constexpr uint32_t framesBetween = 30;
+        constexpr uint32_t longestWalk = 240;
+        constexpr uint32_t longestStand = 120;
+        constexpr float away = 2.0F;      /* metres from where they got out */
+        constexpr float towards = 1.5F;   /* metres back to the vehicle; more than a turn on the spot */
+        constexpr float outOfSight = 4.0F;
+        constexpr float slow = 0.3F;      /* metres in a second */
+        const uint32_t walked = waited_ - leftAt_;
+        const Vec3 now = person_.position();
+        /* Only their own steps count, not those of the vehicle. One that drives may come past them. */
+        const bool stands = vehicle_ && vehicle_.speed() < 1.0F;
+        const float back = stands ? back_ + metresTo(place_) - metresTo(now) : 0.0F;
+        back_ = back > 0.0F ? back : 0.0F;
+        place_ = now;
+        keepVehicle();
+        if (back_ > towards) {
+            endWalk("turned back to the vehicle");
+        } else if (metresAway() > outOfSight && (now - cameraPosition()).dot(cameraForward()) < 0.0F) {
+            endWalk("out of sight");
+        } else if (walked > longestWalk) {
+            endWalk("walked long enough");
+        } else if (walked > longestStand && (now - exit_).horizontal().length() < away) {
+            endWalk("did not walk away");
+        } else if (walked % framesBetween == 0) {
+            if (metresAway() < metres_ + slow) {
+                walkAway(); /* the end of getting out may have taken the order away */
+            }
+            metres_ = metresAway();
+        }
+    }
+
+    /* The wheel is the player's until the driver is gone. The doors are locked while the player sits inside, and open when
+     * they want to get in. */
+    void keepVehicle() {
+        const Player player = Player::current();
+        if (!isWheelKept_) {
+            keepWheel(Person(player.handle()));
+        }
+        if (vehicle_ && player.vehicle() == vehicle_) {
+            lock();
+        } else {
+            unlock();
+        }
+    }
+
+    /* To their side of the vehicle and a little behind it, where the player seldom looks. */
+    void walkAway() const {
+        constexpr float far = 25.0F; /* metres; they are gone before that */
+        constexpr float least = 0.5F;
+        const Vec3 place = person_.position();
+        const Vec3 side = vehicle_ ? (place - vehicle_.position()).horizontal() : Vec3{};
+        const Vec3 behind = vehicle_ ? vehicle_.forward().horizontal() * -0.5F : Vec3{};
+        const Vec3 outwards = side.length() > least ? side.normalized() : person_.forward().horizontal();
+        person_.walkTo(place + ((outwards + behind).normalized() * far));
+    }
+
+    [[nodiscard]] float metresTo(const Vec3 &place) const { return (place - vehicle_.position()).horizontal().length(); }
+    [[nodiscard]] float metresAway() const { return metresTo(person_.position()); }
+
+    void endWalk(const char *why) {
+        char text[200];
+        TextWriter out(text);
+        out.append("driver: gone, ", why, "; ", static_cast<int32_t>(isOutside_ ? waited_ - leftAt_ : 0), " frames outside");
+        if (person_ && vehicle_) {
+            out.append(", ", static_cast<int32_t>(metresAway()), " m from the vehicle");
+        }
+        out.append(", the player in seat ", menu::natives::pedSeat.call<int32_t>(Player::current()));
+        log(text);
+        takeAway();
     }
 
     /* The player may move over to the wheel again. */
@@ -905,11 +1013,16 @@ class Chauffeur {
     int32_t seat_ = seats::passenger;
     int32_t returns_ = 0; /* in this ride */
     bool isLocked_ = false;
+    bool isWheelKept_ = false;
     bool isTriangleOurs_ = false; /* it is still down after it let the player in */
     uint32_t pressed_ = 0;        /* buttons, in this second */
     uint32_t pressedBefore_ = 0;  /* and in the one before */
     uint32_t waited_ = 0; /* paced frames in this step */
-    uint32_t leftAt_ = 0;
+    uint32_t leftAt_ = 0; /* and when the driver was on the street */
+    Vec3 exit_;            /* where that was */
+    Vec3 place_;           /* where they were last */
+    float metres_ = 0.0F;  /* from the vehicle, a second ago */
+    float back_ = 0.0F;    /* metres that they walked back to it */
     int32_t health_ = 0;     /* of the vehicle, when the wait began */
     bool isOver_ = false;    /* the driver does not wait any more, once the vehicle stands */
     bool isOutside_ = false; /* on the street again, at the end */
@@ -932,7 +1045,6 @@ void Chauffeur::appeared(const Person &person) {
     }
     chauffeur.person_ = person;
     chauffeur.holdsPlayer_ = true;
-    natives::entityKeep.call(person, true, 0);
     chauffeur.protect();
     char text[120];
     log(TextWriter(text)
@@ -953,8 +1065,8 @@ constexpr auto driveNeeds =
 constexpr auto chauffeurNeeds =
     listOf<driveNeeds, personNeeds, Person::enterNeeds, Entity::removeNeeds, Vehicle::seatNeeds,
            menu::natives::pedDriverSkill, menu::natives::pedLeaveVehicle, menu::natives::pedIgnoreEvents,
-           menu::natives::pedGroup, natives::pedSetGroup, natives::entityKeep, Entity::invincibleNeeds,
-           menu::natives::vehicleLock, Player::enterNeeds>;
+           menu::natives::pedGroup, natives::pedSetGroup, Entity::invincibleNeeds,
+           menu::natives::vehicleLock, menu::natives::vehicleOnlyDriver, Player::enterNeeds, natives::pedWalkTo>;
 
 void stopBoth() {
     if (chauffeur.isOn()) {
@@ -986,8 +1098,15 @@ constexpr Item items[] = {
 
 } // namespace
 
+bool isAutoDriving() {
+    return drive.isOn() || drive.isEnding() || chauffeur.isOn();
+}
+
 void stopAutoDrive() {
     drive.stop(nullptr);
+    if (chauffeur.isOn()) {
+        logDriver("gone, everything is turned off");
+    }
     chauffeur.takeAway();
 }
 
@@ -996,6 +1115,9 @@ namespace {
 /* Nothing of the last save is there any more. */
 void forgetDrives() {
     drive = {};
+    if (chauffeur.isOn()) {
+        logDriver("gone with the world");
+    }
     chauffeur.forget();
 }
 

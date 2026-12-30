@@ -211,7 +211,7 @@ class Finder {
         seen_.clear();
         listCount_ = 0;
         OpenedPages opened;
-        if (first.opened && isSteady(first)) {
+        if (first.opened && (isSteady(first) || first.usesLongList)) {
             opened.add(first);
         }
         visit(first, opened);
@@ -314,6 +314,24 @@ class Finder {
     int32_t rows_ = 0;
 };
 
+/* The row of an origin, whose pages are open. A page that is not steady may have other rows by now, so there it is the one
+ * with the name that was found, or nullptr when that is gone. */
+const Item *rowOf(const Origin &origin, const Item &item) {
+    const List<const Item> rows = origin.page ? origin.page->items : List<const Item>{};
+    if (!origin.page || !origin.page->usesLongList) {
+        return rows.contains(origin.row) ? &rows[origin.row] : &item;
+    }
+    if (rows.contains(origin.row) && sameText(rows[origin.row].label(), item.label())) {
+        return &rows[origin.row];
+    }
+    for (const Item &row : rows) {
+        if (sameText(row.label(), item.label())) {
+            return &row;
+        }
+    }
+    return nullptr;
+}
+
 } // namespace
 
 bool isSearchPage(const Page &page) {
@@ -324,10 +342,12 @@ bool isSearchPage(const Page &page) {
 PageRow openFound(const Item &item) {
     const Origin &origin = origins[&item - found];
     origin.opened.openAll();
-    if (!origin.page || !origin.page->items.contains(origin.row)) {
-        return {.page = &results, .item = &item};
+    static constexpr Item gone = Info("", nullptr);
+    const Item *const row = rowOf(origin, item);
+    if (!row) {
+        return {.page = &results, .item = &gone};
     }
-    return {.page = origin.page, .item = &origin.page->items[origin.row]};
+    return {.page = row == &item ? &results : origin.page, .item = row};
 }
 
 /* From one opened page to the next, and then to the row. */

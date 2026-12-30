@@ -66,3 +66,10 @@ positions. The compiler says so when it is too much. Never use `[&]`: what it st
 - Loading the menu again forgets all tasks. Start one that should always run in a feature's `init`.
 - There is room for 32 tasks, for all features together. When it is full you get an empty task, and a line in the log.
 - Tasks that are due in the same frame run in the order in which they were started.
+
+## Right after the game's script
+
+`runAfterScript(task)` runs a small function each time the game's main script did, for what is over by the time of `frame`.
+Ask for it in every frame; it ends by itself half a second to a second after the last time. It never comes for sure, so
+there must be a way without it. `doTasksFollowScript()` tells whether it came in the last moment. See
+[script_routine](../HOOKS.md#scripts-script_thread_class-script_routine).

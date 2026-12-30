@@ -203,7 +203,72 @@ void readNumbers(Span text, List<uint32_t> out) {
     }
 }
 
+List<const uint32_t> withoutZerosAtEnd(List<const uint32_t> numbers) {
+    while (numbers.size() > 0 && numbers[numbers.size() - 1] == 0) {
+        numbers = {numbers.begin(), numbers.size() - 1};
+    }
+    return numbers;
+}
+
+void writeNumbers(TextWriter &out, List<const uint32_t> numbers) {
+    for (const uint32_t number : withoutZerosAtEnd(numbers)) {
+        writeNumber(out, number);
+    }
+}
+
+/* How many numbers a text starts with, up to `most`. Those that are 0 at the end do not count. */
+int32_t countNumbers(const Span &text, int32_t most) {
+    int32_t size = 0;
+    uint32_t number = 0;
+    for (int32_t i = 0; i < most && text.length >= (static_cast<size_t>(i) + 1) * digitsOfNumber; i++) {
+        if (!readNumber(text.text + (static_cast<size_t>(i) * digitsOfNumber), number)) {
+            break;
+        }
+        size = number != 0 ? i + 1 : size;
+    }
+    return size;
+}
+
 } // namespace
+
+static_assert(NumberLists::mostKept >= SharedBlock::settingsCapacity / digitsOfNumber);
+
+int32_t NumberLists::startOf(int32_t list) const {
+    int32_t start = 0;
+    for (int32_t i = 0; i < list; i++) {
+        start += sizes_[i];
+    }
+    return start;
+}
+
+List<const uint32_t> NumberLists::at(int32_t list) const {
+    return {&room_[startOf(list)], sizes_[list]};
+}
+
+List<uint32_t> NumberLists::replace(int32_t list, int32_t size) const {
+    const int32_t start = startOf(list);
+    const int32_t rest = start + sizes_[list]; /* of the lists behind it */
+    const int32_t used = startOf(sizes_.size());
+    if (size < 0 || size > longest_ || used - sizes_[list] + size > room_.size()) {
+        return {};
+    }
+    __builtin_memmove(room_.begin() + start + size, room_.begin() + rest, static_cast<size_t>(used - rest) * sizeof(uint32_t));
+    sizes_[list] = static_cast<uint16_t>(size);
+    const List<uint32_t> numbers(room_.begin() + start, size);
+    for (uint32_t &number : numbers) {
+        number = 0;
+    }
+    return numbers;
+}
+
+bool NumberLists::set(int32_t list, List<const uint32_t> numbers) const {
+    const List<const uint32_t> used = withoutZerosAtEnd(numbers);
+    const List<uint32_t> room = replace(list, used.size());
+    for (int32_t i = 0; i < room.size(); i++) {
+        room[i] = used[i];
+    }
+    return room.size() == used.size();
+}
 
 bool Setting::isFor(const void *value) const {
     switch (kind_) {
@@ -219,6 +284,8 @@ bool Setting::isFor(const void *value) const {
         return color_ == value;
     case Kind::Numbers:
         return numbers_.first == value;
+    case Kind::NumberList:
+        return false; /* they move */
     case Kind::Text:
         return text_.first == value;
     }
@@ -247,6 +314,8 @@ bool Setting::isNormal() const {
             }
         }
         return true;
+    case Kind::NumberList:
+        return numberList_.lists->at(numberList_.index).size() == 0;
     case Kind::Text:
         return text_.first[0] == '\0';
     }
@@ -272,6 +341,9 @@ void Setting::reset() const {
         break;
     case Kind::Numbers:
         readNumbers({.text = "", .length = 0}, {numbers_.first, numbers_.size});
+        break;
+    case Kind::NumberList:
+        numberList_.lists->clear(numberList_.index);
         break;
     case Kind::Text:
         copyText(text_.first, text_.size, "", 0);
@@ -300,16 +372,12 @@ void Setting::write(TextWriter &out) const {
             out.append(HexColor{*color_});
         }
         break;
-    case Kind::Numbers: {
-        List<const uint32_t> used(numbers_.first, numbers_.size);
-        while (used.size() > 0 && used[used.size() - 1] == 0) {
-            used = {used.begin(), used.size() - 1};
-        }
-        for (const uint32_t number : used) {
-            writeNumber(out, number);
-        }
+    case Kind::Numbers:
+        writeNumbers(out, {numbers_.first, numbers_.size});
         break;
-    }
+    case Kind::NumberList:
+        writeNumbers(out, numberList_.lists->at(numberList_.index));
+        break;
     case Kind::Text:
         out.append(text_.first);
         break;
@@ -319,6 +387,11 @@ void Setting::write(TextWriter &out) const {
 void Setting::read(const char *text, size_t length) const {
     if (kind_ == Kind::Numbers) {
         readNumbers({.text = text, .length = length}, {numbers_.first, numbers_.size});
+        return;
+    }
+    if (kind_ == Kind::NumberList) {
+        const Span numbers = {.text = text, .length = length};
+        readNumbers(numbers, numberList_.lists->replace(numberList_.index, countNumbers(numbers, numberList_.lists->longest())));
         return;
     }
     if (kind_ == Kind::Text) {

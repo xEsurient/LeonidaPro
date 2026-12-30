@@ -190,7 +190,7 @@ jobs:
           fi
           printf '## Changes\n\n%s\n\n## How to use\n\n' "${changes:0:60000}" > notes.md
           cat >> notes.md <<EOF
-          For PS5 story mode, \`PPSA01547\` and \`PPSA38500\`, game versions \`01.002.001\` and \`01.003.001\`.
+          For PS5 story mode, \`PPSA01547\` and \`PPSA38500\`, game versions \`01.002.001\` and \`01.003.001\`, and \`PPSA29660\` with \`01.003.001\`.
 
           Send \`LeonidaPro-v$VERSION.elf\` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.
 

@@ -394,6 +394,40 @@ constexpr Item items[] = {
 
 } // namespace
 
+/* The place and the curve are from OpenLeonidaMenu (MIT): the game makes the gears for a little less than the number says. */
+float topSpeedIn(uintptr_t gears) {
+    constexpr uint32_t place = 0x9c;
+    constexpr float mph = 0.44704F; /* metres per second */
+    constexpr float least = 2.0F;   /* anything else is no top speed */
+    constexpr float most = 400.0F;
+    struct Point {
+        float from;
+        float to;
+    };
+    constexpr Point points[] = {
+        {.from = 0.0F, .to = 0.0F},
+        {.from = 200.0F * mph, .to = 180.0F * mph},
+        {.from = 260.0F * mph, .to = 210.0F * mph},
+        {.from = 300.0F * mph, .to = 300.0F * mph},
+    };
+    const float speed = gears ? memory::read<float>(gears + place) : 0.0F;
+    if (!(speed >= least && speed <= most)) { /* also for what is not a number */
+        return 0.0F;
+    }
+    for (int32_t i = 1; i < count(points); i++) {
+        const Point &start = points[i - 1];
+        const Point &end = points[i];
+        if (speed < end.from) {
+            return start.to + ((end.to - start.to) * (speed - start.from) / (end.from - start.from));
+        }
+    }
+    return speed;
+}
+
+float topSpeedOf(const Vehicle &vehicle) {
+    return topSpeedIn(sectionOf(vehicle, menu::addresses::handlingGears));
+}
+
 HandlingPreset captureHandling(const Vehicle &vehicle) {
     if (const auto *preset = tuneFor(vehicle)) {
         return *preset;

@@ -27,7 +27,6 @@ using ModelLoaded = test::Recorded<natives::modelLoaded>;
 using ModelRelease = test::Recorded<natives::modelRelease>;
 using IntoVehicle = test::Recorded<natives::pedIntoVehicle>;
 using PedVehicle = test::Recorded<natives::pedVehicle>;
-using Keep = test::Recorded<natives::entityKeep>;
 using KeepEngine = test::Recorded<natives::vehicleKeepEngine>;
 using StartEngine = test::Recorded<natives::vehicleStartEngine>;
 using OnGround = test::Recorded<natives::vehicleOnGround>;
@@ -85,7 +84,6 @@ void openVehicles(const char *settings = nullptr) {
     ModelRelease::use();
     IntoVehicle::use();
     PedVehicle::use();
-    Keep::use();
     KeepEngine::use();
     StartEngine::use();
     OnGround::use();
@@ -582,4 +580,113 @@ TEST(anOversizedGarageDoesNotPublishAPartialSettingsFile) {
     test::press(test::openCombo);
     CHECK_EQUAL(test::game.saves, 0);
     CHECK(test::game.help.starts_with("The settings file is full"));
+}
+
+namespace {
+
+constexpr size_t fileRoom = 0x28000;
+
+/* A number as the file has it. */
+std::string numberText(uint32_t number) {
+    static constexpr char digits[] = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
+    std::string text;
+    for (int32_t digit = 5; digit >= 0; digit--) {
+        text += digits[(number >> (static_cast<uint32_t>(digit) * 6)) & 0x3fU];
+    }
+    return text;
+}
+
+std::string lineOf(const std::string &text, const std::string &key) {
+    const size_t start = ("\n" + text).find("\n" + key + "=");
+    return start == std::string::npos ? "" : text.substr(start, text.find('\n', start) - start);
+}
+
+} // namespace
+
+/* All cars share one room, so each change moves the others: every line has to stay as it was, up to a full file. */
+TEST(aChangedSlotLeavesEveryOtherCarAlone) {
+    std::vector<std::string> lines(100);
+    std::string settings;
+    uint32_t next = 12345;
+    const auto random = [&next] { return next = (next * 1103515245U) + 12345U; };
+    for (int32_t i = 0; i < 100; i++) {
+        const uint32_t parts = i % 6 == 0 ? 320 : (random() >> 16U) % 280;
+        lines[i] = "garage" + std::to_string(i) + "=" + numberText(100 + i) + numberText(1);
+        for (uint32_t part = 0; part < parts; part++) {
+            lines[i] += numberText(part % 9 == 0 && part + 1 < parts ? 0 : random() | 1U);
+        }
+        settings += lines[i] + "\n";
+        settings += "car_name" + std::to_string(i) + "=Car " + std::to_string(i) + "\n";
+    }
+    CHECK(settings.size() > 80'000 && settings.size() < fileRoom);
+    test::start(settings.c_str());
+    std::vector<VehiclePart> all;
+    std::vector<uint32_t> worn;
+    for (uint32_t i = 1; i <= 40; i++) {
+        all.push_back({.id = i * 7919, .slot = static_cast<PartSlot>(1000 + i)});
+        worn.push_back(i * 7919);
+    }
+    FakeCar::use(all, worn);
+    test::openMenu();
+    CHECK(test::choose("Vehicles"));
+    CHECK(test::choose("Garage"));
+    std::string ownLine = numberText(7) + numberText(0);
+    for (const uint32_t id : worn) {
+        ownLine += numberText(id);
+    }
+    const auto check = [&] {
+        test::press(test::openCombo);
+        for (int32_t i = 0; i < 100; i++) {
+            const std::string number = std::to_string(i);
+            CHECK_EQUAL(lineOf(test::game.saved, "garage" + number), lines[i]);
+        }
+        test::press(test::openCombo);
+    };
+    /* The first one, one in the middle and the last one: replaced, cleared and saved again. */
+    for (const int32_t index : {0, 6, 57, 99}) {
+        CHECK(test::choose("Saved vehicles"));
+        CHECK(test::choose(("Bank " + std::to_string((index / 10) + 1) + ", slot " + std::to_string((index % 10) + 1) + ": Car " +
+                            std::to_string(index)).c_str()));
+        CHECK(test::choose("Save my vehicle in this slot"));
+        CHECK(test::choose("Save my vehicle in this slot"));
+        CHECK_EQUAL(test::game.help, "Vehicle saved.");
+        lines[index] = "garage" + std::to_string(index) + "=" + ownLine;
+        check();
+        CHECK(test::choose("Clear this slot"));
+        CHECK(test::choose("Clear this slot"));
+        lines[index] = "garage" + std::to_string(index) + "=";
+        check();
+        CHECK(test::choose("Save in a free slot"));
+        CHECK(test::game.help.starts_with("Vehicle saved in bank"));
+        lines[index] = "garage" + std::to_string(index) + "=" + ownLine;
+        check();
+    }
+    const std::string saved = test::game.saved;
+    test::start(saved.c_str());
+    CHECK(!haveSettingsChanged()); /* the next start has the same cars */
+}
+
+/* The most numbers that a file can have. It has no room for all settings then, but no car may be lost over that. */
+TEST(aFileFullOfPartsLosesNone) {
+    std::string settings;
+    std::vector<std::string> lines;
+    while (true) {
+        std::string line = "garage" + std::to_string(lines.size()) + "=" + numberText(7) + numberText(0);
+        for (uint32_t part = 0; part < static_cast<uint32_t>(mostWornParts); part++) {
+            line += numberText(static_cast<uint32_t>(lines.size() * 1000) + part + 1);
+        }
+        if (settings.size() + line.size() + 1 > fileRoom) {
+            break;
+        }
+        settings += line + "\n";
+        lines.push_back(line);
+    }
+    CHECK(lines.size() > 80);
+    test::start(settings.c_str());
+    static char text[fileRoom * 2];
+    TextWriter out(text);
+    const std::string written(text, writeSettings(out));
+    for (size_t i = 0; i < lines.size(); i++) {
+        CHECK_EQUAL(lineOf(written, "garage" + std::to_string(i)), lines[i]);
+    }
 }

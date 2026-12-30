@@ -7,7 +7,7 @@ using namespace ol;
 
 namespace {
 
-using Detach = test::Recorded<menu::natives::vehicleDetachTrailer>;
+using Detach = test::Recorded<ol::natives::vehicleDetachTrailer>;
 using Drunk = test::Recorded<menu::natives::pedDrunk>;
 
 bool hasTrailer;
@@ -37,8 +37,8 @@ void begin() {
     fits = true;
     attached = 0;
     Detach::use();
-    test::put(menu::natives::vehicleHasTrailer, +[](NativeContext *context) { context->result[0].u = hasTrailer; });
-    test::put(menu::natives::vehicleAttachTrailer, +[](NativeContext *context) {
+    test::put(ol::natives::vehicleHasTrailer, +[](NativeContext *context) { context->result[0].u = hasTrailer; });
+    test::put(ol::natives::vehicleAttachTrailer, +[](NativeContext *context) {
         attached++;
         pulledBy = context->args[0].u;
         pulled = context->args[2].u;

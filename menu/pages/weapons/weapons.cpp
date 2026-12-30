@@ -3,6 +3,7 @@
 #include "common/common.hpp"
 #include "common/double.hpp"
 #include "teleport/look_at_weapon.hpp"
+#include "weapons/bullets.hpp"
 #include "weapons/drop.hpp"
 #include "weapons/esp.hpp"
 #include "weapons/loadouts.hpp"
@@ -218,8 +219,12 @@ constexpr Item items[] = {
     Action("Fill up all ammo", fillAmmo).icon(icons::plus).needs(needs<menu::natives::pedSetAmmo, menu::natives::pedRefillClip>),
     Choice("Explosive shots", explosion, explosionNames)
         .icon(icons::bomb)
-        .about("Hold L2 and press R2 on foot.")
+        .foundBy("fire bullets")
+        .about("Hold L2 and press R2 on foot. Molotov and Big fire make fire bullets.")
         .needs(needs<natives::pedExplosion, cameraRayNeeds>),
+    Submenu("Bullets", bulletsPage)
+        .icon(icons::bolt)
+        .about("One shot kill, sleep bullets, rapid fire, forcefield bullets and guided rockets."),
     Section("Aiming"),
     Submenu("Aimbot", aimbotPage)
         .id("aimbot_and_recoil")
@@ -230,6 +235,19 @@ constexpr Item items[] = {
         .about("Boxes, names and more on people and vehicles, also behind walls."),
     Toggle("No recoil", noRecoil).icon(icons::gun).needs(needs<recoilNeeds>).about("Shots do not move your aim."),
     Toggle("No sway", noSway).icon(icons::crosshair).needs(needs<shakeNeeds>).about("Your aim does not move by itself."),
+    Choice("Laser sight", laser, laserNames)
+        .icon(icons::crosshair)
+        .needs(needs<laserNeeds>)
+        .about("A dot and a small light on the place you aim at with L2 and a gun."),
+    Choice("Slow motion while aiming", slowAim, slowAimNames)
+        .icon(icons::clock)
+        .needs(needs<menu::natives::timeScale>)
+        .about("While you aim with L2 and a gun, or only while you hold L2 and R2 together. How slow is in the next row."),
+    Choice("Slow motion speed", slowAimSpeed, slowAimSpeeds)
+        .icon(icons::clock)
+        .foundBy("slow motion while aiming")
+        .needs(needs<menu::natives::timeScale>)
+        .about("For slow motion while aiming: x0.5 is half speed, x0.1 is almost standing still."),
     Section("On the ground"),
     Submenu("Put a weapon on the ground", dropPage)
         .icon(icons::arrowDown)
@@ -244,14 +262,40 @@ bool isGun(Weapon weapon) {
     return info && info->kind < WeaponKind::Thrown;
 }
 
-bool isPlayerShooting() {
+bool canShoot(Weapon weapon) {
+    return weapon != Weapon::None && (isGun(weapon) || !ol::infoOf(weapon));
+}
+
+namespace {
+
+/* The game takes its sign for a shot away again within the frame. */
+struct SeenShot {
+    uint32_t at = 0; /* the frame before which a script would have seen it */
+    bool isKnown = false;
+} seenShot;
+
+bool isSignOn() {
     return (menu::natives::pedShooting.call<uint32_t>(Player::current()) & 1U) != 0;
+}
+
+/* Where the game's scripts look for it. */
+void lookForShot() {
+    if (isSignOn()) {
+        seenShot = {.at = frameNumber(), .isKnown = true};
+    }
+}
+
+} // namespace
+
+bool isPlayerShooting() {
+    runAfterScript(lookForShot);
+    return isSignOn() || (seenShot.isKnown && frameNumber() - seenShot.at == 1);
 }
 
 /* The next save must not get the rest. */
 constexpr Events weaponEvents = {.playEnded = [] { GivesAll::all().stop(); }};
 
-const Feature weaponsFeature = {.settings = settings, .frame = frame, .events = &weaponEvents,
+const Feature weaponsFeature = {.settings = settings, .init = [] { seenShot = {}; }, .frame = frame, .events = &weaponEvents,
                                 .stop = weaponEvents.playEnded, .clear = [] { explosion = 0; }};
 
 const Page weaponsPage = {.title = "Weapons", .items = items};

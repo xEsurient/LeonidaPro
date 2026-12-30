@@ -19,6 +19,7 @@
 #include "ol_loader/install.hpp"
 #include "ol_loader/loader_lock.hpp"
 #include "ol_loader/log.hpp"
+#include "ol_loader/shared_trial.hpp"
 #include "ol_loader/menu_record.hpp"
 #include "ol_loader/own_look.hpp"
 #include "ol_loader/store.hpp"
@@ -573,7 +574,7 @@ class BannerDesk {
 
 /* Does the file work for the menu until the game ends or the menu left it. */
 void serve(const Game &game, uint64_t shared, const std::optional<MenuPlace> &place, Updater *updater, bool hasReplaced,
-           std::optional<std::vector<uint8_t>> ownHeader) {
+           std::optional<std::vector<uint8_t>> ownHeader, bool isInSharedMemory) {
     constexpr useconds_t betweenPolls = 50'000;
     CoreMailbox mailbox(game.process, shared);
     StallWatcher watcher(game);
@@ -581,6 +582,7 @@ void serve(const Game &game, uint64_t shared, const std::optional<MenuPlace> &pl
     InstallDesk installs;
     StoreDesk store(hasReplaced);
     BannerDesk banners(std::move(ownHeader));
+    SharedTrialEnd trial(files::folder, isInSharedMemory);
     while (!game.process.isGone()) {
         if (mailbox.poll()) {
             teleports.start();
@@ -591,10 +593,12 @@ void serve(const Game &game, uint64_t shared, const std::optional<MenuPlace> &pl
         installs.poll(mailbox, updater ? updater->newest() : std::nullopt);
         store.poll(mailbox, installs.moment());
         banners.poll(mailbox);
+        trial.poll(mailbox.ticks());
         watcher.poll();
         teleports.poll();
         if (place && hasLeft(game.process, *place)) {
             mailbox.poll(); /* its last lines */
+            trial.leave();
             log("the menu made room for another version; exiting");
             return;
         }
@@ -659,7 +663,7 @@ int main() {
         tellMenu(own);
         if (own && own->isOwn(*game) && lock.waitUntilAlone({})) { /* its loader was closed, and without one nothing is saved */
             log("going on for the loader that put it there");
-            serve(*game, own->shared, readMenuPlace(files::folder), nullptr, false, std::nullopt);
+            serve(*game, own->shared, readMenuPlace(files::folder), nullptr, false, std::nullopt, false);
         }
         return 0;
     }
@@ -685,7 +689,7 @@ int main() {
 
     static Updater updater; /* its thread may outlast this function */
     updater.start();
-    serve(*game, menu.shared, menu.place, &updater, own.has_value(), std::move(menu.ownHeader));
+    serve(*game, menu.shared, menu.place, &updater, own.has_value(), std::move(menu.ownHeader), menu.isInSharedMemory);
     return 0;
 }
 

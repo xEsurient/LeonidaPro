@@ -39,6 +39,6 @@ void killEntity(const ol::Entity &entity);
 
 inline constexpr auto fightNeeds =
     ol::listOf<menu::natives::pedGroup, ol::natives::pedSetGroup, menu::natives::pedCombatFlag,
-               menu::natives::pedCombatMovement, menu::natives::pedIgnoreEvents, ol::natives::pedAttack,
+               menu::natives::pedCombatAbility, menu::natives::pedCombatMovement, menu::natives::pedIgnoreEvents, ol::natives::pedAttack,
                ol::natives::pedStopTasks>;
 inline constexpr auto friendNeeds = ol::listOf<menu::natives::pedGroup, menu::addresses::personGroups>;

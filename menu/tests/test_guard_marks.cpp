@@ -22,7 +22,6 @@ bool isLost;                   /* it does not know the one that is moved */
 int32_t tries;
 int32_t moves;
 Vec3 movedTo;
-int32_t kept;
 int32_t lockDepth;
 int32_t names;
 
@@ -42,12 +41,11 @@ void begin() {
     marked.clear();
     removed.clear();
     isFull = isLost = false;
-    tries = lockDepth = names = moves = kept = 0;
+    tries = lockDepth = names = moves = 0;
     test::put(addresses::objectNumber, +[](uint32_t *number) { *number = 9; }); /* a script runs */
     test::put(addresses::inventoryLock, &lockDepth);
     test::put(addresses::lockEnter, +[](uintptr_t) { lockDepth++; });
     test::put(addresses::lockLeave, +[](uintptr_t) { lockDepth--; });
-    test::put(natives::entityKeep, +[](NativeContext *) { kept++; });
     test::put(
         menu::natives::mapMarkAdd, +[](NativeContext *context) {
             tries++;

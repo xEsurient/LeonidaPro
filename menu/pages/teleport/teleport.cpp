@@ -75,7 +75,7 @@ void goToWaypoint() {
         return;
     }
     leaveScanning();
-    go({.x = place.x, .y = place.y, .z = guessHeight(place)}, Arrival::Ground);
+    go({.x = place.x, .y = place.y, .z = guessHeight(place)}, arrivalAtPoint());
 }
 
 void goAhead() {
@@ -129,7 +129,7 @@ constexpr Page bookmarksPage = {.title = "My places", .items = bookmarkItems, .h
 constexpr Item items[] = {
     Action("To the waypoint", goToWaypoint)
         .icon(icons::pin)
-        .about("Set one on the map first. In a vehicle, it comes along.")
+        .about("Set one on the map first. In a vehicle, it comes along. \"Where to land\" also counts here.")
         .needs(needs<Player::teleportNeeds, menu::natives::waypointIsSet, menu::natives::waypointPlace>),
     Action("Back to where I was", goBackAgain)
         .icon(icons::clock)
@@ -143,7 +143,8 @@ constexpr Item items[] = {
     Submenu("My places", bookmarksPage).icon(icons::star).about("Five places that you save yourself."),
     Choice("Where to land", arrival, arrivalNames)
         .icon(icons::arrowDown)
-        .about("The best spot is the right floor, or in front of what there is to see. Try the others when that goes wrong."),
+        .about("For places and the waypoint. The best spot is the right floor, in front of what there is to see, or the nearest free "
+               "point beside a building. Exactly there also goes inside."),
     Section("Where you are"),
     Info("Position", writePosition).icon(icons::pin),
 };

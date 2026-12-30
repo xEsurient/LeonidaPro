@@ -29,12 +29,18 @@ constexpr int32_t mostLevelOf(Who who, Skill skill) {
 
 inline constexpr int32_t weeksPerLevel = 3;
 
+/* What somebody needs now and then. */
+enum class Need : uint8_t { Food, Sleep };
+
 /* A person's record in the memory of the game's scripts. Empty when it is not found, such as before the story has it. */
 class AppRecord {
   public:
     static AppRecord of(Who who);
 
     explicit operator bool() const { return record_ != 0; }
+
+    /* The clock of the story in seconds, which is part of the save, or 0. */
+    [[nodiscard]] int32_t time() const { return now_; }
 
     /* 1 to mostLevelOf, or 0 when it is not known. */
     [[nodiscard]] int32_t level(Skill skill) const;
@@ -66,10 +72,18 @@ class AppRecord {
     /* The next training may start at once. */
     void endBreaks() const;
 
+    /* What is left of the last meal or the last sleep, in percent, or -1 when it is not known. At 0 the game makes them
+     * hungry or tired. */
+    [[nodiscard]] int32_t left(Need need) const;
+
+    /* As if they had eaten or slept right now. */
+    bool fill(Need need) const;
+
   private:
     void clearAmounts(Skill skill) const;
     bool addPoints(Skill skill, int32_t points) const;
     [[nodiscard]] uintptr_t timerOf(Skill skill) const;
+    [[nodiscard]] uintptr_t timeOf(int32_t kind) const; /* its place in the list of times, or 0 */
     template <typename Change> void changeTimes(int32_t first, int32_t last, Change change) const;
 
     Who who_ = Who::Lucia;

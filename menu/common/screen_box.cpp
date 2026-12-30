@@ -7,9 +7,8 @@ using namespace ol;
 namespace {
 
 /* The angle is counterclockwise. */
-void drawBar(const ScreenPoint &middle, float width, float height, float angle, uint32_t color) {
+void drawBar(const ScreenPoint &middle, float width, float height, float angle, uint32_t color, int32_t alpha = 220) {
     constexpr int32_t everyTv = -1;
-    constexpr int32_t alpha = 220;
     menu::natives::drawBar.call(everyTv, middle.x, middle.y, width, height, angle, (color >> 16U) & 0xffU,
                                 (color >> 8U) & 0xffU, color & 0xffU, alpha);
 }
@@ -64,25 +63,39 @@ bool cutLine(ScreenPoint &from, ScreenPoint &to, const ScreenBox &box) {
 }
 
 /* The game turns a bar while the screen is still a square of 1 by 1, and only then makes it as wide as it is. */
-void drawLine(const ScreenPoint &start, const ScreenPoint &end, uint32_t color, float line) {
+bool findStroke(const ScreenPoint &start, const ScreenPoint &end, float line, Stroke &stroke) {
     ScreenPoint from = start;
     ScreenPoint to = end;
     if (!cutLine(from, to, wholeScreen)) {
-        return;
+        return false;
     }
     const Vec3 onSquare = {.x = to.x - from.x, .y = to.y - from.y};
     const Vec3 onStage = {.x = onSquare.x * stageWidth, .y = onSquare.y * stageHeight};
     const float length = onSquare.length();
     if (length <= 0.0F) {
-        return;
+        return false;
     }
-    const float thickness = line * onStage.length() / (length * stageWidth * stageHeight);
-    const ScreenPoint middle = {.x = (from.x + to.x) * 0.5F, .y = (from.y + to.y) * 0.5F};
-    drawBar(middle, length, thickness, headingOf(onSquare.y, onSquare.x), color);
+    stroke = {
+        .middle = {.x = (from.x + to.x) * 0.5F, .y = (from.y + to.y) * 0.5F},
+        .length = length,
+        .thickness = line * onStage.length() / (length * stageWidth * stageHeight),
+        .angle = headingOf(onSquare.y, onSquare.x),
+    };
+    return true;
+}
+
+void drawLine(const ScreenPoint &from, const ScreenPoint &to, uint32_t color, float line) {
+    if (Stroke stroke; findStroke(from, to, line, stroke)) {
+        drawBar(stroke.middle, stroke.length, stroke.thickness, stroke.angle, color);
+    }
 }
 
 void drawDot(const ScreenPoint &middle, float size, uint32_t color) {
     drawBar(middle, size / stageWidth, size / stageHeight, 0.0F, color);
+}
+
+void drawBlockAt(const ScreenPoint &middle, float width, float height, uint32_t color, int32_t alpha) {
+    drawBar(middle, width / stageWidth, height / stageHeight, 0.0F, color, alpha);
 }
 
 void drawCircle(const ScreenPoint &middle, float radius, uint32_t color, float line, int32_t corners) {
@@ -124,7 +137,9 @@ void drawMeter(const ScreenBox &box, float part, uint32_t color) {
     const float width = clamp((box.bottom - box.top) * stageHeight * 0.05F, 4.0F, 10.0F) / stageWidth;
     const float right = box.left - gap;
     const float height = box.bottom - box.top;
-    drawBar(right - width, box.top, right, box.bottom - (height * part), empty);
+    if (meterBars(part) > 1) {
+        drawBar(right - width, box.top, right, box.bottom - (height * part), empty);
+    }
     drawBar(right - width, box.bottom - (height * part), right, box.bottom, color);
 }
 

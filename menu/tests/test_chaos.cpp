@@ -161,7 +161,7 @@ void begin() {
         context->result[0].i = 2;
     });
     test::putRest(needs<strangerNeeds, personNeeds, Entity::removeNeeds, Entity::velocityNeeds, natives::pedStopTasks,
-                        menu::natives::pedCombatFlag, menu::natives::pedCombatMovement, menu::natives::waypointIsSet,
+                        menu::natives::pedCombatFlag, menu::natives::pedCombatAbility, menu::natives::pedCombatMovement, menu::natives::waypointIsSet,
                         menu::natives::waypointPlace, natives::explosion, cameraRayNeeds>);
 }
 

@@ -26,6 +26,11 @@ inline bool isFree(const ol::Entity &entity) {
     return !entity.isFromMission();
 }
 
+/* Whom the player may have to kill or keep alive: scripts made them, and a mission is on. */
+inline bool isPartOfMission(const ol::Entity &entity) {
+    return isMissionOn() && entity.isFromMission();
+}
+
 /* A car, a truck or a motorcycle, but not a bicycle. */
 inline bool isForRoads(const ol::Vehicle &vehicle) {
     const ol::VehicleInfo *const info = ol::infoOf(static_cast<ol::VehicleModel>(vehicle.model()));

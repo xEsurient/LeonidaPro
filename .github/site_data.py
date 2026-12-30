@@ -39,7 +39,7 @@ def payload_of(release, repository):
         "last_update": release["published_at"][:10],
         "description": "A story-mode menu for GTA VI: teleports to over 10,000 places, collectibles, "
         "vehicles, weapons, world and camera. For PPSA01547 and PPSA38500, game versions 01.002.001 "
-        "and 01.003.001. Open it with R3 + D-pad Right.",
+        "and 01.003.001, and PPSA29660 with 01.003.001. Open it with R3 + D-pad Right.",
         "category": "Game Menus",
         "checksum": checksum,
         "author": repository.split("/")[0],

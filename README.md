@@ -74,6 +74,7 @@ On any other version the menu stops without writing to the game. Options that yo
 - **Go through a list** place by place. A check mark shows what the game counts as found, an eye where you have been.
 - **Phone scans**: goes to the next thing to scan and helps you to point the phone at it.
 - **The nearest one left**: a mark on the map that moves on when you have found it.
+- **You choose where to land**: the best spot, on the street, on the roof, or exactly there. That counts for your waypoint too.
 - To your waypoint, your last vehicle, your own saved places, or back to where you were.
 - **Unlock collectibles**: one at a time, a whole list, or all of them. This cannot be undone.
 
@@ -83,12 +84,12 @@ In the order of the menu:
 
 | Page | What is on it |
 |---|---|
-| **Player** | Health, god mode, endless stamina and focus, no ragdoll, wanted level, police difficulty, "The world ignores me", and *Moves*: super run, super jump, flying, gliding, walking on the sea floor, drunk walk. *Special powers* has Hulk and a forcefield. *Fitness and relationship* has the levels and bodies of Lucia and Jason, training, their criminal profile, and how well they get on, which can be frozen |
-| **Weapons** | All weapons and special versions, saved loadouts with parts, look and ammo, endless ammo, aimbot, no recoil, and boxes, names and skeletons on people and vehicles (ESP) |
-| **Vehicles** | Get any vehicle, search by make, a garage with 100 slots, your own names, favourites and saved handling, repairs, endless fuel, a ride to your waypoint, with or without a driver, boost, trailers, fly a UFO, parts and paint, stance and wheels, handling and drift mode, doors and lights, your own license plate |
+| **Player** | Health, god mode, endless stamina and focus, no ragdoll, wanted level, police difficulty, "The world ignores me", and *Moves*: super run, super jump, flying, gliding, walking on the sea floor, drunk walk. *Special powers* has Hulk and a forcefield. *Fitness and relationship* has the levels and bodies of Lucia and Jason, training, their criminal profile, how well they get on, which can be frozen, and *Food and sleep*: how full and rested they are, never hungry, never tired |
+| **Weapons** | All weapons and special versions, saved loadouts with parts, look and ammo, endless ammo, explosive shots, aimbot with a triggerbot, no recoil, a laser sight, slow motion while you aim, and boxes or a glow, names and skeletons on people and vehicles (ESP). *Bullets* has one shot kill, sleep bullets, rapid fire, forcefield bullets and guided rockets |
+| **Vehicles** | Get any vehicle, search by make, a garage with 100 slots, your own names, favourites and saved handling, repairs, endless fuel, a ride to your waypoint, with or without a driver, boost, trailers, fly a UFO, parts and paint, stance and wheels, handling and drift mode, doors and lights, parked vehicles that open, your own license plate. Also a speedometer in five styles, the cars that Jason and Lucia own, and *Flying car, water and stunts*: nitro, a speed limiter, a flying car, driving on water, tricks, two wheels, hydraulics, no dents |
 | **Teleport** | See above |
 | **Collectibles** | See above |
-| **Missions** | Every mission with its state; go to its start or mark it on the map. Also the animals that Bret wants, the cars for Moses, Randy and Wyman, and the gold medals of the shooting ranges |
+| **Missions** | Every mission with its state; go to its start or mark it on the map. For the mission you are in: restart it or its checkpoint, skip a section, or quit. Also the animals that Bret wants, the cars for Moses, Randy and Wyman, and the gold medals of the shooting ranges |
 | **Money** | Cash and bank |
 | **Items** | Any item, a stash bag, or items on the ground to pick up |
 | **Clothes and looks** | The wardrobe, piece by piece, over 1,000 pieces that only people in the street wear, 8 saved outfits each for Lucia and Jason, and body shape, with saved bodies. You can see clothes on somebody else first |
@@ -168,6 +169,7 @@ All of this is in *Settings*:
 
 - Rows with "(test)" or "(experimental)" in their name are just that. **Playing a story mission again** may break your story:
   make a manual save first, load it afterwards, and never save over it.
+- On game version `01.002.001` the speedometer has no rev counter and no gear.
 - With many marks of the ESP on the screen, the game may lose a few frames per second. Fewer kinds of marks help.
 - The game has no pictures of special weapons. Stay on one in the list for a moment, and somebody beside the menu holds the real one. This works on
   foot, and not during a mission.

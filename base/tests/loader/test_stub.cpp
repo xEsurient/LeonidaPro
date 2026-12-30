@@ -29,9 +29,9 @@ TEST(thePadTrampoline) {
     CHECK_EQUAL(hex(padTrampoline(first, second, inside)),
                 ENTER "53415441554889f348b8"
                 "8877665544332211"
-                "ffd04189c585c075358b3b0fb6730483ee800fb6530583ea800fb64b0683e980440fb643074183e88048b8"
+                "ffd04189c585c0754b8b3b0fb6730483ee800fb6530583ea800fb64b0683e980440fb643074183e88048b8"
                 "00ffeeddccbbaa99"
-                "ffd0310348c1e8208943044489e8415d415c5b" LEAVE "c3");
+                "ffd0310389c22313f6c6027404c64309fff6c6017404c64308ff48c1e8208943044489e8415d415c5b" LEAVE "c3");
 }
 
 TEST(theRenderTrampoline) {
@@ -76,4 +76,22 @@ TEST(theMemoryRoutineIsShortAndItsJumpsLandInside) {
 
 TEST(theRoutineThatGivesMemoryBackIsShort) {
     CHECK(releaseStub(first, second, first, 0x900000000, 0x350000).size() <= 0x100 - 0x20);
+}
+
+/* These run as real code in the load test as well. */
+TEST(theRoutinesForSharedMemoryAreShort) {
+    constexpr size_t room = 0x100 - 0x20;
+    const MemoryFunctions functions = {.flexible = first, .directSize = second, .direct = first};
+    CHECK(shareStub(first, second, first, second, {"/lp_mem"}, 0x350000, oddRegion).size() <= room);
+    CHECK(protectStub(first, second, first, oddRegion, 0x18c000).size() <= room);
+    CHECK(tryStub(first, second, oddRegion, 0x18c000, 0x350000).size() <= room);
+    CHECK(measureStub(first, second, functions).size() <= room);
+}
+
+TEST(theRoutineThatOpensSharedMemoryAsksForTheErrorOnlyWhereThereIsOne) {
+    const std::string with = hex(shareStub(first, second, 0x1234, inside, {"/lp_mem"}, 0x350000, oddRegion));
+    const std::string without = hex(shareStub(first, second, 0x1234, 0, {"/lp_mem"}, 0x350000, oddRegion));
+    CHECK(with.find("efcdab8967452301") != std::string::npos);
+    CHECK(without.find("efcdab8967452301") == std::string::npos);
+    CHECK_EQUAL(with.size() - without.size(), size_t{28});
 }

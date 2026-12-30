@@ -148,7 +148,7 @@ enum class MadeFor : uint8_t { Anyone, Men, Women };
 struct ClothesPiece {
     uint32_t id = 0;
     ClothesSlot slot = ClothesSlot::None;
-    uint32_t style = 0; /* one of several ways to wear it, or 0 for the usual one */
+    uint32_t style = 0; /* one of several ways to wear it, or 0 for one that looks right */
     MadeFor madeFor = MadeFor::Anyone;
 
     /* Whether there is one. */
@@ -204,8 +204,8 @@ class Clothes {
 
     /* Takes off what is in some slots and puts on some pieces, which also replace what is in their slots. The pieces of
      * one change stay together, such as a shirt and a jacket. Whoever is dressed gets some clothes instead of being
-     * left without. This takes some frames. Leaves out what the game refuses. Returns false when nothing is left, or
-     * when the last change is still on its way. */
+     * left without. This takes some frames. For a piece that the game refuses, the old one stays on. Returns false when
+     * it refuses all, or when the last change is still on its way. */
     bool change(List<const ClothesPiece> putOn, List<const ClothesSlot> takeOff) const;
 
     bool putOn(const ClothesPiece &piece) const { return change({&piece, 1}, {}); }

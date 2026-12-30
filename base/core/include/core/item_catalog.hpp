@@ -23,7 +23,8 @@ struct CatalogItem {
     uintptr_t type;
     uint8_t unknown2[0x8];
     ItemGroup group;
-    uint8_t unknown3[0xc];
+    uint32_t usualParts; /* the set of parts that a weapon comes with, or 0 */
+    uint8_t unknown3[0x8];
     uint64_t model; /* what it looks like in the world, or 0 */
     uint8_t unknown4[0x8];
     uintptr_t tags;

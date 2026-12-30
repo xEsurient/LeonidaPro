@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ol/box.hpp"
+#include "ol/overlay.hpp"
 #include "ol/theme.hpp"
 #include "ol/types.hpp"
 
@@ -144,6 +145,12 @@ struct RingPart {
     float gap = 0.0F; /* as wide everywhere, half of it at each end */
 };
 
+/* A corner of a polygon. */
+struct Point {
+    float x = 0.0F;
+    float y = 0.0F;
+};
+
 class Shape : public Object {
   public:
     bool create(const Object &parent);
@@ -172,6 +179,12 @@ class Shape : public Object {
 
     /* A line inside the edge of a box. It has no fill, so what is behind it stays as it is. */
     void drawFrame(const Box &box, float radius, float thickness, uint32_t color, double alpha = 1.0) const;
+
+    /* For shapes of any form: begin one, add polygons, and end it. Those of one shape may not cover each other. The lines are
+     * straight, and the last corner leads back to the first. */
+    void beginPolygons(uint32_t color, double alpha = 1.0) const { graphics_.call("beginFill", color, alpha); }
+    void addPolygon(List<const Point> corners) const;
+    void endPolygons() const { graphics_.call("endFill"); }
 
   private:
     void beginGradient(const Gradient &gradient) const;
@@ -228,6 +241,9 @@ class Text : public Object {
   public:
     bool create(const Object &parent, const TextShadow &shadow);
     void place(const char *html, const Box &box, bool visible = true) const;
+
+    /* One line, for who does not write HTML. */
+    void placeLine(const TextBox &box, const TextSpan &span) const;
 
     /* Of the text itself, not of its box. */
     [[nodiscard]] float textWidth() const { return static_cast<float>(number("textWidth")); }

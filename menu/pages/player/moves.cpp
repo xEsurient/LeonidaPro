@@ -375,16 +375,125 @@ void glide(const Player &player) {
     }
 }
 
-/* The game sets the normal speed again by itself, for example after a cutscene. */
+/* --- Slow motion ------------------------------------------------------------------------------- */
+
+constexpr float normalSpeed = 1.0F;
+float wishedSpeed = normalSpeed; /* of slowFor(), for one frame */
+
+/* The game runs as fast as the lowest of seven numbers says, and one of them is for scripts (Xbox 0x22264d0, at the start of
+ * each frame). Its own scripts set that one too, so ours has to be put back in every frame, and again after they ran. What
+ * they want is remembered, and they get it afterwards. The idea to keep it is from OpenLeonidaMenu (MIT). */
+class SlowMotion {
+  public:
+    /* Once in every frame. */
+    void update(float wanted) {
+        if (!isSlowed_ && wanted >= normalSpeed) {
+            return;
+        }
+        measure();
+        const float now = read(isSlowed_ ? ours_ : normalSpeed);
+        const bool isOurs = isSlowed_ && now == ours_;
+        if (!isOurs) {
+            changesBefore_ += isSlowed_ ? 1 : 0;
+            own_ = usable(now);
+        }
+        const float speed = wanted < own_ ? wanted : own_;
+        if (!isOurs || speed != ours_ || !menu::addresses::scriptTimeScale.isKnown()) {
+            menu::natives::timeScale.call(speed);
+        }
+        ours_ = speed;
+        isSlowed_ = wanted < normalSpeed;
+        if (!isSlowed_) {
+            lastFrame_ = 0;
+        }
+    }
+
+    /* Right after the game's main script. */
+    void hold() {
+        if (!isSlowed_) {
+            return;
+        }
+        if (const float now = read(ours_); now != ours_) {
+            changesAfter_++;
+            own_ = usable(now);
+            ours_ = ours_ < own_ ? ours_ : own_;
+            menu::natives::timeScale.call(ours_);
+        }
+    }
+
+    /* A loading screen, where no frame comes and no native may be called. */
+    void leave() {
+        if (isSlowed_ && read(normalSpeed) == ours_) {
+            memory::write<float>(menu::addresses::scriptTimeScale.get(), own_);
+        }
+        isSlowed_ = false;
+        lastFrame_ = 0;
+    }
+
+  private:
+    static float read(float unknown) {
+        return menu::addresses::scriptTimeScale.isKnown() ? memory::read<float>(menu::addresses::scriptTimeScale.get()) : unknown;
+    }
+
+    /* 0 stops the game, which it does for its pause menu. That is not to be given back. */
+    static float usable(float speed) { return speed > 0.0F && speed <= normalSpeed ? speed : normalSpeed; }
+
+    /* For the log, twice: whether the speed stayed, and how much time passes in the game in one of our frames. */
+    void measure() {
+        constexpr int32_t first = 20; /* frames */
+        constexpr int32_t last = 300;
+        const uint64_t time = clockMicroseconds();
+        if (isSlowed_ && lastFrame_ != 0 && frames_ < last) {
+            frames_++;
+            real_ += static_cast<float>(time - lastFrame_) * 0.001F;
+            inGame_ += frameSeconds() * 1000.0F;
+            if (frames_ == first || frames_ == last) {
+                tell();
+            }
+        }
+        lastFrame_ = time;
+    }
+
+    void tell() const {
+        const auto each = [this](float sum) { return static_cast<int32_t>((sum / static_cast<float>(frames_)) + 0.5F); };
+        const auto percent = [](float speed) { return static_cast<int32_t>((speed * 100.0F) + 0.5F); };
+        char text[240];
+        TextWriter(text)
+            .append("slow motion: ", frames_, " frames, now ", percent(ours_))
+            .append(" percent, the game wants ", percent(own_), "; it was changed ", changesBefore_)
+            .append(" times before our turn and ", changesAfter_, " times by the script; a frame is ", each(inGame_))
+            .append(" ms in the game and ", each(real_), " ms long");
+        log(text);
+    }
+
+    bool isSlowed_ = false;
+    float ours_ = normalSpeed; /* what is there while it is slowed */
+    float own_ = normalSpeed;  /* what the game wants there */
+    uint64_t lastFrame_ = 0;
+    int32_t frames_ = 0;
+    int32_t changesBefore_ = 0;
+    int32_t changesAfter_ = 0;
+    float real_ = 0.0F; /* milliseconds */
+    float inGame_ = 0.0F;
+};
+
+SlowMotion slowMotion;
+
 void slowDown() {
-    constexpr float speeds[] = {1.0F, 0.75F, 0.5F, 0.25F};
-    constexpr uint32_t often = 30; /* frames */
-    static int32_t applied;
-    if (moves::slowness != applied || (moves::slowness != 0 && isEvery(often))) {
-        menu::natives::timeScale.call(speeds[moves::slowness]);
-        applied = moves::slowness;
+    constexpr float speeds[] = {normalSpeed, 0.75F, 0.5F, 0.25F};
+    const float chosen = speeds[moves::slowness];
+    const float speed = wishedSpeed < chosen ? wishedSpeed : chosen;
+    wishedSpeed = normalSpeed;
+    slowMotion.update(speed);
+    if (speed < normalSpeed) {
+        runAfterScript([] { slowMotion.hold(); });
     }
 }
+
+constexpr Events events = {.playEnded = [] {
+    wishedSpeed = normalSpeed;
+    slowMotion.leave();
+}};
 
 constexpr Setting settings[] = {
     {"moves_air_jumps", airJumps, airJumpNames, 0},
@@ -449,12 +558,27 @@ uint32_t otherButton() {
     return button.isKnown() ? button.other() : buttons::square;
 }
 
+void slowFor(float speed) {
+    wishedSpeed = speed < wishedSpeed ? speed : wishedSpeed;
+}
+
 void stop() {
     slowness = 0;
+    wishedSpeed = normalSpeed;
     airJumps = 0;
     throughWalls = false;
 }
 
 } // namespace moves
 
-const Feature movesFeature = {.settings = settings, .frame = slowDown, .stop = moves::stop};
+const Feature movesFeature = {
+    .settings = settings,
+    .init =
+        [] {
+            wishedSpeed = normalSpeed;
+            slowMotion = {};
+        },
+    .frame = slowDown,
+    .events = &events,
+    .stop = moves::stop,
+};

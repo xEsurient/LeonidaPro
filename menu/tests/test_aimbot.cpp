@@ -98,7 +98,7 @@ void shoot() {
     Shooting::result = 0;
     test::frames(3);
     Shooting::result = 1;
-    test::frame();
+    test::frame(buttons::l2);
     Shooting::result = 0;
 }
 
@@ -476,7 +476,7 @@ TEST(shotsFindTheTarget) {
     CHECK_EQUAL(Bullet::count, 0);
 
     Shooting::result = 1;
-    test::frame();
+    test::frame(buttons::l2);
     CHECK_EQUAL(Bullet::count, 1);
     CHECK_EQUAL(Bullet::args[6].u, static_cast<uint64_t>(Weapon::Duke556));
     CHECK(Bullet::argument<Vec3>(0).y < ahead.y);
@@ -488,7 +488,7 @@ TEST(silentShotsCanOnlyKnockDown) {
     CHECK(test::select("Silent shots"));
     test::press(buttons::padRight);
     Shooting::result = 1;
-    test::frame();
+    test::frame(buttons::l2);
     CHECK_EQUAL(Bullet::count, 0);
     CHECK_EQUAL(Push::count, 1);
     CHECK(Push::argument<Vec3>(0).y < ahead.y);
@@ -505,7 +505,7 @@ TEST(shotsFindWhomTheGunCannotHit) {
     openSilentAim();
     isGunBlocked = true;
     Shooting::result = 1;
-    test::frame();
+    test::frame(buttons::l2);
     CHECK_EQUAL(Bullet::count, 1);
 }
 
@@ -513,7 +513,7 @@ TEST(shotsDoNotFindWhoIsBehindAWall) {
     openSilentAim();
     isHidden = true;
     Shooting::result = 1;
-    test::frame();
+    test::frame(buttons::l2);
     CHECK_EQUAL(Bullet::count, 0);
 }
 
@@ -649,6 +649,122 @@ TEST(theMenusOwnBulletBringsNoOther) {
     shoot();
     test::frames(60);
     CHECK_EQUAL(Bullet::count, 1);
+}
+
+/* After some shots without the sign there is nothing to wait for. */
+TEST(thePullCountsAtOnceWhenTheSignNeverComes) {
+    openAiming();
+    body.health = 5000;
+    for (int32_t i = 0; i < 3; i++) {
+        hold(buttons::l2 | buttons::r2, 1);
+        CHECK_EQUAL(Bullet::count, i); /* it waits for the sign */
+        hold(buttons::l2, 20);
+        CHECK_EQUAL(Bullet::count, i + 1);
+    }
+    hold(buttons::l2 | buttons::r2, 1);
+    CHECK_EQUAL(Bullet::count, 4);
+    hold(buttons::l2, 4);
+    Shooting::result = 1; /* now it comes after all, for the same shot */
+    hold(buttons::l2, 1);
+    Shooting::result = 0;
+    hold(buttons::l2, 10);
+    CHECK_EQUAL(Bullet::count, 4);
+    hold(buttons::l2 | buttons::r2, 30); /* so a pull without it is no shot */
+    CHECK_EQUAL(Bullet::count, 4);
+}
+
+TEST(aSignThatStaysIsOneShot) {
+    openAiming();
+    test::put(
+        natives::pedCurrentWeapon, +[](NativeContext *context) {
+            constexpr Weapon held = Weapon::GirardiES9;
+            std::memcpy(context->args[2].p, &held, sizeof held);
+        });
+    hold(buttons::l2, 5);
+    Shooting::result = 1;
+    hold(buttons::l2, 12);
+    Shooting::result = 0;
+    CHECK_EQUAL(Bullet::count, 1);
+}
+
+namespace {
+
+/* The game's main script, for tasks that run after it. */
+struct MainScript {
+    const uintptr_t *functions;
+    uint8_t rest[0x400];
+} mainScript;
+uintptr_t scriptWords[2 + 14];
+const void *scriptList[16] = {&mainScript};
+const void *scriptListAt = scriptList;
+
+void runMainScript(void * /*script*/) {}
+
+} // namespace
+
+/* As on the console: when the controller is read, the sign is gone. */
+TEST(aLookAfterTheScriptFindsTheSign) {
+    openAiming();
+    scriptWords[2 + 4] = reinterpret_cast<uintptr_t>(&runMainScript);
+    mainScript.functions = &scriptWords[2];
+    constexpr uint32_t number = 7;
+    auto *const bytes = reinterpret_cast<uint8_t *>(&mainScript);
+    std::memcpy(bytes + 0x350, &number, sizeof number);
+    std::memcpy(bytes + 0x380, &scriptListAt, sizeof scriptListAt);
+    bytes[0x34c] = 2;
+    test::put(addresses::scriptThreads, &scriptListAt);
+    test::put(addresses::scriptThreadClass, mainScript.functions);
+    test::put(addresses::scriptRoutine, &runMainScript);
+    const auto game = [](bool shoots) {
+        test::frame(buttons::l2);
+        Shooting::result = shoots ? 1 : 0;
+        reinterpret_cast<void (*)(void *)>(mainScript.functions[4])(&mainScript);
+        Shooting::result = 0;
+    };
+    for (int32_t i = 0; i < 20; i++) {
+        game(false);
+    }
+    CHECK(doTasksFollowScript());
+    CHECK_EQUAL(Bullet::count, 0);
+    game(true);
+    game(false);
+    CHECK_EQUAL(Bullet::count, 1);
+    for (int32_t i = 0; i < 20; i++) {
+        game(false);
+    }
+    CHECK_EQUAL(Bullet::count, 1);
+    CHECK(isInLog("by the sign"));
+}
+
+TEST(whoIsHurtOnlyALittleLosesTheRest) {
+    openAiming();
+    body.hurtBy = 1;
+    shoot();
+    test::frames(30);
+    CHECK_EQUAL(body.health, 150);
+    CHECK(isInLog("hurt only a little"));
+}
+
+TEST(aSniperRifleTakesMore) {
+    openAiming();
+    test::put(
+        natives::pedCurrentWeapon, +[](NativeContext *context) {
+            constexpr Weapon held = Weapon::FairviewFF50;
+            std::memcpy(context->args[2].p, &held, sizeof held);
+        });
+    body.hurtBy = 0;
+    shoot();
+    test::frames(30);
+    CHECK_EQUAL(body.health, 50);
+}
+
+TEST(noShotFindsAnybodyWithoutAiming) {
+    openAiming();
+    Shooting::result = 1;
+    test::frame();
+    Shooting::result = 0;
+    test::frames(10);
+    CHECK_EQUAL(Bullet::count, 0);
 }
 
 TEST(whoIsNotHurtByTheBulletLosesHealthAnotherWay) {
@@ -911,7 +1027,7 @@ TEST(aShotFindsThePartThatSticksOut) {
     addWithBones(0, 0.0F);
     wallUpTo = 0.55F; /* the head only, and the shots go for the head */
     Shooting::result = 1;
-    test::frame();
+    test::frame(buttons::l2);
     CHECK_EQUAL(Bullet::count, 1);
     wallUpTo = -10.0F;
     wallDownTo = -0.5F; /* the legs only */
@@ -1311,7 +1427,7 @@ TEST(silentShotsHitTheVehicleToo) {
     test::press(test::openCombo);
     Bullet::count = 0;
     Shooting::result = 1;
-    test::frame();
+    test::frame(buttons::l2);
     CHECK_EQUAL(Bullet::count, 1);
     const Vec3 end = Bullet::argument<Vec3>(2) - ride.place;
     CHECK(std::abs(std::abs(end.x) - 0.8F) < 0.1F);

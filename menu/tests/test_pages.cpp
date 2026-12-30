@@ -659,6 +659,47 @@ TEST(landmarksAreSeenFromTheStreet) {
     }
 }
 
+/* A tower with a floor inside stands at the waypoint. */
+TEST(theWaypointFollowsWhereToLand) {
+    static constexpr Vec3 middle = {.x = 300.0F, .y = -200.0F};
+    struct Case {
+        const char *setting;
+        bool isAtMiddle;
+        float height;
+    };
+    constexpr Case cases[] = {
+        {"", false, 5.0F},
+        {"teleport_arrival=1\n", false, 5.0F},
+        {"teleport_arrival=2\n", true, 41.0F},
+        {"teleport_arrival=3\n", true, 7.0F},
+    };
+    for (const Case &one : cases) {
+        startWith(one.setting);
+        test::putRest(needs<Player::teleportNeeds, menu::natives::waypointIsSet>);
+        test::put(menu::natives::waypointIsSet, +[](NativeContext *context) { context->result[0].u = 1; });
+        test::put(menu::natives::waypointPlace, +[](NativeContext *context) { std::memcpy(context->result, &middle, sizeof middle); });
+        Move::use();
+        test::put(
+            natives::surfaceHeight, +[](NativeContext *context) {
+                Vec3 from;
+                std::memcpy(&from, context->args, sizeof from);
+                const bool isTower = (from - middle).horizontalLength() < 25.0F;
+                const float height = isTower && from.z > 40.0F ? 40.0F : isTower ? 6.0F : 4.0F;
+                std::memcpy(context->args[3].p, &height, sizeof height);
+                context->result[0].u = from.z > height ? 1 : 0;
+            });
+        test::openMenu();
+        CHECK(test::choose("Teleport"));
+        CHECK(test::choose("To the waypoint"));
+        test::frames(600);
+        CHECK(!Player::isTeleporting());
+        const Vec3 landed = Move::argument<Vec3>(2);
+        CHECK_EQUAL(landed.z, one.height);
+        CHECK_EQUAL((landed - middle).horizontalLength() < 0.1F, one.isAtMiddle);
+        CHECK((landed - middle).horizontalLength() < 60.0F);
+    }
+}
+
 TEST(scansComeOneAfterTheOther) {
     CHECK_EQUAL(scanLists.size(), 6);
     CHECK_EQUAL(scanLists[0].size() + scanLists[1].size() + scanLists[2].size(), 31 + 35 + 23);

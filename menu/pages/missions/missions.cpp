@@ -1,6 +1,7 @@
 #include "missions/missions.hpp"
 
 #include "common/second_press.hpp"
+#include "missions/mission_control.hpp"
 #include "missions/mission_list.hpp"
 #include "missions/mission_replay.hpp"
 #include "missions/wanted_cars.hpp"
@@ -185,6 +186,42 @@ constexpr Item missionItems[] = {
         .about("Changes your save: not done until you finish it. Save first. Asks for a second press."),
 };
 
+/* --- The mission that runs now --------------------------------------------------------------------- */
+
+MissionControl control;
+
+/* One for each command, as the reason for a grey row is what the game says right now. */
+template <MissionCommand command> Pause refusal = {.isOn =
+                                                       [] {
+                                                           const char *const reason = control.reasonAgainst(command);
+                                                           refusal<command>.reason = reason ? reason : "";
+                                                           return reason != nullptr;
+                                                       },
+                                                   .reason = ""};
+
+template <MissionCommand command> void tellGame() {
+    switch (command) {
+    case MissionCommand::RestartCheckpoint:
+        control.use(command, "What you did since the last checkpoint is lost. Press again to go back to it.");
+        break;
+    case MissionCommand::Restart:
+        control.use(command, "What you did in this mission is lost. Press again to start it from its beginning.");
+        break;
+    case MissionCommand::Skip:
+        control.use(command, "The mission goes on with its next part. Press again to skip this one.");
+        break;
+    case MissionCommand::Quit:
+        control.use(command, "What you did in this mission is lost. Press again to leave it.");
+        break;
+    case MissionCommand::None:
+        break;
+    }
+}
+
+template <MissionCommand command> constexpr Item commandRow(const char *label) {
+    return Action(label, tellGame<command>).pausedWhile(refusal<command>).needs(needs<missionControlNeeds>);
+}
+
 Page missionPages[MissionList::most];
 Item rows[MissionList::most + count(states)];
 char headings[count(states)][32];
@@ -257,6 +294,19 @@ constexpr Item items[] = {
     Submenu("Contacts and strangers", groups[1].page).id("contacts_strangers").icon(icons::people).needs(needs<missionNeeds>),
     Submenu("Races and challenges", groups[2].page).id("races_challenges").icon(icons::raceFlag).needs(needs<missionNeeds>),
     Submenu("Activities", groups[3].page).icon(icons::golf).needs(needs<missionNeeds>),
+    Section("Current mission"),
+    commandRow<MissionCommand::RestartCheckpoint>("Restart from checkpoint")
+        .icon(icons::clock)
+        .about("As in the game's pause menu. Asks for a second press."),
+    commandRow<MissionCommand::Restart>("Restart mission")
+        .icon(icons::clock)
+        .about("From its beginning, as in the game's pause menu. Asks for a second press."),
+    commandRow<MissionCommand::Skip>("Skip this section")
+        .icon(icons::raceFlag)
+        .about("Only when the game offers it, such as after failing it several times. Asks for a second press."),
+    commandRow<MissionCommand::Quit>("Quit mission")
+        .icon(icons::cross)
+        .about("Leaves it, as in the game's pause menu. Asks for a second press."),
     Section("Help with"),
     Submenu("Hunting for Bret", huntingPage)
         .icon(icons::star)
@@ -298,12 +348,22 @@ void frame() {
     if (areKnown(needs<replayNeeds>)) {
         replay.update();
     }
+    if (areKnown(needs<missionControlNeeds>)) {
+        control.update();
+    }
+}
+
+void render() {
+    if (areKnown(needs<missionControlNeeds>)) {
+        control.send();
+    }
 }
 
 } // namespace
 
 void stopWayToMission() {
     wayToStart.reset();
+    control.reset();
     storyToo = false;
 }
 
@@ -317,12 +377,22 @@ void begin() {
 } // namespace
 
 /* The way and the running mission belong to the save that was played. */
-constexpr Events events = {.playEnded = [] {
-    wayToStart.reset();
-    replay.playEnded();
-}};
+constexpr Events events = {
+    .playEnded =
+        [] {
+            wayToStart.reset();
+            replay.playEnded(control.isRestarting());
+            control.reset();
+        },
+    .menuOpened =
+        [] {
+            if (areKnown(needs<missionControlNeeds>)) {
+                control.read();
+            }
+        },
+};
 
 const Feature missionsFeature = {.settings = settings, .init = begin, .frame = frame, .events = &events,
-                                 .stop = stopWayToMission};
+                                 .render = render, .stop = stopWayToMission};
 
 const Page missionsPage = {.title = "Missions", .items = items};

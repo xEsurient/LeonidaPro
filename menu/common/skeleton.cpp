@@ -34,30 +34,33 @@ constexpr uint32_t names[] = {
 static_assert(count(names) == Bone::End, "one name for each bone");
 static_assert(Skeleton::bones == Bone::End);
 
-struct Link {
-    Bone from;
-    Bone to;
+/* From one joint to the next. `End` fills up the short ones. */
+constexpr int32_t mostJoints = 4;
+constexpr Bone limbs[][mostJoints] = {
+    {Head, Neck, Pelvis, End},
+    {Neck, LeftUpperArm, LeftForearm, LeftHand},
+    {Neck, RightUpperArm, RightForearm, RightHand},
+    {Pelvis, LeftThigh, LeftCalf, LeftFoot},
+    {Pelvis, RightThigh, RightCalf, RightFoot},
 };
+static_assert((count(limbs) * (mostJoints - 1)) - 1 == SkeletonPicture::mostLines);
 
-constexpr Link links[] = {
-    {.from = Head, .to = Neck},
-    {.from = Neck, .to = Pelvis},
-    {.from = Neck, .to = LeftUpperArm},
-    {.from = LeftUpperArm, .to = LeftForearm},
-    {.from = LeftForearm, .to = LeftHand},
-    {.from = Neck, .to = RightUpperArm},
-    {.from = RightUpperArm, .to = RightForearm},
-    {.from = RightForearm, .to = RightHand},
-    {.from = Pelvis, .to = LeftThigh},
-    {.from = LeftThigh, .to = LeftCalf},
-    {.from = LeftCalf, .to = LeftFoot},
-    {.from = Pelvis, .to = RightThigh},
-    {.from = RightThigh, .to = RightCalf},
-    {.from = RightCalf, .to = RightFoot},
-};
-static_assert(count(links) == SkeletonPicture::lines);
+/* On the stage. */
+float distanceBetween(const ScreenPoint &a, const ScreenPoint &b) {
+    return Vec3{.x = (a.x - b.x) * stageWidth, .y = (a.y - b.y) * stageHeight}.length();
+}
+
+/* How far a point is from the line between two others, on the stage. */
+float distanceFrom(const ScreenPoint &from, const ScreenPoint &to, const ScreenPoint &point) {
+    const Vec3 line = {.x = (to.x - from.x) * stageWidth, .y = (to.y - from.y) * stageHeight};
+    const Vec3 way = {.x = (point.x - from.x) * stageWidth, .y = (point.y - from.y) * stageHeight};
+    const float size = line.lengthSquared();
+    const float part = size > 0.0F ? clamp(way.dot(line) / size, 0.0F, 1.0F) : 0.0F;
+    return (way - (line * part)).length();
+}
 
 constexpr Vec3 toMiddleOfHead = {.z = 0.08F}; /* metres; the bone is where the head turns */
+constexpr float headRadius = 0.15F;
 
 /* The game gives it from the middle of the person and along their sides. */
 Vec3 placeOf(const Entity &entity, int32_t number, const Pose &pose) {
@@ -118,24 +121,63 @@ bool SkeletonPicture::include(ScreenBox &box) const {
     return found == Skeleton::bones;
 }
 
-void SkeletonPicture::draw(uint32_t color, float line) const {
-    for (const Link &link : links) {
-        if (isSeen_[link.from] && isSeen_[link.to]) {
-            drawLine(points_[link.from], points_[link.to], color, line);
+/* Each bar is a drawing of its own for the game. So joints that are in line, as far as anybody can see, share one. */
+int32_t SkeletonPicture::findLines(float line) {
+    constexpr float leastShare = 0.5F; /* of the thickness: about one pixel */
+    const float least = line * leastShare;
+    lineCount_ = 0;
+    for (const auto &limb : limbs) {
+        int32_t from = 0;
+        while (from + 1 < mostJoints && limb[from + 1] != End) {
+            int32_t to = from + 1;
+            if (!isSeen_[limb[from]] || !isSeen_[limb[to]]) {
+                from = to;
+                continue;
+            }
+            for (int32_t next = to + 1; next < mostJoints && limb[next] != End && isSeen_[limb[next]]; next++) {
+                bool isInLine = true;
+                for (int32_t i = from + 1; i < next; i++) {
+                    isInLine = isInLine && distanceFrom(points_[limb[from]], points_[limb[next]], points_[limb[i]]) <= least;
+                }
+                if (!isInLine) {
+                    break;
+                }
+                to = next;
+            }
+            if (distanceBetween(points_[limb[from]], points_[limb[to]]) > least) {
+                lines_[lineCount_++] = {.from = limb[from], .to = limb[to]};
+            }
+            from = to;
         }
+    }
+    return lineCount_;
+}
+
+void SkeletonPicture::draw(uint32_t color, float line) const {
+    for (int32_t i = 0; i < lineCount_; i++) {
+        drawLine(points_[lines_[i].from], points_[lines_[i].to], color, line);
     }
 }
 
-void SkeletonPicture::drawHead(const Lens &lens, uint32_t color, float line) const {
-    constexpr float radius = 0.15F; /* metres */
-    constexpr float smallest = 8.0F / stageHeight;
+int32_t SkeletonPicture::headLines(const Lens &lens) const {
+    constexpr float smallest = 8.0F; /* on the stage: less is a dot */
+    constexpr float small = 22.0F;
+    constexpr float usual = 45.0F;
     if (!isSeen_[Head] || headDepth_ <= 0.0F) {
-        return;
+        return 0;
     }
-    const float size = lens.heightOf(radius, headDepth_);
-    if (size < smallest) {
+    const float radius = lens.heightOf(headRadius, headDepth_) * stageHeight;
+    if (radius < smallest) {
+        return 1;
+    }
+    return radius < small ? 6 : (radius < usual ? 8 : mostHeadLines); /* at most three units beside the circle */
+}
+
+void SkeletonPicture::drawHead(const Lens &lens, uint32_t color, float line) const {
+    const int32_t lines = headLines(lens);
+    if (lines == 1) {
         drawDot(points_[Head], 2.0F * line, color);
-    } else {
-        drawCircle(points_[Head], size, color, line, mostHeadLines);
+    } else if (lines > 1) {
+        drawCircle(points_[Head], lens.heightOf(headRadius, headDepth_), color, line, lines);
     }
 }

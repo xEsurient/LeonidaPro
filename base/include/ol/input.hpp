@@ -74,7 +74,7 @@ void slowRightStick(float part);
 void pretendRightStick(Stick stick);
 
 /* The game sees these buttons held in this frame, whether the player holds them or not. Call it in every frame in which
- * it should be so. padInput() has only the real ones. */
+ * it should be so. padInput() has only the real ones. L2 and R2 are pulled all the way. */
 void pretendButtons(uint32_t buttons);
 
 } // namespace ol

@@ -133,19 +133,51 @@ struct PieceGroup {
 
 struct PieceInfo {
     uint32_t id;
-    uint8_t unknown1[0x14];
+    uint32_t pattern; /* the piece that this one is a colour of */
+    uint8_t unknown1[0x4];
+    uint32_t wayCount;
+    uintptr_t ways;
     ClothesSlot slot;
-    uint8_t unknown2[0x3c];
+    uint8_t unknown2[0x14];
+    uintptr_t properties;
+    uint16_t propertyCount;
+    uint8_t unknown3[0x1e];
+};
+
+/* One of the ways to wear a piece. */
+struct PieceWay {
+    uint32_t style;
+    uint8_t unknown1[0xa4];
+    uintptr_t properties;
+    uint16_t propertyCount;
+    uint8_t unknown2[0x6];
+};
+
+/* Something the game says about a piece or a way to wear it, such as its tags. */
+struct PieceProperty {
+    uint32_t key;
+    uint32_t unknown1;
+    uint16_t valueCount;
+    uint8_t unknown2[0x6];
+    uintptr_t values;
 };
 
 static_assert(offsetof(PieceTable, groups) == 0x20, "the table of clothes must match the game");
 static_assert(sizeof(PieceGroup) == 0xd0, "the table of clothes must match the game");
+static_assert(offsetof(PieceInfo, properties) == 0x30, "the table of clothes must match the game");
 static_assert(sizeof(PieceInfo) == 0x58, "the table of clothes must match the game");
+static_assert(sizeof(PieceWay) == 0xb8, "the table of clothes must match the game");
+static_assert(sizeof(PieceProperty) == 0x18, "the table of clothes must match the game");
 
-ClothesSlot slotOf(uint32_t piece) {
+/* Empty for a piece that the game does not have. */
+PieceInfo infoOf(uint32_t piece) {
     auto *const find = addresses::outfitPieceFind.function<uintptr_t(uintptr_t table, uint32_t id)>();
     const uintptr_t info = find ? find(addresses::outfitPieces.get(), piece) : 0;
-    return info ? memory::read<PieceInfo>(info).slot : ClothesSlot::None;
+    return info ? memory::read<PieceInfo>(info) : PieceInfo{};
+}
+
+ClothesSlot slotOf(uint32_t piece) {
+    return infoOf(piece).slot;
 }
 
 template <typename Visit> void visitAllPieces(Visit visit) {
@@ -312,6 +344,92 @@ ClothesPiece wornPieceOf(const StyledPiece &worn, ClothesSlot slot) {
     return {.id = worn.id, .slot = slot, .style = worn.style, .madeFor = madeForOf(ItemCatalog().find(worn.id))};
 }
 
+/* --- Ways to wear a piece ------------------------------------------------------------------------- */
+
+/* From OpenLeonidaMenu. In the memory of game 01.003.001 one garment in five has no usual way: two in three shoes, almost
+ * all shirts and every hoodie. In a way that it does not have, the game shows it with holes or stretched parts. */
+
+constexpr uint32_t allStyles = 0x1c65c1aa; /* properties: the ways to wear a piece */
+constexpr uint32_t allTags = 0x2f77d9;
+constexpr uint32_t isOpenTag = 0x74077ca0; /* of a way: the game wants something under it */
+
+/* The properties of a piece or of a way with this key. */
+template <typename Owner, typename Use> void eachValue(const Owner &owner, uint32_t key, const Use &use) {
+    constexpr uint32_t most = 32;
+    for (uint32_t i = 0; owner.properties != 0 && i < owner.propertyCount && i < most; i++) {
+        const auto property = memory::read<PieceProperty>(owner.properties + (i * sizeof(PieceProperty)));
+        for (uint32_t k = 0; property.key == key && property.values != 0 && k < property.valueCount && k < most; k++) {
+            use(memory::read<uint32_t>(property.values + (k * sizeof(uint32_t))));
+        }
+    }
+}
+
+/* Whether skin shows when a piece is worn like this without anything under it. */
+bool isOpen(const PieceInfo &piece, uint32_t style) {
+    constexpr uint32_t mostWays = 64;
+    bool isFound = false;
+    for (uint32_t i = 0; piece.ways != 0 && i < piece.wayCount && i < mostWays; i++) {
+        const auto way = memory::read<PieceWay>(piece.ways + (i * sizeof(PieceWay)));
+        if (way.style == style) {
+            eachValue(way, allTags, [&](uint32_t tag) { isFound = isFound || tag == isOpenTag; });
+        }
+    }
+    return isFound;
+}
+
+/* Lower is better. */
+int32_t rankOf(uint32_t style) {
+    constexpr uint32_t ofShortShirts = 0xd0e9dcbf;
+    constexpr uint32_t ofLongShirts = 0x88b2d58c;
+    if (style == usualStyle) {
+        return 0;
+    }
+    if (style == ofShortShirts || style == ofLongShirts) {
+        return 1;
+    }
+    const bool isHoodUp = style == textKeyOf("hoodup") || style == textKeyOf("open_hoodup"); /* a hat goes through it */
+    return isHoodUp ? 3 : 2;
+}
+
+struct Ways {
+    uint32_t best = usualStyle; /* also when the game lists none */
+    bool hasUsual = false;
+};
+
+/* The game lists them with the piece, or else with its pattern. `isAlone` is without anything under it. */
+Ways waysOf(uint32_t id, bool isAlone) {
+    constexpr int32_t open = 4; /* worse than all that are closed */
+    constexpr int32_t worst = 2 * open;
+    const PieceInfo piece = infoOf(id);
+    const PieceInfo pattern = piece.pattern != 0 ? infoOf(piece.pattern) : PieceInfo{};
+    Ways ways;
+    int32_t rank = worst;
+    const auto look = [&](uint32_t style) {
+        const bool isBare = isAlone && (isOpen(piece, style) || isOpen(pattern, style));
+        const int32_t rankHere = rankOf(style) + (isBare ? open : 0);
+        ways.hasUsual = ways.hasUsual || style == usualStyle;
+        if (rankHere < rank) {
+            rank = rankHere;
+            ways.best = style;
+        }
+    };
+    eachValue(piece, allStyles, look);
+    if (rank == worst) {
+        eachValue(pattern, allStyles, look);
+    }
+    ways.hasUsual = ways.hasUsual || rank == worst;
+    return ways;
+}
+
+/* The one that somebody picked. Older saved outfits can have the usual one for a piece without it. */
+uint32_t styleFor(const ClothesPiece &piece, bool isAlone) {
+    if (piece.style != 0 && piece.style != usualStyle) {
+        return piece.style;
+    }
+    const Ways ways = waysOf(piece.id, isAlone);
+    return piece.style != 0 && ways.hasUsual ? piece.style : ways.best;
+}
+
 /* --- Changes ---------------------------------------------------------------------------------------- */
 
 /* An outfit that scripts fill piece by piece. The game has room for some of these. */
@@ -332,6 +450,11 @@ using UnusedOptions = detail::OutfitLoadOptions;
 constexpr ClothesSlot tops[] = {
     ClothesSlot::TShirts, ClothesSlot::TankTops,    ClothesSlot::CropTops, ClothesSlot::Corsets,
     ClothesSlot::Shirts,  ClothesSlot::Sweatshirts, ClothesSlot::Hoodies,
+};
+/* What covers the body under something open. */
+constexpr ClothesSlot underTops[] = {
+    ClothesSlot::TShirts,   ClothesSlot::TankTops, ClothesSlot::CropTops, ClothesSlot::Corsets,  ClothesSlot::Dresses,
+    ClothesSlot::Swimsuits, ClothesSlot::Costumes, ClothesSlot::Bodysuit, ClothesSlot::Lingerie,
 };
 constexpr ClothesSlot bottoms[] = {
     ClothesSlot::Trousers,
@@ -359,6 +482,25 @@ bool contains(List<const ClothesSlot> slots, ClothesSlot wanted) {
         }
     }
     return false;
+}
+
+/* Whether a new piece takes the place of one that is worn. The game replaces most of what does not go together, but only
+ * when it puts the outfit on. */
+bool replaces(ClothesSlot added, ClothesSlot worn) {
+    if (added == worn) {
+        return true;
+    }
+    if (added == ClothesSlot::Jackets) {
+        return contains(notUnderJackets, worn);
+    }
+    if (contains(notUnderJackets, added) && worn == ClothesSlot::Jackets) {
+        return true;
+    }
+    if (contains(tops, added) || contains(bottoms, added)) {
+        return contains(inOnePiece, worn);
+    }
+    return contains(inOnePiece, added) &&
+           (contains(inOnePiece, worn) || contains(tops, worn) || contains(bottoms, worn));
 }
 
 /* Changes the clothes of one person at a time. */
@@ -407,6 +549,7 @@ class Tailor {
 
   private:
     static constexpr uint32_t noDraft = 0xffff;
+    static constexpr int32_t mostRemoved = 64; /* nobody wears more garments */
 
     [[nodiscard]] uintptr_t address() const {
         return addresses::outfitDrafts.get() + ((draft_ & noDraft) * sizeof(Draft));
@@ -429,31 +572,77 @@ class Tailor {
         }
     }
 
-    /* The game replaces most of what does not go together, but only when it puts the outfit on. */
-    void removeRivalsOf(ClothesSlot slot) const {
-        removeFrom(slot);
-        if (slot == ClothesSlot::Jackets) {
-            removeAll(notUnderJackets);
-        } else if (contains(notUnderJackets, slot)) {
-            removeFrom(ClothesSlot::Jackets);
+    /* Takes out what the new pieces take the place of. Returns it, in room that the next call uses again. */
+    [[nodiscard]] List<const ClothesPiece> makeRoomFor(List<const ClothesPiece> putOn) const {
+        static ClothesPiece removed[mostRemoved];
+        int32_t used = 0;
+        const auto draft = memory::read<Draft>(address());
+        for (uint32_t i = 0; i < draft.count && used < count(removed); i++) {
+            const auto piece = memory::read<StyledPiece>(draft.pieces + (i * sizeof(StyledPiece)));
+            const ClothesSlot slot = slotOf(piece.id);
+            const auto isRival = [slot](const ClothesPiece &added) { return replaces(added.slot, slot); };
+            if (slot != ClothesSlot::None && isAny(putOn, isRival)) {
+                removed[used++] = {.id = piece.id, .slot = slot, .style = piece.style};
+            }
         }
-        if (contains(tops, slot) || contains(bottoms, slot)) {
-            removeAll(inOnePiece);
-        } else if (contains(inOnePiece, slot)) {
-            removeAll(inOnePiece);
-            removeAll(tops);
-            removeAll(bottoms);
+        for (int32_t i = 0; i < used; i++) {
+            natives::outfitDraftRemove.call(draft_, removed[i].id);
         }
+        return {removed, used};
     }
 
-    void removeAll(List<const ClothesSlot> slots) const {
-        for (const ClothesSlot slot : slots) {
-            removeFrom(slot);
+    /* Returns false when the game refuses all of them. What had to make room for a refused one stays on. */
+    [[nodiscard]] bool addInPlace(List<const ClothesPiece> putOn) const {
+        const List<const ClothesPiece> removed = makeRoomFor(putOn);
+        bool isAnyAdded = false;
+        for (const ClothesPiece &piece : putOn) {
+            isAnyAdded |= add(piece, putOn);
         }
+        for (const ClothesPiece &old : removed) {
+            const auto isInItsPlace = [&](const ClothesPiece &added) {
+                return replaces(added.slot, old.slot) && has(added.id);
+            };
+            if (!isAny(putOn, isInItsPlace)) {
+                add(old);
+            }
+        }
+        return isAnyAdded;
     }
 
-    bool add(const ClothesPiece &piece) const {
-        const uint32_t style = piece.style != 0 ? piece.style : usualStyle;
+    template <typename Test> static bool isAny(List<const ClothesPiece> pieces, const Test &test) {
+        // NOLINTNEXTLINE(readability-use-anyofallof): there is no standard library here
+        for (const ClothesPiece &piece : pieces) {
+            if (test(piece)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    [[nodiscard]] bool has(uint32_t id) const {
+        const auto draft = memory::read<Draft>(address());
+        for (uint32_t i = 0; i < draft.count; i++) {
+            if (memory::read<StyledPiece>(draft.pieces + (i * sizeof(StyledPiece))).id == id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /* Whether nothing is under a piece in this slot, now or after `others` are put on. */
+    [[nodiscard]] bool isAloneIn(ClothesSlot slot, List<const ClothesPiece> others) const {
+        for (const ClothesSlot under : underTops) {
+            const auto isUnder = [under](const ClothesPiece &other) { return other.slot == under; };
+            if (!replaces(slot, under) && (pieceIn(under) != 0 || isAny(others, isUnder))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /* `others` are put on in the same change. */
+    bool add(const ClothesPiece &piece, List<const ClothesPiece> others = {}) const {
+        const uint32_t style = styleFor(piece, isAloneIn(piece.slot, others));
         return natives::outfitDraftAdd.call<bool>(draft_, piece.id | (uint64_t{style} << 32U));
     }
 
@@ -508,16 +697,12 @@ class Tailor {
 
     [[nodiscard]] bool fill(List<const ClothesPiece> putOn, List<const ClothesSlot> takeOff, bool dressed) const {
         for (const ClothesSlot slot : takeOff) {
-            removeFrom(slot);
+            const auto isInstead = [slot](const ClothesPiece &added) { return added.slot == slot; };
+            if (!isAny(putOn, isInstead)) { /* or else the old one stays until the new one is accepted */
+                removeFrom(slot);
+            }
         }
-        for (const ClothesPiece &piece : putOn) {
-            removeRivalsOf(piece.slot);
-        }
-        bool isAnyAdded = putOn.size() == 0;
-        for (const ClothesPiece &piece : putOn) {
-            isAnyAdded |= add(piece);
-        }
-        if (!isAnyAdded) {
+        if (putOn.size() > 0 && !addInPlace(putOn)) {
             return false;
         }
         /* Who is dressed stays dressed. Everybody else can put an outfit together piece by piece. */

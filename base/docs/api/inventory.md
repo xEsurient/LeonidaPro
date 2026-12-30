@@ -77,3 +77,6 @@ the frames that follow, until it returns true.
 A `WeaponVariant` is a weapon with a fixed look, such as the gun of a character. `weaponVariants(room)` gives all of
 them, for a room of `mostWeaponVariants`, and `giveWeapon(variant)` gives one to somebody. The game keeps only one of
 each weapon, so they must not have an ordinary one.
+
+`giveWeapon(weapon)` takes the one from the gun shop (`shopVariantOfBare`) for a weapon that the game would make without
+any parts, such as the Hawk & Little Morgan, as nobody could see that.

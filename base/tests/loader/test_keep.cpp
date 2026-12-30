@@ -125,7 +125,7 @@ TEST(replacesAFileUnderItsName) {
     CHECK(fs::status(folder.path() + "/" + name).permissions() == fs::perms(0751));
     CHECK_EQUAL(folder.only().version, 1'052'000);
 
-    const std::string next = markedPayload("1.53.0"); /* the backup is always the one before */
+    const std::string next = markedPayload("1.53.0"); /* and the backup is always the one before */
     CHECK(replaceFound(folder.only(), bytesOfPayload(next), id).result == KeepResult::Done);
     wanted[name] = next;
     wanted[name + ".bak"] = fresh;

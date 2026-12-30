@@ -142,6 +142,73 @@ TEST(waitsForClothesToLoad) {
     CHECK_EQUAL(clothes().pieceIn(ClothesSlot::Hats).id, uint32_t{Beret});
 }
 
+TEST(wearsAPieceInAWayThatItHas) {
+    constexpr uint32_t rolledUp = 5;
+    constexpr uint32_t hoodUp = textKeyOf("hoodup");
+    constexpr uint32_t shortSleeves = 0xd0e9dcbf;
+    const auto styleOfShirt = [](const Ids &styles, uint32_t wanted = 0) {
+        test::start();
+        Town town;
+        town.wardrobe.setStylesOf(Shirt, styles);
+        ClothesPiece shirt = pieceOf(Shirt);
+        shirt.style = wanted;
+        CHECK(clothes().putOn(shirt));
+        test::frames(3);
+        return town.wardrobe.styleOf(Shirt);
+    };
+    CHECK_EQUAL(styleOfShirt({hoodUp, rolledUp}), rolledUp);
+    CHECK_EQUAL(styleOfShirt({rolledUp, shortSleeves}), shortSleeves);
+    CHECK_EQUAL(styleOfShirt({rolledUp, FakeWardrobe::usualStyle, shortSleeves}), FakeWardrobe::usualStyle);
+    CHECK_EQUAL(styleOfShirt({hoodUp}), hoodUp);
+    CHECK_EQUAL(styleOfShirt({}), FakeWardrobe::usualStyle);
+    CHECK_EQUAL(styleOfShirt({shortSleeves, rolledUp}, rolledUp), rolledUp); /* somebody picked it */
+
+    /* As in an outfit that was saved when all got the usual one. */
+    CHECK_EQUAL(styleOfShirt({rolledUp}, FakeWardrobe::usualStyle), rolledUp);
+}
+
+TEST(coversTheBodyWhenNothingIsUnderAShirt) {
+    constexpr uint32_t shortSleeves = 0xd0e9dcbf;
+    constexpr uint32_t buttoned = 6;
+    test::start();
+    Town town;
+    town.wardrobe.setStylesOf(Shirt, {shortSleeves, buttoned}, {shortSleeves});
+    const auto styleAfter = [&](List<const ClothesPiece> putOn, List<const ClothesSlot> takeOff) {
+        CHECK(clothes().change(putOn, takeOff));
+        test::frames(3);
+        return town.wardrobe.styleOf(Shirt);
+    };
+    constexpr ClothesSlot tee = ClothesSlot::TShirts;
+    const ClothesPiece both[] = {pieceOf(Shirt), pieceOf(Tee)};
+    CHECK_EQUAL(styleAfter({both, 1}, {}), shortSleeves);
+    CHECK_EQUAL(styleAfter({both, 1}, {&tee, 1}), buttoned);
+    town.wardrobe.wear({Nose, Chinos});
+    CHECK_EQUAL(styleAfter(both, {}), shortSleeves); /* what is under it comes at the same time */
+}
+
+TEST(aRefusedPieceLeavesTheOldOneOn) {
+    test::start();
+    Town town;
+    const ClothesPiece outfit[] = {
+        {.id = 12345, .slot = ClothesSlot::TShirts},
+        {.id = Beret, .slot = ClothesSlot::Hats},
+    };
+    constexpr ClothesSlot worn[] = {ClothesSlot::TShirts, ClothesSlot::Hats}; /* a saved outfit takes all off */
+    CHECK(clothes().change(outfit, worn));
+    test::frame();
+    CHECK(town.wardrobe.worn() == Ids({Beret, Tee, Chinos, Nose}));
+
+    /* A dress would have taken the place of the top and the trousers. */
+    const ClothesPiece evening[] = {
+        {.id = 12345, .slot = ClothesSlot::Dresses},
+        {.id = Cap, .slot = ClothesSlot::Hats},
+        {.id = Shirt, .slot = ClothesSlot::Shirts},
+    };
+    CHECK(clothes().change(evening, {}));
+    test::frame();
+    CHECK(town.wardrobe.worn() == Ids({Cap, Tee, Chinos, Nose, Shirt}));
+}
+
 TEST(neverLeavesSomebodyWithoutClothes) {
     test::start();
     Town town;

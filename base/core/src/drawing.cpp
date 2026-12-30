@@ -11,6 +11,16 @@ int32_t freeDrawings() {
     return used < DrawList::capacity ? static_cast<int32_t>(DrawList::capacity - used) : 0;
 }
 
+DrawnBar DrawnBar::of(const Drawing &drawing) {
+    DrawnBar bar;
+    __builtin_memcpy(&bar, reinterpret_cast<const uint8_t *>(&drawing) + place, sizeof bar);
+    return bar;
+}
+
+void DrawnBar::putInto(Drawing &drawing) const {
+    __builtin_memcpy(reinterpret_cast<uint8_t *>(&drawing) + place, this, sizeof *this);
+}
+
 void KeptDrawings::begin() {
     first_ = drawListOf(addresses::frameIndex).count;
 }
@@ -21,6 +31,7 @@ void KeptDrawings::end() {
     const uint32_t last = list.count < DrawList::capacity ? list.count : DrawList::capacity;
     const uint32_t drawn = last > first_ ? last - first_ : 0;
     const auto most = static_cast<uint32_t>(room_.size());
+    index_ = index;
     __atomic_fetch_add(&sequence_, 1U, __ATOMIC_ACQ_REL);
     used_ = drawn < most ? drawn : most;
     if (used_ > 0) {
@@ -29,6 +40,28 @@ void KeptDrawings::end() {
     }
     hasMark_[index] = used_ > 0;
     __atomic_store_n(&rendersLeft_, used_ > 0 ? mostRestored : 0U, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&sequence_, 1U, __ATOMIC_RELEASE);
+}
+
+int32_t KeptDrawings::drawn() const {
+    const uint32_t count = drawListOf(addresses::frameIndex).count;
+    return count > first_ ? static_cast<int32_t>(count - first_) : 0;
+}
+
+List<Drawing> KeptDrawings::open() {
+    const DrawList &list = drawListOf(addresses::frameIndex);
+    const uint32_t index = addresses::frameIndex.variable<uint32_t>() & 1U;
+    if (used_ == 0 || index != index_ || list.count > DrawList::capacity || list.count < first_ + used_ ||
+        __builtin_memcmp(&list.drawings[first_], room_.begin(), sizeof(Drawing)) != 0) {
+        return {};
+    }
+    __atomic_fetch_add(&sequence_, 1U, __ATOMIC_ACQ_REL);
+    return {room_.begin(), static_cast<int32_t>(used_)};
+}
+
+void KeptDrawings::close() {
+    __builtin_memcpy(&drawListOf(addresses::frameIndex).drawings[first_], room_.begin(), used_ * sizeof(Drawing));
+    marks_[index_] = *room_.begin();
     __atomic_fetch_add(&sequence_, 1U, __ATOMIC_RELEASE);
 }
 

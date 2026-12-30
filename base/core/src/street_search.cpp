@@ -37,6 +37,8 @@ void StreetSearch::start(const Vec3 &middle, float height, float from, float cle
     step_ = 0;
     known_ = 0;
     street_ = 0.0F;
+    reach_ = steps;
+    isDryOnly_ = false;
 }
 
 void StreetSearch::startArt(float height) {
@@ -83,21 +85,32 @@ void StreetSearch::look() {
     }
 }
 
+bool StreetSearch::counts(const Sample &sample) const {
+    return sample.isKnown && (!isDryOnly_ || sample.height > dry);
+}
+
 /* The lowest level that enough places are on. */
 void StreetSearch::findStreet() {
     street_ = 0.0F;
+    int32_t known = 0;
     for (const auto &line : samples_) {
-        for (const Sample &sample : line) {
-            if (!sample.isKnown || sample.walls >= street_) {
+        for (int32_t i = 0; i < reach_; i++) {
+            known += counts(line[i]) ? 1 : 0;
+        }
+    }
+    for (const auto &line : samples_) {
+        for (int32_t step = 0; step < reach_; step++) {
+            const Sample &sample = line[step];
+            if (!counts(sample) || sample.walls >= street_) {
                 continue;
             }
             int32_t below = 0;
             for (const auto &otherLine : samples_) {
-                for (const Sample &other : otherLine) {
-                    below += other.isKnown && other.walls <= sample.walls ? 1 : 0;
+                for (int32_t i = 0; i < reach_; i++) {
+                    below += counts(otherLine[i]) && otherLine[i].walls <= sample.walls ? 1 : 0;
                 }
             }
-            if (below * streetShare >= known_) {
+            if (below * streetShare >= known) {
                 street_ = sample.walls;
             }
         }
@@ -112,7 +125,7 @@ bool StreetSearch::isStreet(const Sample &sample) const {
 int32_t StreetSearch::firstOn(int32_t line, float clearance) const {
     const Sample *const samples = samples_[line];
     float clear = 0.0F;
-    for (int32_t i = 0; i + 1 < steps; i++) {
+    for (int32_t i = 0; i + 1 < reach_; i++) {
         clear = isStreet(samples[i]) ? clear + stepLength : 0.0F;
         const bool isFlat = __builtin_fabsf(samples[i + 1].height - samples[i].height) < flat;
         if (clear > clearance && isFlat && isStreet(samples[i + 1])) {
@@ -130,6 +143,48 @@ bool StreetSearch::choose(float clearance) {
             nearest = step;
             spot_ = placeOf(middle_, line, step);
             spot_.z = samples_[line][step].height;
+        }
+    }
+    return nearest < steps;
+}
+
+/* A view of something high needs its distance. */
+float StreetSearch::mostAway() const {
+    constexpr float farthest = 50.0F; /* metres; seen in 1.53.0 test 4: 156 m from a crate is no good */
+    return farthest + (needsView_ ? clearance_ : 0.0F);
+}
+
+bool StreetSearch::isTooFar() const {
+    return (spot_ - middle_).horizontalLength() > mostAway();
+}
+
+StreetSearch::State StreetSearch::chooseNearer() {
+    if (middle_.z <= dry) {
+        return chooseShore() ? State::Beside : State::Nothing;
+    }
+    const int32_t near = static_cast<int32_t>(mostAway() / stepLength) + 1; /* the last one only shows that it goes on */
+    reach_ = near < steps ? near : steps;
+    isDryOnly_ = true; /* next to a pier or a ship the water is the lowest level, and its nearest dry place is far */
+    findStreet();
+    if (street_ + sameLevel < 0.0F && (choose(clearance_) || choose(0.0F))) {
+        return State::Beside;
+    }
+    spot_ = middle_;
+    return State::AtMiddle;
+}
+
+/* The nearest flat ground that is not under water, however high. */
+bool StreetSearch::chooseShore() {
+    int32_t nearest = steps;
+    for (int32_t line = 0; line < lines; line++) {
+        const Sample *const samples = samples_[line];
+        for (int32_t i = 0; i + 1 < nearest; i++) {
+            const bool isFlat = samples[i + 1].isKnown && __builtin_fabsf(samples[i + 1].height - samples[i].height) < flat;
+            if (samples[i].isKnown && samples[i].height > dry && isFlat) {
+                nearest = i;
+                spot_ = placeOf(middle_, line, i);
+                spot_.z = samples[i].height;
+            }
         }
     }
     return nearest < steps;
@@ -294,13 +349,12 @@ StreetSearch::State StreetSearch::finish() {
         return needsView_ ? findView() : State::AtMiddle;
     }
     /* Further from a high building, to see it, or else anywhere next to it. */
-    float clearance = clearance_;
     if (needsView_) {
-        clearance = drop() / 2.0F;
-        clearance = clearance < viewClearance ? viewClearance : clearance > mostClearance ? mostClearance : clearance;
+        const float half = drop() / 2.0F;
+        clearance_ = half < viewClearance ? viewClearance : half > mostClearance ? mostClearance : half;
     }
-    if (!choose(clearance) && !choose(0.0F)) {
-        return State::Nothing;
+    if (!choose(clearance_) && !choose(0.0F)) { /* the shore may be a high one */
+        return middle_.z <= dry && chooseShore() ? State::Beside : State::Nothing;
     }
     constexpr float far = 30.0F;
     if (isSmall_ && (spot_ - middle_).horizontalLength() > far) {

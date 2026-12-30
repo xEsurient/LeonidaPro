@@ -1,5 +1,6 @@
 #include "ol/script.hpp"
 
+#include "core/after_script.hpp"
 #include "core/script_slot.hpp"
 #include "ol/log.hpp"
 #include "ol/memory.hpp"
@@ -38,25 +39,9 @@ uintptr_t endOfThread() {
 #endif
 }
 
-/* The oldest of the game's own scripts, which runs all the time. 0 when there is none, such as while a save loads. */
-uintptr_t mainScript() {
-    constexpr uintptr_t most = 16;
-    const uintptr_t list = memory::readPointer(addresses::scriptThreads.get());
-    uintptr_t oldest = 0;
-    uint32_t lowest = 0;
-    for (uintptr_t i = 0; list != 0 && i < most; i++) {
-        const uintptr_t script = memory::readPointer(list + (i * sizeof(uintptr_t)));
-        if (script == 0 || memory::read<uintptr_t>(script) != addresses::scriptThreadClass.get() ||
-            memory::read<uint8_t>(script + stateAt) == ended || memory::readPointer(script + handlerAt) == 0) {
-            continue;
-        }
-        const auto number = memory::read<uint32_t>(script + numberAt);
-        if (number != 0 && (oldest == 0 || number < lowest)) {
-            oldest = script;
-            lowest = number;
-        }
-    }
-    return oldest;
+/* After a task of the core was put into one, its object starts with another table. */
+bool isScript(uintptr_t table) {
+    return table == addresses::scriptThreadClass.get() || isOwnScriptTable(table);
 }
 
 volatile uintptr_t &slotAt(uintptr_t address) {
@@ -94,6 +79,26 @@ void findSlot(uintptr_t end, uint32_t number) {
 } // namespace
 
 uintptr_t (*threadEnd)() = endOfThread;
+
+uintptr_t mainScript() {
+    constexpr uintptr_t most = 16;
+    const uintptr_t list = memory::readPointer(addresses::scriptThreads.get());
+    uintptr_t oldest = 0;
+    uint32_t lowest = 0;
+    for (uintptr_t i = 0; list != 0 && i < most; i++) {
+        const uintptr_t script = memory::readPointer(list + (i * sizeof(uintptr_t)));
+        if (script == 0 || !isScript(memory::read<uintptr_t>(script)) ||
+            memory::read<uint8_t>(script + stateAt) == ended || memory::readPointer(script + handlerAt) == 0) {
+            continue;
+        }
+        const auto number = memory::read<uint32_t>(script + numberAt);
+        if (number != 0 && (oldest == 0 || number < lowest)) {
+            oldest = script;
+            lowest = number;
+        }
+    }
+    return oldest;
+}
 
 void resetScriptSlot() {
     distance = 0;

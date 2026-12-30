@@ -22,6 +22,13 @@ class StreetSearch {
     /* Looks at a few places. Call it once per frame until it is not Looking any more. */
     State update();
 
+    /* Whether the spot that it found is further away than anybody would look for the place. */
+    [[nodiscard]] bool isTooFar() const;
+
+    /* What to take instead then: lower ground nearby, else the middle itself, or the nearest shore when that is in water.
+     * It has what update() saw, so it answers at once. */
+    State chooseNearer();
+
     /* On the ground, once it is Beside. */
     [[nodiscard]] const Vec3 &spot() const { return spot_; }
 
@@ -42,9 +49,12 @@ class StreetSearch {
     static Vec3 placeOf(const Vec3 &middle, int32_t line, int32_t step);
     void look();
     void findStreet();
+    [[nodiscard]] bool counts(const Sample &sample) const;
     [[nodiscard]] bool isStreet(const Sample &sample) const;
     [[nodiscard]] int32_t firstOn(int32_t line, float clearance) const;
     bool choose(float clearance);
+    [[nodiscard]] float mostAway() const;
+    bool chooseShore();
     State finish();
     State findView();
     State findArtView();
@@ -62,6 +72,8 @@ class StreetSearch {
     float street_ = 0.0F; /* the walls down to it */
     float from_ = 0.0F;
     float clearance_ = 0.0F;
+    int32_t reach_ = steps; /* how many of the steps on each line count */
+    bool isDryOnly_ = false; /* the water does not count as a level then */
     bool needsView_ = false;
     bool isOnFloor_ = false;
     bool isSmall_ = false; /* not a building, so what is below a cliff is not its street */

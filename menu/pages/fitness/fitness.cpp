@@ -6,6 +6,7 @@
 
 using namespace ol;
 using fitness::AppRecord;
+using fitness::Need;
 using fitness::Profile;
 using fitness::Skill;
 using fitness::Who;
@@ -19,6 +20,8 @@ int32_t levels[fitness::skills]; /* from 0 */
 int32_t bodies[fitness::skills];
 bool keepsTraining;
 bool hasNoBreaks;
+bool isNeverHungry;
+bool isNeverTired;
 bool keepsBody;
 bool keepsProfile;
 bool keepsBond;
@@ -410,6 +413,31 @@ template <Skill skill> void writeWeeks(TextWriter &out) {
     }
 }
 
+/* Of both, as the one who is not played keeps what they had. */
+template <Need need> void writeLeft(TextWriter &out) {
+    for (const Who who : everyone) {
+        const int32_t left = AppRecord::of(who).left(need);
+        out.append(who == Who::Lucia ? "" : ", ", personNames[static_cast<int32_t>(who)], " ");
+        if (left >= 0) {
+            out.append(left, "%");
+        } else {
+            out.append("-");
+        }
+    }
+}
+
+void fillNeeds() {
+    for (const Who who : everyone) {
+        const AppRecord record = AppRecord::of(who);
+        if (isNeverHungry) {
+            record.fill(Need::Food);
+        }
+        if (isNeverTired) {
+            record.fill(Need::Sleep);
+        }
+    }
+}
+
 void frame() {
     constexpr uint32_t often = 30; /* frames */
     if (!isEvery(often)) {
@@ -432,6 +460,9 @@ void frame() {
             holdBond(isPaused);
         }
     }
+    if (isNeverHungry || isNeverTired) {
+        fillNeeds();
+    }
     if (!keepsTraining && !hasNoBreaks) {
         return;
     }
@@ -453,6 +484,8 @@ constexpr Setting settings[] = {
     {"fitness_keeps_body", keepsBody, true},
     {"fitness_keeps_profile", keepsProfile, false},
     {"fitness_keeps_relationship", keepsBond, false},
+    {"fitness_never_hungry", isNeverHungry, false},
+    {"fitness_never_tired", isNeverTired, false},
 };
 
 constexpr auto allNeeds = listOf<fitness::appNeeds, fitness::bodyNeeds>;
@@ -552,6 +585,19 @@ constexpr Item items[] = {
         .about("Crimes do not make it worse, for both. About 20 seconds after loading, it holds what that save has.")
         .onChange(changeKeptProfiles)
         .needs(needs<fitness::relationshipNeeds>),
+    Section("Food and sleep"), /* from OpenLeonidaMenu */
+    Info("How full they are", writeLeft<Need::Food>)
+        .about("What is left of the last meal. At 0% the game makes them hungry, and health comes back slower.")
+        .needs(needs<fitness::appNeeds>),
+    Info("How rested they are", writeLeft<Need::Sleep>)
+        .about("What is left of the last sleep. At 0% the game makes them tired, and stamina comes back slower.")
+        .needs(needs<fitness::appNeeds>),
+    Toggle("Never hungry", isNeverHungry)
+        .about("As if Lucia and Jason had just eaten, all the time.")
+        .needs(needs<fitness::appNeeds>),
+    Toggle("Never tired", isNeverTired)
+        .about("As if Lucia and Jason had just slept, all the time.")
+        .needs(needs<fitness::appNeeds>),
     Section("Fitness"),
     Submenu("Fitness app", appPage).icon(icons::dumbbell).about("The levels of strength, stamina and focus, and the training of the week."),
     Submenu("Strength, stamina and focus", bodyPage).icon(icons::bolt).about("What the body can do now, whatever the levels are."),

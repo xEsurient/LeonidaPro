@@ -16,6 +16,7 @@ inline constexpr auto masterKeyNeeds =
     ol::listOf<ol::nearbyNeeds, menu::natives::doorLocked, menu::natives::doorSetLocked, menu::addresses::objectMapName,
                menu::addresses::doorNumber, menu::addresses::doorFind, menu::values::doorWish>;
 inline constexpr auto safeCodeNeeds =
-    ol::listOf<menu::natives::safeCodeKnown, menu::natives::safeCodeLearn, menu::addresses::safeCodes>;
+    ol::listOf<menu::natives::safeCodeKnown, menu::natives::safeCodeLearn, menu::addresses::safeCodes,
+               menu::addresses::scriptTexts>;
 
 } // namespace secrets

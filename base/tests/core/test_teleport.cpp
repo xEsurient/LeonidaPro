@@ -291,7 +291,7 @@ struct Box {
     Vec3 least;
     Vec3 most;
 };
-Box boxes[4];
+Box boxes[8];
 int32_t boxCount;
 
 /* As in the game: a box is met from outside only. */
@@ -874,4 +874,425 @@ TEST(loadingForgetsThePreviousTeleportDestination) {
     test::game.loading = 0;
     test::frames(40);
     CHECK(!Player::teleportBack());
+}
+
+/* --- With a vehicle ---------------------------------------------------------------------------- */
+
+namespace {
+
+using Rig = test::FakeEntities<3>;
+constexpr int32_t car = 0;
+constexpr int32_t trailer = 1;
+alignas(8) uint8_t shapes[3][0x80]; /* what each was made from */
+Vec3 places[3];
+bool isHooked;
+int32_t hooks;
+bool letsGo; /* the game does so in its next frame */
+bool isTrailerFrozen;
+int32_t detached;
+
+int32_t slotOf(const NativeContext *context) {
+    return static_cast<int32_t>(context->args[0].u - Rig::firstHandle);
+}
+
+void addVehicle(int32_t slot, VehicleModel model, const Vec3 &half, const Vec3 &place) {
+    const auto hash = static_cast<uint64_t>(model);
+    const Vec3 least = half * -1.0F;
+    std::memcpy(shapes[slot] + 0x30, &least, sizeof least);
+    std::memcpy(shapes[slot] + 0x40, &half, sizeof half);
+    std::memcpy(shapes[slot] + 0x60, &hash, sizeof hash);
+    Rig::set(slot, 0x20, static_cast<const uint8_t *>(shapes[slot]));
+    Rig::set(slot, fake::kindField, EntityKind::Vehicle);
+    Rig::set(slot, fake::forwardField, Vec3{.y = 1.0F});
+    Rig::set(slot, 0x100, place);
+    Rig::set(slot, 0x120, slot + 1);
+    places[slot] = place;
+}
+
+/* A car at 0 on flat ground at 59, in the direction north. */
+void startDriving(std::initializer_list<Box> things) {
+    start();
+    isWorldLoaded = true;
+    ground = 59.0F;
+    boxCount = 0;
+    boxes[boxCount++] = {.least = {.x = -5000.0F, .y = -5000.0F, .z = 0.0F}, .most = {.x = 5000.0F, .y = 5000.0F, .z = 59.0F}};
+    for (const Box &box : things) {
+        boxes[boxCount++] = box;
+    }
+    useBoxes();
+    Rig::use(EntityKind::Vehicle);
+    test::put(values::entityArchetype, 0x20);
+    test::put(values::archetypeModel, 0x60);
+    test::put(values::entityPlace, 0x100);
+    test::put(values::entityCell, 0x118);
+    test::put(values::entityId, 0x120);
+    addVehicle(car, VehicleModel::Granger, {.x = 1.0F, .y = 2.5F, .z = 1.0F}, {.z = 60.0F});
+    test::put(natives::pedVehicle, +[](NativeContext *context) {
+        const Handle handle = Rig::handle(car);
+        std::memcpy(context->result, &handle, sizeof handle);
+    });
+    test::put(natives::entityPosition, +[](NativeContext *context) {
+        const int32_t slot = slotOf(context);
+        const Vec3 place = slot >= 0 && slot < 3 ? places[slot] : Vec3{};
+        std::memcpy(context->result, &place, sizeof place);
+    });
+    test::put(natives::entityMove, +[](NativeContext *context) {
+        Vec3 place;
+        std::memcpy(&place, &context->args[2], sizeof place);
+        const int32_t slot = slotOf(context);
+        if (slot >= 0 && slot < 3) {
+            places[slot] = place;
+            Rig::set(slot, 0x100, place);
+        }
+    });
+    test::put(natives::entityFreeze, +[](NativeContext *context) {
+        if (slotOf(context) == trailer) {
+            isTrailerFrozen = context->args[2].u != 0;
+        }
+    });
+    test::put(natives::entityDetach, +[](NativeContext *) { detached++; });
+    test::putRest(needs<natives::entitySetVelocity, natives::entityWake, natives::entityVelocity, natives::vehicleOnGround>);
+    detached = 0;
+}
+
+void addTrailer() {
+    addVehicle(trailer, VehicleModel::BoatTrailer, {.x = 1.0F, .y = 3.0F, .z = 0.5F}, {.y = -6.0F, .z = 59.5F});
+    isHooked = letsGo = true;
+    isTrailerFrozen = false;
+    hooks = 0;
+    test::put(natives::vehicleHasTrailer, +[](NativeContext *context) { context->result[0].u = isHooked ? 1 : 0; });
+    test::put(natives::vehicleDetachTrailer, +[](NativeContext *) { isHooked = !letsGo; });
+    test::put(natives::vehicleAttachTrailer, +[](NativeContext *context) {
+        hooks++;
+        isHooked = context->args[2].u == Rig::handle(trailer).lo;
+    });
+}
+
+void arrive(int32_t most = 400) {
+    CHECK(Player::isTeleporting());
+    for (int32_t i = 0; i < most && Player::isTeleporting(); i++) {
+        test::frame();
+    }
+    CHECK(!Player::isTeleporting());
+}
+
+/* Whether the body of the car, which points to the north or the east, is in a box. */
+bool isInAnything(const Vec3 &place) {
+    for (int32_t i = 1; i < boxCount; i++) {
+        if (place.x + 1.0F > boxes[i].least.x && place.x - 1.0F < boxes[i].most.x && place.y + 1.0F > boxes[i].least.y &&
+            place.y - 1.0F < boxes[i].most.y) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+TEST(aVehicleStaysAtAFreePlace) {
+    startDriving({});
+    CHECK(Player::teleport(target, Arrival::OnFloor));
+    arrive();
+    CHECK_EQUAL((places[car] - target).horizontalLength(), 0.0F);
+    CHECK(__builtin_fabsf(places[car].z - 60.15F) < 0.01F); /* its wheels on the ground, whatever its size */
+    CHECK_EQUAL(detached, 0);
+}
+
+TEST(aVehicleGoesBesideWhatIsThere) {
+    startDriving({boxAt(-1.5F, 1.5F, -1.5F, 1.5F)});
+    CHECK(Player::teleport(target, Arrival::Ground));
+    arrive();
+    const float away = (places[car] - target).horizontalLength();
+    CHECK(away > 2.4F && away < 12.0F);
+    CHECK(!isInAnything(places[car]));
+
+    /* A pole is thin, and is met too. */
+    using Heading = test::Recorded<natives::entitySetHeading>;
+    startDriving({boxAt(-0.1F, 0.1F, 1.9F, 2.1F)});
+    Heading::use();
+    CHECK(Player::teleport(target, Arrival::OnFloor));
+    arrive();
+    CHECK_EQUAL((places[car] - target).horizontalLength(), 0.0F);
+    CHECK_EQUAL(static_cast<int32_t>(Heading::args[2].f + 0.5F), 270); /* turned to the east, there is room */
+}
+
+TEST(aVehicleDoesNotGoBehindAWall) {
+    /* The target is close to the west side of a long wall. */
+    startDriving({{.least = target + Vec3{.x = 0.5F, .y = -80.0F, .z = -1.0F}, .most = target + Vec3{.x = 0.8F, .y = 80.0F, .z = 3.0F}}});
+    CHECK(Player::teleport(target, Arrival::OnFloor));
+    arrive();
+    CHECK(places[car].x < target.x - 0.4F);
+}
+
+TEST(aVehicleWithoutAnyRoomArrivesAllTheSame) {
+    startDriving({{.least = target + Vec3{.x = -90.0F, .y = -90.0F, .z = -0.8F}, .most = target + Vec3{.x = 90.0F, .y = 90.0F, .z = 0.4F}}});
+    CHECK(Player::teleport(target, Arrival::OnFloor));
+    arrive();
+    CHECK_EQUAL((places[car] - target).horizontalLength(), 0.0F);
+}
+
+namespace {
+
+/* What is below a place are the tops of the boxes, so that the rays and the heights agree. */
+void useTops() {
+    test::put(natives::surfaceHeight, +[](NativeContext *context) {
+        Vec3 from;
+        std::memcpy(&from, context->args, sizeof from);
+        float height = -1000.0F;
+        for (int32_t i = 0; i < boxCount; i++) {
+            const Box &box = boxes[i];
+            const bool isOver = from.x >= box.least.x && from.x <= box.most.x && from.y >= box.least.y && from.y <= box.most.y;
+            height = isOver && box.most.z <= from.z && box.most.z > height ? box.most.z : height;
+        }
+        if (height > -1000.0F) {
+            std::memcpy(context->args[3].p, &height, sizeof height);
+            context->result[0].u = 1;
+        }
+    });
+}
+
+/* From `bottom` to `top` over the ground at 59. */
+Box blockAt(float west, float east, float south, float north, float bottom, float top) {
+    return {.least = {.x = target.x + west, .y = target.y + south, .z = 59.0F + bottom},
+            .most = {.x = target.x + east, .y = target.y + north, .z = 59.0F + top}};
+}
+
+float awayFromTarget(const Vec3 &place) {
+    return (place - target).horizontalLength();
+}
+
+} // namespace
+
+namespace {
+
+/* The sea at 0 instead of the ground, and a low coast in the east. */
+void useSea(float coast, float height = 2.0F) {
+    boxes[0] = {.least = {.x = -5000.0F, .y = -5000.0F, .z = -9.0F}, .most = {.x = 5000.0F, .y = 5000.0F, .z = 0.0F}};
+    boxes[boxCount++] = {.least = {.x = target.x + coast, .y = -5000.0F, .z = -9.0F}, .most = {.x = 5000.0F, .y = 5000.0F, .z = height}};
+    useTops();
+}
+
+} // namespace
+
+/* The loot crate of 1.53.0 test 4: 10 m over the water, which made the coast some 150 m away the only street. */
+TEST(aVehicleDoesNotGoToAFarCoast) {
+    for (const Arrival arrival : {Arrival::Inside, Arrival::Beside}) {
+        startDriving({blockAt(-30.0F, 30.0F, -30.0F, 30.0F, -59.0F, -47.0F)});
+        useSea(150.0F);
+        CHECK(Player::teleport(target, arrival));
+        arrive();
+        CHECK(awayFromTarget(places[car]) < 1.0F);
+        CHECK(__builtin_fabsf(places[car].z - 13.15F) < 0.01F);
+
+        /* With a pier around it, which is nearer and lower. */
+        startDriving({blockAt(-10.0F, 10.0F, -10.0F, 10.0F, -59.0F, -47.0F), blockAt(-30.0F, 30.0F, -30.0F, 30.0F, -59.0F, -55.0F)});
+        useSea(150.0F);
+        CHECK(Player::teleport(target, arrival));
+        arrive();
+        CHECK(awayFromTarget(places[car]) > 10.0F && awayFromTarget(places[car]) < 30.0F);
+        CHECK(__builtin_fabsf(places[car].z - 5.15F) < 0.01F);
+    }
+}
+
+/* The same on land: a large plateau. */
+TEST(aVehicleDoesNotEndFarFromAPlaceWithoutAHeight) {
+    for (const Arrival arrival : {Arrival::Inside, Arrival::Beside}) {
+        startDriving({blockAt(-100.0F, 100.0F, -100.0F, 100.0F, 0.0F, 10.0F)});
+        useTops();
+        CHECK(Player::teleport(target, arrival));
+        arrive();
+        CHECK(awayFromTarget(places[car]) < 1.0F);
+        CHECK(__builtin_fabsf(places[car].z - 70.15F) < 0.01F);
+
+        /* A yard next to it that is lower, though not as low as the street. */
+        startDriving({blockAt(-100.0F, 10.0F, -100.0F, 100.0F, 0.0F, 10.0F), blockAt(10.0F, 100.0F, -100.0F, 100.0F, 0.0F, 6.0F)});
+        useTops();
+        CHECK(Player::teleport(target, arrival));
+        arrive();
+        CHECK(awayFromTarget(places[car]) > 10.0F && awayFromTarget(places[car]) < 50.0F);
+        CHECK(__builtin_fabsf(places[car].z - 66.15F) < 0.01F);
+        CHECK(test::game.help.find("m ") != std::string::npos); /* says where the place is */
+    }
+}
+
+TEST(aStreetThatIsNearIsStillTaken) {
+    startDriving({blockAt(-40.0F, 40.0F, -40.0F, 40.0F, 0.0F, 10.0F)});
+    useTops();
+    CHECK(Player::teleport(target, Arrival::Inside));
+    arrive();
+    CHECK(awayFromTarget(places[car]) > 40.0F && awayFromTarget(places[car]) < 60.0F);
+    CHECK(__builtin_fabsf(places[car].z - 60.15F) < 0.01F);
+}
+
+TEST(aPersonDoesNotEndFarFromAPlaceWithoutAHeight) {
+    for (const Arrival arrival : {Arrival::Beside, Arrival::View, Arrival::NearView}) {
+        start();
+        boxCount = 0;
+        boxes[boxCount++] = {.least = {.x = -5000.0F, .y = -5000.0F}, .most = {.x = 5000.0F, .y = 5000.0F, .z = 59.0F}};
+        boxes[boxCount++] = blockAt(-100.0F, 100.0F, -100.0F, 100.0F, 0.0F, 10.0F);
+        useTops();
+        travel(target, arrival);
+        CHECK(awayFromTarget(placedAt()) < 30.0F);
+        CHECK_EQUAL(placedAt().z, 70.0F);
+    }
+
+    /* A large hall: the floor below its roof is still the one that is as high as the street outside. */
+    start();
+    boxes[1] = blockAt(-100.0F, 100.0F, -100.0F, 100.0F, 9.0F, 10.0F);
+    useTops();
+    travel(target, Arrival::Inside);
+    CHECK_EQUAL(awayFromTarget(placedAt()), 0.0F);
+    CHECK_EQUAL(placedAt().z, 60.0F);
+}
+
+/* A waypoint in the sea: for a car nothing is nearer than the shore. A boat stays on the water. */
+TEST(aPlaceInTheSeaEndsAtTheNearestShore) {
+    for (const float height : {2.0F, 10.0F}) {
+        startDriving({});
+        useSea(82.0F, height);
+        CHECK(Player::teleport(target, Arrival::Beside));
+        arrive();
+        CHECK(awayFromTarget(places[car]) > 82.0F && awayFromTarget(places[car]) < 95.0F);
+        CHECK(__builtin_fabsf(places[car].z - height - 1.15F) < 0.01F);
+    }
+    startDriving({});
+    addVehicle(car, VehicleModel::Speeder700GT, {.x = 1.0F, .y = 2.5F, .z = 1.0F}, {.z = 60.0F});
+    useSea(82.0F);
+    CHECK(Player::teleport(target, Arrival::Beside));
+    arrive();
+    CHECK_EQUAL(awayFromTarget(places[car]), 0.0F);
+}
+
+TEST(aVehicleInTheAirStaysThere) {
+    startDriving({});
+    CHECK(Player::teleport(target + Vec3{.z = 150.0F}));
+    arrive();
+    CHECK_EQUAL(places[car].z, target.z + 150.0F);
+}
+
+TEST(theTrailerComesAlong) {
+    startDriving({});
+    addTrailer();
+    CHECK(Player::teleport(target, Arrival::OnFloor));
+    test::frames(5);
+    CHECK(!isHooked);
+    CHECK(isTrailerFrozen);
+    CHECK((places[trailer] - places[car]).horizontalLength() < 1.0F); /* near, or the game may take it away */
+    arrive();
+    CHECK_EQUAL((places[car] - target).horizontalLength(), 0.0F);
+    CHECK(__builtin_fabsf(places[trailer].y - (target.y - 6.0F)) < 0.01F);
+    CHECK(__builtin_fabsf(places[trailer].z - 59.65F) < 0.01F);
+    CHECK(!isTrailerFrozen);
+    CHECK(isHooked);
+    test::frames(60);
+    CHECK_EQUAL(hooks, 1);
+}
+
+TEST(theTrailerNeedsRoomToo) {
+    startDriving({boxAt(-3.0F, 3.0F, -9.0F, -5.0F)});
+    addTrailer();
+    CHECK(Player::teleport(target, Arrival::OnFloor));
+    arrive();
+    CHECK(isHooked);
+    CHECK(!isInAnything(places[trailer]));
+    CHECK(!isInAnything(places[car]));
+}
+
+TEST(aTrailerWithoutRoomStaysWhereItWas) {
+    /* Walls all round, with room for the car only. */
+    startDriving({boxAt(-60.0F, 60.0F, 3.0F, 60.0F), boxAt(-60.0F, 60.0F, -60.0F, -3.0F), boxAt(-60.0F, -2.0F, -60.0F, 60.0F),
+                  boxAt(2.0F, 60.0F, -60.0F, 60.0F)});
+    addTrailer();
+    test::put(natives::surfaceHeight, +[](NativeContext *context) { /* the walls are houses */
+        Vec3 from;
+        std::memcpy(&from, context->args, sizeof from);
+        const Vec3 way = from - target;
+        const bool isHouse = __builtin_fabsf(way.x) < 60.0F && __builtin_fabsf(way.y) < 60.0F &&
+                             (__builtin_fabsf(way.x) > 2.0F || __builtin_fabsf(way.y) > 3.0F);
+        const float height = isHouse && from.z > 61.5F ? 61.5F : 59.0F;
+        std::memcpy(context->args[3].p, &height, sizeof height);
+        context->result[0].u = 1;
+    });
+    CHECK(Player::teleport(target, Arrival::OnFloor));
+    arrive();
+    CHECK_EQUAL((places[car] - target).horizontalLength(), 0.0F);
+    CHECK_EQUAL(places[trailer].y, -6.0F);
+    CHECK(!isTrailerFrozen);
+    CHECK(!isHooked);
+    CHECK(test::game.help.find("trailer") != std::string::npos);
+}
+
+TEST(aTrailerThatIsNotLetGoIsLeftToTheGame) {
+    startDriving({});
+    addTrailer();
+    letsGo = false;
+    CHECK(Player::teleport(target, Arrival::OnFloor));
+    test::frames(5);
+    CHECK_EQUAL(places[car].y, 0.0F); /* still waits */
+    arrive();
+    CHECK_EQUAL((places[car] - target).horizontalLength(), 0.0F);
+    CHECK_EQUAL(places[trailer].y, -6.0F);
+    CHECK(!isTrailerFrozen);
+}
+
+TEST(theTrailerGoesHomeWithTheVehicle) {
+    startDriving({});
+    addTrailer();
+    isWorldLoaded = false;
+    CHECK(Player::teleport(target, Arrival::Ground));
+    arrive(800);
+    CHECK_EQUAL(places[car].y, 0.0F);
+    CHECK(__builtin_fabsf(places[trailer].y + 6.0F) < 0.01F);
+    CHECK(isHooked);
+    CHECK(!isTrailerFrozen);
+}
+
+TEST(aLoadLetsGoOfTheTrailer) {
+    startDriving({});
+    addTrailer();
+    isWorldLoaded = false;
+    CHECK(Player::teleport(target, Arrival::Ground));
+    test::frames(5);
+    CHECK(isTrailerFrozen);
+    test::game.loading = 1;
+    test::frame();
+    CHECK(!isTrailerFrozen);
+    test::game.loading = 0;
+    test::frames(60);
+    CHECK_EQUAL(hooks, 0);
+}
+
+TEST(aVehicleThatFallsThroughTheGroundComesBackUp) {
+    static Vec3 speed;
+    startDriving({});
+    speed = {};
+    test::put(natives::entityVelocity, +[](NativeContext *context) { std::memcpy(context->result, &speed, sizeof speed); });
+    test::put(natives::entitySetVelocity, +[](NativeContext *context) { std::memcpy(&speed, &context->args[2], sizeof speed); });
+    CHECK(Player::teleport(target, Arrival::OnFloor));
+    arrive();
+    places[car].z = 52.0F;
+    speed = {.z = -9.0F};
+    boxes[0].least.z = 58.0F; /* the ground is thin */
+    test::frame();
+    CHECK(__builtin_fabsf(places[car].z - 60.15F) < 0.01F);
+    CHECK_EQUAL(speed.z, 0.0F);
+    test::frames(200);
+    places[car].z = 52.0F; /* much later it is what the player wants */
+    speed = {.z = -9.0F};
+    test::frame();
+    CHECK_EQUAL(places[car].z, 52.0F);
+}
+
+TEST(letsGoOfWhatThePlayerStandsOn) {
+    using Detach = test::Recorded<natives::entityDetach>;
+    start();
+    Detach::use();
+    isWorldLoaded = true;
+    CHECK(Player::teleport(target));
+    CHECK_EQUAL(Detach::count, 1);
+    CHECK_EQUAL(Detach::args[0].u, fake::player.lo);
+    CHECK_EQUAL(Detach::args[2].u, 1);
+    CHECK_EQUAL(Detach::args[3].u, 1);
+    test::frames(20);
+    CHECK_EQUAL(Detach::count, 2);
 }

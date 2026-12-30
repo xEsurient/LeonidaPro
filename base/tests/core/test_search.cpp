@@ -6,6 +6,9 @@
 #include "core/nav.hpp"
 #include "core/search.hpp"
 
+#include <string>
+#include <vector>
+
 using namespace ol;
 using fake::Keyboard;
 
@@ -282,4 +285,57 @@ TEST(findsRowsByWordsThatTheirLabelDoesNotShow) {
     CHECK_EQUAL(std::string(search(plain, "ensign").items[0].label()), "Flag");
     CHECK_EQUAL(search(plain, "ensign fl").items.size(), 1);
     CHECK_EQUAL(std::string(search(plain, "ensign other").items[0].label()), "Nothing found");
+}
+
+/* --- A page in the room of the long lists that is not steady --------------------------------- */
+
+namespace {
+
+std::vector<std::string> hats;
+std::string worn;
+extern Page hatPage;
+
+void openHats(const Page & /*page*/) {
+    longList::take(&hats);
+    int32_t used = 0;
+    for (const std::string &hat : hats) {
+        char *const label = &longList::texts[used * 32];
+        TextWriter(label, 32).append(hat.c_str());
+        longList::rows[used++] = Action(label, [](const Item &item) { worn = item.label(); });
+    }
+    hatPage.items = {longList::rows, used};
+}
+
+Page hatPage = {.title = "Hats", .opened = openHats, .usesLongList = true};
+
+void use(const Item &found) {
+    const Item &row = *openFound(found).item;
+    row.action()(row);
+}
+
+} // namespace
+
+TEST(aFoundRowSurvivesAnotherLongList) {
+    hats = {"Red cap", "Red hat", "Blue cap", "Red hood"};
+    openHats(hatPage);
+    const Page &found = search(hatPage, "red");
+    CHECK_EQUAL(found.items.size(), 3);
+    catalog.openGroup(catalogPage, 0); /* such as for a hotkey */
+    CHECK(!longList::isTakenBy(&hats));
+    for (Item &row : longList::rows) {
+        row = Section("Of another list");
+    }
+    for (char &letter : longList::texts) {
+        letter = '#';
+    }
+    CHECK_EQUAL(std::string(found.items[2].label()), "Red hood");
+    use(found.items[2]);
+    CHECK_EQUAL(worn, "Red hood");
+
+    /* The page has others by now: the one with that name, or none. */
+    hats = {"Red hood", "Blue cap", "Green cap", "Blue hat"};
+    use(found.items[2]);
+    CHECK_EQUAL(worn, "Red hood");
+    worn = "";
+    CHECK(openFound(found.items[0]).item->kind() == ItemKind::Info);
 }

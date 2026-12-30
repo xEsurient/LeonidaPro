@@ -26,6 +26,12 @@ else
 CXXFLAGS += -g
 endif
 
+# How far to go with memory of the loader instead of the game's: 0 not at all, 1 only maps it, 2 also runs three instructions in it, 3 puts
+# the menu there, as usual.
+ifneq ($(SHARED_STEP),)
+CXXFLAGS += -DOL_SHARED_STEP=$(SHARED_STEP)
+endif
+
 # Only looks at the game: everything that writes to it is off.
 ifeq ($(CHECK_ONLY),1)
 CXXFLAGS += -DOL_CHECK_ONLY

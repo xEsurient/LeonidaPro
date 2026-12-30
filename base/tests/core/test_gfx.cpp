@@ -114,6 +114,54 @@ TEST(aFeatureUsesTheShapesOfTheGame) {
     test::onHudGone = nullptr;
 }
 
+/* For a feature that draws an instrument, such as a speedometer. */
+TEST(aFeatureDrawsPolygonsAndALineOfText) {
+    static struct {
+        gfx::Object root;
+        gfx::Shape shape;
+        gfx::TextShadow shadow;
+        gfx::Text text;
+        bool isMade;
+    } made;
+    fakeGfx.isRecording = true;
+    test::startWithoutHud();
+    __builtin_memset(static_cast<void *>(&made), 0, sizeof made);
+    test::onRender = [] {
+        if (!made.isMade) {
+            made.isMade = made.root.openRoot() && made.shape.create(made.root) && made.shadow.create() && made.text.create(made.root, made.shadow);
+        }
+        const gfx::Point first[] = {{.x = 1.0F, .y = 2.0F}, {.x = 3.0F, .y = 4.0F}, {.x = 5.0F, .y = 6.0F}};
+        const gfx::Point second[] = {{.x = 7.0F, .y = 8.0F}, {.x = 9.0F, .y = 10.0F}, {.x = 11.0F, .y = 12.0F}};
+        made.shape.clear();
+        made.shape.beginPolygons(0x123456, 0.5);
+        made.shape.addPolygon(first);
+        made.shape.addPolygon(second);
+        made.shape.endPolygons();
+        made.text.placeLine({.x = 100.0F, .y = 200.0F, .width = 300.0F, .height = 80.0F, .align = Align::Right},
+                            {.text = "a & b", .size = 40, .color = 0xABCDEF});
+    };
+    FakeMovie hud = makeHud();
+    hud.render(ready);
+    test::onRender = nullptr;
+    int32_t shapes = 0;
+    int32_t texts = 0;
+    for (const auto &[number, object] : fakeGfx.objects) {
+        texts += object.html == R"(<p align="right"><font face="$font30" size="40" color="#ABCDEF">a &amp; b</font></p>)" ? 1 : 0;
+        if (object.calls.size() != 8 || object.calls[0].name != "beginFill" || object.calls[0].numbers[0] != 0x123456) {
+            continue;
+        }
+        shapes++;
+        CHECK_EQUAL(object.calls[1].name, "moveTo");
+        CHECK_EQUAL(object.calls[3].name, "lineTo");
+        CHECK_EQUAL(object.calls[3].numbers[1], 6.0);
+        CHECK_EQUAL(object.calls[4].name, "moveTo");
+        CHECK_EQUAL(object.calls[7].name, "endFill");
+    }
+    CHECK_EQUAL(shapes, 1);
+    CHECK_EQUAL(texts, 1);
+    fakeGfx.isRecording = false;
+}
+
 TEST(rebuildsAfterAReload) {
     test::startWithoutHud();
     FakeMovie hud = makeHud();

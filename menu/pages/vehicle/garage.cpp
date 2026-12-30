@@ -8,69 +8,73 @@ using namespace ol;
 
 namespace {
 
-/* A vehicle and all that it wears, as numbers for the settings: the two halves of its model, then the parts. */
-class SavedCar {
-  public:
-    static constexpr int32_t partsStart = 2;
-
-    char name[33] = {};
-    HandlingPreset tune;
-
-    constexpr List<uint32_t> numbers() { return numbers_; }
-
-    [[nodiscard]] bool isEmpty() const { return model() == VehicleModel::None; }
-
-    [[nodiscard]] VehicleModel model() const {
-        return static_cast<VehicleModel>((uint64_t{numbers_[1]} << 32U) | numbers_[0]);
-    }
-
-    void clear() {
-        name[0] = '\0';
-        tune = {};
-        for (uint32_t &number : numbers_) {
-            number = 0;
-        }
-    }
-
-    void save(const Vehicle &vehicle, uint64_t model) {
-        VehiclePart room[mostWornParts];
-        clear();
-        tune = captureHandling(vehicle);
-        numbers_[0] = static_cast<uint32_t>(model);
-        numbers_[1] = static_cast<uint32_t>(model >> 32U);
-        int32_t used = partsStart;
-        for (const VehiclePart &part : vehicle.parts(room)) {
-            numbers_[used++] = part.id;
-        }
-    }
-
-    [[nodiscard]] List<VehiclePart> parts(List<VehiclePart> room) const {
-        int32_t used = 0;
-        for (int32_t i = partsStart; i < count(numbers_); i++) {
-            if (const VehiclePart part = partOf(numbers_[i])) {
-                room[used++] = part;
-            }
-        }
-        return {room.begin(), used};
-    }
-
-  private:
-    uint32_t numbers_[partsStart + mostWornParts] = {};
-};
-
 constexpr IntRange banks = {.min = 1, .max = 10, .step = 1, .initial = 1};
 constexpr IntRange slots = {.min = 1, .max = 10, .step = 1, .initial = 1};
 
 int32_t bank;
 int32_t slot;
-SavedCar cars[banks.max * slots.max];
+constexpr int32_t mostCars = banks.max * slots.max;
+
+/* A saved vehicle and all that it wears, as numbers for the settings: the two halves of its model, then the parts. Most
+ * vehicles have far fewer parts than there may be, so all of them share the room. */
+constexpr int32_t partsStart = 2;
+constexpr int32_t mostNumbers = partsStart + mostWornParts;
+uint32_t numberRoom[NumberLists::mostKept];
+uint16_t numberCounts[mostCars];
+constexpr NumberLists carNumbers(numberRoom, numberCounts, mostNumbers);
+
+/* The rest of what is kept of it. */
+struct SavedCar {
+    char name[33] = {};
+    HandlingPreset tune;
+};
+
+SavedCar cars[mostCars];
 
 int32_t chosenIndex() {
     return ((bank - 1) * slots.max) + slot - 1;
 }
 
-SavedCar &chosen() {
-    return cars[chosenIndex()];
+VehicleModel modelOf(int32_t index) {
+    const List<const uint32_t> numbers = carNumbers.at(index);
+    const uint64_t low = numbers.size() > 0 ? numbers[0] : 0;
+    const uint64_t high = numbers.size() > 1 ? numbers[1] : 0;
+    return static_cast<VehicleModel>((high << 32U) | low);
+}
+
+bool isEmpty(int32_t index) {
+    return modelOf(index) == VehicleModel::None;
+}
+
+void clear(int32_t index) {
+    cars[index] = {};
+    carNumbers.clear(index);
+}
+
+/* Returns false when there is no room. All stays as it was then. */
+bool write(int32_t index, const Vehicle &vehicle, uint64_t model) {
+    VehiclePart room[mostWornParts];
+    uint32_t numbers[mostNumbers] = {static_cast<uint32_t>(model), static_cast<uint32_t>(model >> 32U)};
+    int32_t used = partsStart;
+    for (const VehiclePart &part : vehicle.parts(room)) {
+        numbers[used++] = part.id;
+    }
+    if (!carNumbers.set(index, {numbers, used})) {
+        return false;
+    }
+    cars[index] = {.tune = captureHandling(vehicle)};
+    return true;
+}
+
+List<VehiclePart> partsOfCar(int32_t index, List<VehiclePart> room) {
+    const List<const uint32_t> numbers = carNumbers.at(index);
+    int32_t used = 0;
+    for (int32_t i = partsStart; i < numbers.size(); i++) {
+        if (const VehiclePart part = partOf(numbers[i])) {
+            room[used++] = part;
+        }
+    }
+    return {room.begin(), used};
 }
 
 /* One bit for each slot. */
@@ -89,18 +93,18 @@ class Favourites {
     static constexpr int32_t size = 32;
     static constexpr uint32_t bitOf(int32_t index) { return 1U << static_cast<uint32_t>(index % size); }
 
-    uint32_t bits_[(count(cars) + size - 1) / size] = {};
+    uint32_t bits_[(mostCars + size - 1) / size] = {};
 };
 
 Favourites favourites;
 
 void writeChosen(TextWriter &out) {
-    const SavedCar &car = chosen();
-    const VehicleInfo *info = infoOf(car.model());
-    if (car.isEmpty()) {
+    const char *const name = cars[chosenIndex()].name;
+    const VehicleInfo *info = infoOf(modelOf(chosenIndex()));
+    if (isEmpty(chosenIndex())) {
         out.append("Empty");
-    } else if (car.name[0]) {
-        out.append(car.name);
+    } else if (name[0]) {
+        out.append(name);
     } else {
         out.append(info ? nameOf(*info) : "A vehicle");
     }
@@ -111,8 +115,8 @@ void writeChosen(TextWriter &out) {
 class SlotQuestion {
   public:
     bool confirms(const char *what) {
-        if (asked_ != &chosen() || what_ != what) {
-            asked_ = &chosen();
+        if (asked_ != chosenIndex() || what_ != what) {
+            asked_ = chosenIndex();
             what_ = what;
             press_ = {};
         }
@@ -126,7 +130,7 @@ class SlotQuestion {
 
   private:
     SecondPress press_;
-    const SavedCar *asked_ = nullptr;
+    int32_t asked_ = -1; /* the slot */
     const char *what_ = nullptr;
 };
 
@@ -143,25 +147,33 @@ void chooseSlot(int32_t index) {
 /* Puts the vehicle in the chosen slot, without the name and the star of what was there. When the file has no room for it,
  * all stays as it was. */
 bool keep(const Vehicle &vehicle, uint64_t model) {
-    static SavedCar before;
-    before = chosen();
-    const bool wasFavourite = favourites.has(chosenIndex());
-    chosen().save(vehicle, model);
-    favourites.set(chosenIndex(), false);
-    if (doSettingsFit()) {
-        return true;
+    static uint32_t numbersBefore[mostNumbers];
+    const int32_t index = chosenIndex();
+    const List<const uint32_t> numbers = carNumbers.at(index);
+    const int32_t sizeBefore = numbers.size();
+    for (int32_t i = 0; i < sizeBefore; i++) {
+        numbersBefore[i] = numbers[i];
     }
-    chosen() = before;
-    favourites.set(chosenIndex(), wasFavourite);
+    const SavedCar before = cars[index];
+    const bool wasFavourite = favourites.has(index);
+    if (write(index, vehicle, model)) {
+        favourites.set(index, false);
+        if (doSettingsFit()) {
+            return true;
+        }
+        static_cast<void>(carNumbers.set(index, {numbersBefore, sizeBefore})); /* it was there, so it fits */
+        cars[index] = before;
+        favourites.set(index, wasFavourite);
+    }
     showHelp(settingsAreFull);
     return false;
 }
 
 void saveInFreeSlot(const Vehicle &vehicle, uint64_t model) {
     const int32_t start = chosenIndex();
-    for (int32_t i = 0; i < count(cars); i++) {
-        const int32_t index = (start + i) % count(cars);
-        if (!cars[index].isEmpty()) {
+    for (int32_t i = 0; i < mostCars; i++) {
+        const int32_t index = (start + i) % mostCars;
+        if (!isEmpty(index)) {
             continue;
         }
         chooseSlot(index);
@@ -192,47 +204,48 @@ void save(bool findFree) {
     if (findFree) {
         question = {};
         saveInFreeSlot(vehicle, model);
-    } else if ((chosen().isEmpty() || question.confirms(replaces)) && keep(vehicle, model)) {
+    } else if ((isEmpty(chosenIndex()) || question.confirms(replaces)) && keep(vehicle, model)) {
         showHelp("Vehicle saved.");
     }
 }
 
 void spawn() {
     static VehiclePart room[mostWornParts];
-    const SavedCar &car = chosen();
-    if (car.isEmpty()) {
+    const int32_t index = chosenIndex();
+    if (isEmpty(index)) {
         showHelp("This slot is empty.");
     } else {
-        spawnVehicle(car.model(), car.parts(room), {}, car.tune);
+        spawnVehicle(modelOf(index), partsOfCar(index, room), {}, cars[index].tune);
     }
 }
 
 /* The quick wheel can use this row too, where nothing shows which slot it is. */
 void clearChosen() {
-    if (chosen().isEmpty()) {
+    if (isEmpty(chosenIndex())) {
         showHelp("This slot is empty.");
     } else if (question.confirms(deletes)) {
-        chosen().clear();
+        clear(chosenIndex());
         favourites.set(chosenIndex(), false);
         showHelp("The slot is empty now.");
     }
 }
 
 void renameCar() {
-    static SavedCar *editing;
-    if (chosen().isEmpty()) {
+    static int32_t editing = -1; /* the slot */
+    if (isEmpty(chosenIndex())) {
         showHelp("Save a vehicle here first.");
         return;
     }
-    if (!typeText("Garage name (blank to reset)", chosen().name, [](const char *text) {
+    if (!typeText("Garage name (blank to reset)", cars[chosenIndex()].name, [](const char *text) {
             question = {};
-            if (!editing || editing->isEmpty()) {
+            if (editing < 0 || isEmpty(editing)) {
                 return;
             }
+            char(&kept)[sizeof SavedCar::name] = cars[editing].name;
             while (*text == ' ') {
                 text++;
             }
-            char name[sizeof editing->name];
+            char name[sizeof kept];
             copyText(name, text);
             for (char &letter : name) {
                 if (letter == '~' || letter == '<' || letter == '>') {
@@ -243,22 +256,22 @@ void renameCar() {
             while (used && name[used - 1] == ' ') {
                 name[--used] = 0;
             }
-            char before[sizeof editing->name];
-            copyText(before, editing->name);
-            copyText(editing->name, name);
+            char before[sizeof kept];
+            copyText(before, kept);
+            copyText(kept, name);
             if (!doSettingsFit()) {
-                copyText(editing->name, before);
+                copyText(kept, before);
                 showHelp(settingsAreFull);
             }
         })) {
         showHelp("The keyboard cannot open now.");
         return;
     }
-    editing = &chosen();
+    editing = chosenIndex();
 }
 
 void toggleFavourite() {
-    if (chosen().isEmpty()) {
+    if (isEmpty(chosenIndex())) {
         showHelp("Save a vehicle here first.");
         return;
     }
@@ -269,8 +282,8 @@ void toggleFavourite() {
 
 /* --- The saved vehicles by name ----------------------------------------------------------------- */
 
-Item savedItems[count(cars)];
-char savedLabels[count(cars)][64];
+constexpr int32_t labelSize = 64;
+static_assert(mostCars <= longList::mostRows && mostCars * labelSize <= longList::textRoom);
 
 void pickSaved(const Item &item) {
     const auto index = static_cast<int32_t>(&item.context<SavedCar>() - cars);
@@ -280,7 +293,7 @@ void pickSaved(const Item &item) {
 
 void spawnFavourite(const Item &item) {
     const auto index = static_cast<int32_t>(&item.context<SavedCar>() - cars);
-    if (cars[index].isEmpty() || !favourites.has(index)) {
+    if (isEmpty(index) || !favourites.has(index)) {
         showHelp("This vehicle is no longer a favourite.");
         return;
     }
@@ -294,48 +307,50 @@ extern Page favouritesPage;
 void openSaved(const Page &page) {
     const bool onlyFavourites = &page == &favouritesPage;
     int32_t used = 0;
-    for (int32_t i = 0; i < count(cars); i++) {
-        if (cars[i].isEmpty() || (onlyFavourites && !favourites.has(i))) {
+    longList::take(cars);
+    for (int32_t i = 0; i < mostCars; i++) {
+        if (isEmpty(i) || (onlyFavourites && !favourites.has(i))) {
             continue;
         }
-        const VehicleInfo *const info = infoOf(cars[i].model());
-        TextWriter(savedLabels[used])
+        const VehicleInfo *const info = infoOf(modelOf(i));
+        char *const label = &longList::texts[used * labelSize];
+        TextWriter(label, labelSize)
             .append("Bank ", (i / slots.max) + 1, ", slot ", (i % slots.max) + 1, ": ",
                     cars[i].name[0] ? cars[i].name
                     : info          ? nameOf(*info)
                                     : "A vehicle");
-        savedItems[used] = Action(savedLabels[used], onlyFavourites ? spawnFavourite : pickSaved).with(&cars[i]);
+        longList::rows[used] = Action(label, onlyFavourites ? spawnFavourite : pickSaved).with(&cars[i]);
         used++;
     }
     if (used == 0) {
-        savedItems[used++] =
+        longList::rows[used++] =
             Info(onlyFavourites ? "No favourites yet" : "Nothing is saved yet", [](TextWriter & /*out*/) {});
     }
-    (onlyFavourites ? favouritesPage : savedPage).items = {savedItems, used};
+    (onlyFavourites ? favouritesPage : savedPage).items = {longList::rows, used};
 }
 
-Page favouritesPage = {.title = "Garage favourites", .opened = openSaved};
-Page savedPage = {.title = "Saved vehicles", .opened = openSaved};
+Page favouritesPage = {.title = "Garage favourites", .opened = openSaved, .usesLongList = true};
+Page savedPage = {.title = "Saved vehicles", .opened = openSaved, .usesLongList = true};
 
 /* --- Settings -------------------------------------------------------------------------------- */
 
-constexpr NumberedKeys<count(cars)> keys("garage");
-constexpr NumberedKeys<count(cars)> names("car_name");
-constexpr NumberedKeys<count(cars)> tunes("car_tune");
+constexpr NumberedKeys<mostCars> keys("garage");
+constexpr NumberedKeys<mostCars> names("car_name");
+constexpr NumberedKeys<mostCars> tunes("car_tune");
 
 template <typename T, T... i> struct Settings {
     // NOLINTNEXTLINE(readability-identifier-naming): a constant, which the linter does not see in a template
     static constexpr Setting table[] = {
         {"garage_bank", bank, banks},
         {"garage_slot", slot, slots},
-        {keys.text[i], cars[i].numbers()}...,
+        {keys.text[i], carNumbers, i}...,
         {names.text[i], cars[i].name}...,
         {tunes.text[i], List<uint32_t>(cars[i].tune.data)}...,
         {"garage_favourites", favourites.numbers()},
     };
 };
 
-using AllSettings = __make_integer_seq<Settings, int32_t, count(cars)>;
+using AllSettings = __make_integer_seq<Settings, int32_t, mostCars>;
 
 constexpr Item items[] = {
     Submenu("Favourites", favouritesPage)

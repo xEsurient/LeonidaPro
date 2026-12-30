@@ -11,6 +11,9 @@ namespace moves {
 extern int32_t slowness;
 extern const char *const slowNames[];
 
+/* The same for one frame, such as while aiming: part of the normal speed. Call it every frame. The slowest wish counts. */
+void slowFor(float speed);
+
 /* Call every frame while the player is on foot, alive and not flying. */
 void update(const ol::Player &player);
 

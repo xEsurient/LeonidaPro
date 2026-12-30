@@ -36,7 +36,6 @@ void appeared(const Entity &prop) {
         log("ground: the object did not appear");
         return;
     }
-    natives::entityKeep.call(prop, true, 0);
     next.prop = prop;
     lying.add(next);
     showHelp("Walk up to it to pick it up.");

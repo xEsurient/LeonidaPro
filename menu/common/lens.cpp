@@ -5,6 +5,7 @@ using namespace ol;
 namespace {
 
 constexpr float nearest = 0.1F; /* metres in front of the camera */
+constexpr float farSquare = 200.0F; /* metres; places near by are not exact enough far from the middle of the map */
 
 float sizeOf(float number) {
     return __builtin_fabsf(number);
@@ -32,7 +33,7 @@ bool Lens::update() {
     /* With a scope the picture shows less, so the places have to be closer together. */
     for (; slope_ > narrowest; slope_ *= 0.5F) {
         if (solve(slope_)) {
-            isExact_ = isRight(slope_);
+            isExact_ = isRight(slope_) || (moveToPicture() && isRight(slope_));
             if (heightOf(2.0F * slope_, 1.0F) < leastPart && slope_ < widest) {
                 slope_ *= 2.0F; /* for the next frame */
             }
@@ -45,7 +46,7 @@ bool Lens::update() {
 
 /* Four corners of a square far ahead: where they are on the screen says where everything else is (Heckbert, 1989). */
 bool Lens::solve(float slope) {
-    constexpr float ahead = 200.0F; /* metres; places near by are not exact enough far from the middle of the map */
+    constexpr float ahead = farSquare;
     const Vec3 middle = camera_ + (forward_ * ahead);
     const Vec3 right = right_ * (ahead * slope);
     const Vec3 up = up_ * (ahead * slope);
@@ -72,6 +73,7 @@ bool Lens::solve(float slope) {
     across_ = toMetres(x);
     down_ = toMetres(y);
     divisor_ = toMetres({.x = g, .y = h, .z = 1.0F});
+    middle_ = Vec3{.x = across_.z, .y = down_.z, .z = divisor_.z} * ahead;
     const float width = p[3].x - p[0].x;
     const float height = p[3].y - p[0].y;
     const float stretched = width * stageWidth / stageHeight; /* of a camera that is tilted to the side */
@@ -79,11 +81,79 @@ bool Lens::solve(float slope) {
     return true;
 }
 
+/* Metres to the places near by. With a scope they are further away, or a step of the camera would move them off the screen. */
+float Lens::nearSquare() const {
+    constexpr float usual = 8.0F;
+    return clamp(usual * widest / slope_, usual, farSquare * 0.5F);
+}
+
+/* One of them. The two numbers are slopes. */
+Vec3 Lens::nearPlace(float right, float up) const {
+    const float ahead = nearSquare();
+    return camera_ + (forward_ * ahead) + (right_ * (ahead * right)) + (up_ * (ahead * up));
+}
+
+/* The camera of the picture may already be somewhere else than the game says, as when it moves quickly. Two places near by
+ * tell where: each gives two equations for the last three numbers of the projection, which were taken as 0 so far. */
+bool Lens::moveToPicture() {
+    constexpr float smallest = 1e-6F;
+    const Vec3 slopes[] = {{.x = slope_ * 0.8F, .y = -slope_ * 0.6F}, {.x = -slope_ * 0.7F, .y = slope_ * 0.5F}};
+    const float ahead = nearSquare();
+    const float share = ahead / farSquare;
+    /* In the middle of all: the sums of the least squares, for `shift` = (x, y, divisor). */
+    float a = 0.0F;
+    float b = 0.0F;
+    float c = 0.0F;
+    Vec3 sum;
+    for (const Vec3 &slope : slopes) {
+        ScreenPoint asked;
+        if (!findPoint(nearPlace(slope.x, slope.y), asked)) {
+            return false;
+        }
+        const Vec3 way = {.x = slope.x * ahead, .y = slope.y * ahead};
+        const Vec3 found = {.x = across_.dot(way) + (middle_.x * share),
+                            .y = down_.dot(way) + (middle_.y * share),
+                            .z = divisor_.dot(way) + (middle_.z * share)};
+        const float missX = (asked.x * found.z) - found.x; /* = shift.x - asked.x * shift.z */
+        const float missY = (asked.y * found.z) - found.y;
+        a += asked.x;
+        b += asked.y;
+        c += (asked.x * asked.x) + (asked.y * asked.y);
+        sum += {.x = missX, .y = missY, .z = -(asked.x * missX) - (asked.y * missY)};
+    }
+    /* [2 0 -a; 0 2 -b; -a -b c] * shift = sum */
+    const float size = c - ((a * a) + (b * b)) * 0.5F;
+    if (sizeOf(size) < smallest) {
+        return false;
+    }
+    const float divisor = (sum.z + ((a * sum.x) + (b * sum.y)) * 0.5F) / size;
+    const Vec3 shift = Vec3{.x = (sum.x + (a * divisor)) * 0.5F, .y = (sum.y + (b * divisor)) * 0.5F, .z = divisor} *
+                       (1.0F / (1.0F - share));
+    /* What the far square says about "forward" had the shift in it. */
+    const float metre = 1.0F / farSquare;
+    across_.z = (middle_.x - shift.x) * metre;
+    down_.z = (middle_.y - shift.y) * metre;
+    divisor_.z = (middle_.z - shift.z) * metre;
+    /* The camera is the place where all three are 0. */
+    const Vec3 rest = crossOf(down_, divisor_);
+    const float whole = across_.dot(rest);
+    if (sizeOf(whole) < 1e-12F) {
+        return false;
+    }
+    const Vec3 step = ((rest * shift.x) + (crossOf(divisor_, across_) * shift.y) + (crossOf(across_, down_) * shift.z)) *
+                      (-1.0F / whole);
+    constexpr float farthest = 20.0F; /* metres; more is another picture */
+    if (!(step.lengthSquared() < farthest * farthest)) {
+        return false;
+    }
+    camera_ += (right_ * step.x) + (up_ * step.y) + (forward_ * step.z);
+    return true;
+}
+
 /* One place near by, which is off when the position of the camera is that of another frame. */
 bool Lens::isRight(float slope) const {
-    constexpr float ahead = 8.0F;
     constexpr float most = 0.004F; /* of the screen */
-    const Vec3 place = camera_ + (forward_ * ahead) + (right_ * (ahead * slope * 0.8F)) - (up_ * (ahead * slope * 0.6F));
+    const Vec3 place = nearPlace(slope * 0.8F, -slope * 0.6F);
     ScreenPoint asked;
     ScreenPoint worked;
     return findPoint(place, asked) && work(place, worked) && sizeOf(asked.x - worked.x) < most &&
@@ -91,7 +161,10 @@ bool Lens::isRight(float slope) const {
 }
 
 bool Lens::work(const Vec3 &place, ScreenPoint &point) const {
-    const Vec3 way = place - camera_;
+    return workWay(place - camera_, point);
+}
+
+bool Lens::workWay(const Vec3 &way, ScreenPoint &point) const {
     const Vec3 parts = {.x = way.dot(right_), .y = way.dot(up_), .z = way.dot(forward_)};
     const float divisor = divisor_.dot(parts);
     if (parts.z < nearest || divisor < nearest * 0.5F) {

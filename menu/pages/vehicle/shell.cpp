@@ -83,7 +83,7 @@ void Shell::attach(const Place &place) {
         return;
     }
     if (isAttached_) {
-        menu::natives::entityDetach.call(object_, true, true);
+        ol::natives::entityDetach.call(object_, true, true);
     }
     isAttached_ = true;
     object_.setFrozen(false);

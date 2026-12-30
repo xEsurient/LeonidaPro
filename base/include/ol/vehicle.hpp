@@ -105,7 +105,7 @@ using VehicleReady = void (*)(const Vehicle &vehicle, VehicleResult result);
 /* Loads the model and makes the vehicle, which takes some frames. Returns false while it still works on another one. */
 bool requestVehicle(const VehicleRequest &request, VehicleReady ready);
 
-inline constexpr auto vehicleNeeds = listOf<modelNeeds, natives::entityKeep, natives::vehicleOnGround,
+inline constexpr auto vehicleNeeds = listOf<modelNeeds, natives::vehicleOnGround,
                                             addresses::vehicleCreate, addresses::entityLists, addresses::entityHandle>;
 
 } // namespace ol

@@ -2,9 +2,11 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "ol_loader/game.hpp"
+#include "ol_loader/shared_memory.hpp"
 
 /* Puts the core into the game. */
 
@@ -39,6 +41,8 @@ struct MenuPlace {
 struct LoadedMenu {
     LoadResult result = LoadResult::NotTried;
     uint64_t shared = 0; /* the SharedBlock */
+    bool isInSharedMemory = false;
+    std::optional<SharedMemory> memory; /* kept while the loader runs, so that it stays the loader's in the eyes of the system */
     MenuPlace place = {};
     std::vector<uint8_t> ownHeader; /* of the player, packed, or empty. Goes into the game when the menu asks for it */
 };

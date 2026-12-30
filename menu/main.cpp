@@ -25,11 +25,17 @@
 #include "teleport/collectibles.hpp"
 #include "teleport/teleport.hpp"
 #include "teleport/unlock.hpp"
+#include "vehicle/driving_extras.hpp"
 #include "vehicle/garage.hpp"
 #include "vehicle/handling.hpp"
+#include "vehicle/fetch.hpp"
+#include "vehicle/owned_page.hpp"
+#include "vehicle/parked_doors.hpp"
 #include "vehicle/plate.hpp"
+#include "vehicle/speedometer.hpp"
 #include "vehicle/stance.hpp"
 #include "vehicle/vehicle.hpp"
+#include "weapons/bullets.hpp"
 #include "weapons/drop.hpp"
 #include "weapons/esp.hpp"
 #include "weapons/loadouts.hpp"
@@ -112,12 +118,14 @@ const Feature *const features[] = {
     &playerFeature, &weaponsFeature, &vehicleFeature, &teleportFeature,   &moneyFeature,
     &peopleFeature, &worldFeature,   &chaosFeature,   &quickWheelFeature, &overlayFeature,
     &quickAccessFeature, &hotkeysFeature, &pinsFeature,
-    &powersFeature, &ufoFeature, &fitnessFeature, &itemsFeature,  &ground::feature, &dropFeature, &rangesFeature, &movesFeature,   &secretsFeature,
-    &unlockFeature, &garageFeature, &radioFeature, &aimbotFeature, &recoilFeature, &snowFeature,
+    &powersFeature, &ufoFeature, &fitnessFeature, &itemsFeature,  &ground::feature, &dropFeature, &rangesFeature, &secretsFeature,
+    &unlockFeature, &garageFeature, &radioFeature, &aimbotFeature, &bulletsFeature, /* after the aimbot, which says whom a silent shot hits */
+    &movesFeature, /* after the bullets, which may want slow motion in this frame */
+    &recoilFeature, &snowFeature,
     &cameraFeature, &playerCameraFeature, &crashCameraFeature, &shakeFeature, &frameRateFeature,
-    &resolutionFeature, &densityFeature, &huntingFeature, &autoDriveFeature, &bodyShapeFeature, &streetClothesFeature, &frameLogFeature, &missionsFeature,
+    &resolutionFeature, &densityFeature, &huntingFeature, &autoDriveFeature, &drivingExtrasFeature, &parkedDoorsFeature, &ownedFeature, &fetchFeature, &bodyShapeFeature, &streetClothesFeature, &frameLogFeature, &missionsFeature,
     &cleanPictureFeature, &pictureFeature, &coloursFeature, &hudFeature, &minimapShapeFeature, &areaNamesFeature, &screenEffectsFeature,
-    &handlingFeature, &stanceFeature, &plateFeature, &aboutFeature,
+    &handlingFeature, &stanceFeature, &plateFeature, &speedometerFeature, &aboutFeature,
     &outfitsFeature, &loadoutsFeature, &windFeature, &showing::feature, &rowWeaponFeature, &itemModelFeature, &wardrobeFeature,
     &espFeature, /* the last, so that its names only take the lines of text that the others leave */
 };
@@ -136,8 +144,8 @@ constexpr ActiveName activeNames[] = {
     {.label = "Drive through other vehicles", .name = "Drive through vehicles"},
     {.label = "Aimbot (hold L2)", .name = "Aimbot"},
     {.label = "Silent aim (shots find the target)", .name = "Silent aim"},
-    {.label = "Target animals", .name = "Aims at animals", .with = {"Aimbot (hold L2)", "Aim snap", "Silent aim (shots find the target)"}},
-    {.label = "Enemies only", .name = "Aims at enemies only", .with = {"Aimbot (hold L2)", "Aim snap", "Silent aim (shots find the target)"}},
+    {.label = "Target animals", .name = "Aims at animals", .with = {"Aimbot (hold L2)", "Aim snap", "Silent aim (shots find the target)", "Triggerbot"}},
+    {.label = "Enemies only", .name = "Aims at enemies only", .with = {"Aimbot (hold L2)", "Aim snap", "Silent aim (shots find the target)", "Triggerbot"}},
     {.label = "Bodyguards cannot be hurt", .name = "Safe bodyguards"},
     {.label = "Keep the training time open", .name = "Training time open"},
     {.label = "No break between trainings", .name = "No training breaks"},

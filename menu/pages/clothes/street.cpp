@@ -73,15 +73,15 @@ void choose(const Item &item);
 
 /* A check mark for what the player wears. */
 void writeRows() {
-    if (clothesRows::owner != kindPages) {
+    if (!longList::isTakenBy(kindPages)) {
         return; /* the wardrobe uses them now */
     }
     static ClothesPiece room[mostClothesOnPerson];
     const List<ClothesPiece> worn = shownClothes().pieces(room);
     for (int32_t i = 0; i < shownCount; i++) {
         const ClothesPiece &piece = clothesRows::pieces[i];
-        const char *const label = clothesRows::labels[i];
-        Item &row = clothesRows::rows[i];
+        const char *const label = clothesRows::labelAt(i);
+        Item &row = longList::rows[i];
         if (!piece) {
             row = Section(label);
             continue;
@@ -135,7 +135,7 @@ char *addRow(const ClothesPiece &piece) {
         return nullptr;
     }
     clothesRows::pieces[shownCount] = piece;
-    return clothesRows::labels[shownCount++];
+    return clothesRows::labelAt(shownCount++);
 }
 
 /* Copied, as the game's texts do not stay. */
@@ -183,12 +183,12 @@ void openKind(const Page &page) {
     static const Item nothing[] = {Section("Nothing here for this character")};
     shownKind = static_cast<int32_t>(&page - kindPages);
     shownCount = 0;
-    clothesRows::owner = kindPages;
+    longList::take(kindPages);
     if (areKnown(needs<Clothes::needs>)) {
         addPieces(shownKind, storyPersonNow());
     }
     writeRows();
-    kindPages[shownKind].items = shownCount > 0 ? List<const Item>(clothesRows::rows, shownCount) : List<const Item>(nothing);
+    kindPages[shownKind].items = shownCount > 0 ? List<const Item>(longList::rows, shownCount) : List<const Item>(nothing);
 }
 
 /* --- Ties ------------------------------------------------------------------------------------------- */
@@ -316,7 +316,7 @@ void open(const Page & /*page*/) {
     }
     for (int32_t kind = 0; kind < streetKindCount; kind++) {
         if (piecesFor(kind, person).size() > 0) {
-            kindPages[kind] = {.title = kindAt(kind).name, .opened = openKind};
+            kindPages[kind] = {.title = kindAt(kind).name, .opened = openKind, .usesLongList = true};
             all[used++] = Submenu(kindAt(kind).name, kindPages[kind]).needs(needs<Clothes::needs>);
         }
     }

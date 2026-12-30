@@ -27,6 +27,9 @@
 #include "ol_loader/log.hpp"
 #include "ol_loader/own_look.hpp"
 #include "ol_loader/relocations.hpp"
+#include "ol_loader/shared_game.hpp"
+#include "ol_loader/shared_memory.hpp"
+#include "ol_loader/shared_trial.hpp"
 #include "ol_loader/strays.hpp"
 #include "ol_loader/stub.hpp"
 #include "ol_loader/system_memory.hpp"
@@ -37,9 +40,16 @@ namespace ol::loader {
 
 namespace {
 
+#ifndef OL_SHARED_STEP /* how far to go with shared memory, see SharedGame::Step. `make SHARED_STEP=0` for memory of the game only */
+#define OL_SHARED_STEP 3
+#endif
+
 /* The game has 3.4 to 4 MB left for this, depending on its version. Some of it stays free, for the settings file and
  * for the game. */
 constexpr size_t mostMemory = 0x350000;
+
+/* In shared memory. A loader of any version takes a menu out again only up to this size, see handover.cpp. */
+constexpr size_t mostSharedMemory = 0x1000000;
 static_assert(image::memorySize + sizeof(Host) + sizeof(SharedBlock) + bannerRoom < mostMemory,
               "the menu needs more memory than the game has: make its arrays or images smaller");
 
@@ -87,7 +97,7 @@ struct Layout {
     }
 
     /* What a header of the player may take. */
-    static size_t mostInOwnHeader(const Game &game) { return mostMemory - of(game, 0).pictures - footerRoom; }
+    static size_t mostInOwnHeader(const Game &game, size_t most) { return most - of(game, 0).pictures - footerRoom; }
 
     [[nodiscard]] size_t ownRoom() const { return picturesSize - footerRoom; }
 };
@@ -329,6 +339,81 @@ const char *fillMemory(const Game &game, Plan &plan, uint64_t region) {
     return nullptr;
 }
 
+/* A menu that is in shared memory, but not in use yet. */
+struct SharedMenu {
+    Plan plan;
+    uint64_t region = 0;
+    std::optional<SharedMemory> memory;
+};
+
+/* Tries to put the menu into shared memory. When nothing comes back and `isStuck` is not set, the game is as before. */
+std::optional<SharedMenu> loadShared(const Game &game, const Plan &old, Room &room, uint64_t systemCall, SharedGame::Step step,
+                                     MemoryWatch &watch, bool &isStuck) {
+    using Result = SharedGame::Result;
+    const SharedTrial trial(files::folder);
+    SharedMemory::removeName(); /* from a loader that was stopped halfway */
+    if (const std::optional<std::string> failed = trial.failed()) {
+        log("shared: not used by this version, as its tries did not come to their end: ", *failed, ". Remove ", trial.path(), " for another try");
+        return std::nullopt;
+    }
+    SharedMenu menu = {.plan = old};
+    menu.plan.own = readOwnLook(files::folder, Layout::mostInOwnHeader(game, mostSharedMemory));
+    menu.plan.at = Layout::of(game, menu.plan.own.header.size());
+    const size_t size = menu.plan.at.size;
+    log("shared: about to make ", Hex{size}, " bytes, up to step ", static_cast<int32_t>(step));
+    if (!trial.begin("running code in the loader")) {
+        log("shared: not used, as ", trial.path(), " cannot be written");
+        return std::nullopt;
+    }
+    std::optional<SharedMemory> memory = SharedMemory::create(size, image::writableStart);
+    const char *const problem = memory ? memory->tryHere() : "there is none";
+    if (problem) {
+        log("shared: refused, ", problem);
+        SharedMemory::removeName();
+        trial.end();
+        return std::nullopt;
+    }
+    log("shared: code in it runs in the loader");
+
+    SharedGame inGame(game, room, menu.plan.slots.pad.address, menu.plan.slots.pad.routine, systemCall);
+    Result result = trial.begin("opening it in the game") ? inGame.open(*memory, image::writableStart, step >= SharedGame::OnlyTry, trial)
+                                                          : Result::Refused;
+    SharedMemory::removeName();
+    if (result == Result::Ready) {
+        result = watch.look("with shared memory") ? Result::Ready : Result::Stuck;
+    }
+    if (result == Result::Ready && step >= SharedGame::Use) {
+        menu.region = inGame.region();
+        const std::vector<uint8_t> bytes = regionFor(game, menu.plan, menu.region);
+        std::vector<uint8_t> data(size - image::writableStart);
+        const bool isMade = bytes.size() == size;
+        if (isMade) {
+            log("map: about to write ", Hex{size}, " bytes, ", Hex{image::writableStart}, " of them code");
+            std::ranges::copy(bytes, memory->bytes().begin());
+        }
+        /* The code went into the same memory in the same way, so a look at the data is enough. */
+        if (isMade && game.process.readBytes(menu.region + image::writableStart, data) &&
+            std::equal(data.begin(), data.end(), bytes.begin() + static_cast<ptrdiff_t>(image::writableStart)) &&
+            trial.begin("starting the menu")) {
+            menu.memory = std::move(memory);
+            return menu;
+        }
+        log("shared: refused, the menu could not be written");
+    }
+    if (result == Result::Ready) {
+        result = inGame.giveBack();
+    }
+    if (result != Result::Stuck && !watch.look("after giving it back")) {
+        result = Result::Stuck;
+    }
+    isStuck = result == Result::Stuck;
+    if (!isStuck) {
+        trial.end();
+        log("shared: ", step >= SharedGame::Use ? "not possible" : "this test build stops here", ", so the menu goes into memory of the game");
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 LoadedMenu loadMenu(const Game &game) {
@@ -339,7 +424,7 @@ LoadedMenu loadMenu(const Game &game) {
         log("map: something the loader needs is missing; nothing was changed");
         return {.result = LoadResult::NotTried};
     }
-    Plan plan = {.at = {}, .slots = *slots, .settings = readFile(files::settings).value_or(""), .own = readOwnLook(files::folder, Layout::mostInOwnHeader(game)),
+    Plan plan = {.at = {}, .slots = *slots, .settings = readFile(files::settings).value_or(""), .own = readOwnLook(files::folder, Layout::mostInOwnHeader(game, mostMemory)),
                  .clock = game.process.systemFunction("sceKernelGetProcessTime"),
                  .queryMemory = game.process.systemFunction("sceKernelQueryMemoryProtection"),
                  .describeMemory = game.process.systemFunction("sceKernelVirtualQuery")};
@@ -360,15 +445,35 @@ LoadedMenu loadMenu(const Game &game) {
         return {.result = LoadResult::NotTried};
     }
 
-    const Memory memory = takeMemory(game, room, plan.slots.pad, systemCall, plan.at.size);
+    const auto step = static_cast<SharedGame::Step>(OL_SHARED_STEP);
+    std::optional<MemoryWatch> watch;
+    std::optional<SharedMenu> shared;
+    if (step != SharedGame::Off) {
+        watch.emplace(game, room, plan.slots.pad.address, plan.slots.pad.routine);
+        bool isStuck = !watch->look("before");
+        if (!isStuck) {
+            shared = loadShared(game, plan, room, systemCall, step, *watch, isStuck);
+        }
+        if (isStuck) {
+            return {.result = LoadResult::LeftOver};
+        }
+    }
+    if (shared) {
+        plan = std::move(shared->plan);
+    }
+    const Memory memory = shared ? Memory{.region = shared->region, .isTaken = true}
+                                 : takeMemory(game, room, plan.slots.pad, systemCall, plan.at.size);
     if (memory.region == 0 || !memory.isRoomClean) {
         return {.result = memory.isTaken || !memory.isRoomClean ? LoadResult::LeftOver : LoadResult::Failed};
+    }
+    if (watch && !shared && !watch->look("with memory of the game")) {
+        return {.result = LoadResult::LeftOver};
     }
     const std::optional<std::vector<Stray>> strays = findStrays(game, memory.region, plan.at.size);
     if (!strays || !writeStraysBefore(files::folder, game, memory.region, *strays)) {
         log("map: could not write down what looks like the menu's memory, so a later version may not get in without a restart");
     }
-    const char *problem = fillMemory(game, plan, memory.region);
+    const char *problem = shared ? nullptr : fillMemory(game, plan, memory.region);
     if (!problem) {
         log("hooks: about to change the slots");
         problem = setSlots(game, all) ? nullptr : "the hooks could not be placed";
@@ -382,7 +487,13 @@ LoadedMenu loadMenu(const Game &game) {
         return {.result = LoadResult::LeftOver};
     }
     log("map: core at ", Hex{memory.region}, ", settings ", plan.settings.size(), " bytes; controller, render and image hooks in place");
-    LoadedMenu menu = {.result = LoadResult::Loaded, .shared = memory.region + plan.at.shared};
+    if (step != SharedGame::Off) {
+        log("map: the menu uses ", shared ? "shared memory of the loader" : "memory of the game");
+    }
+    LoadedMenu menu = {.result = LoadResult::Loaded, .shared = memory.region + plan.at.shared, .isInSharedMemory = shared.has_value()};
+    if (shared) {
+        menu.memory = std::move(shared->memory);
+    }
     menu.ownHeader = std::move(plan.own.header);
     menu.place = {.region = memory.region, .size = plan.at.size, .shared = menu.shared,
                   .leave = menu.shared + offsetof(SharedBlock, leave), .settings = menu.shared + offsetof(SharedBlock, settingsSequence),

@@ -53,6 +53,8 @@ static_assert(count(drivingViewNames) == count(drivingShifts) + 1, "one name for
  * a copy of its table of functions with one of ours in it. */
 class CameraHook {
   public:
+    using Watcher = void(const CameraView &view);
+
     /* The view is the index of a driving view. */
     static void update(int32_t percent, int32_t view) {
         __atomic_store_n(&percent_, percent, __ATOMIC_RELEASE);
@@ -63,7 +65,8 @@ class CameraHook {
             return;
         }
         const auto now = memory::read<uintptr_t>(camera);
-        const bool isWanted = percent != normalFieldOfView || view != 0 || pose_ != 0;
+        const bool isWanted = percent != normalFieldOfView || view != 0 || pose_ != 0 ||
+                              __atomic_load_n(&watcher_, __ATOMIC_ACQUIRE) != nullptr;
         if (now != normal && !isCopy(now)) {
             return;
         }
@@ -86,6 +89,8 @@ class CameraHook {
     }
 
     static void end() { __atomic_store_n(&pose_, 0, __ATOMIC_RELEASE); }
+
+    static void watch(Watcher *seen) { __atomic_store_n(&watcher_, seen, __ATOMIC_RELEASE); }
 
     static float heading() { return __atomic_load_n(&heading_, __ATOMIC_ACQUIRE); }
 
@@ -133,6 +138,20 @@ class CameraHook {
         } else {
             move(view);
         }
+        if (Watcher *const watcher = __atomic_load_n(&watcher_, __ATOMIC_ACQUIRE); watcher != nullptr) {
+            watcher(seen(view));
+        }
+    }
+
+    static CameraView seen(const GameView &view) {
+        const auto square = __builtin_bit_cast(Square, view.position.w);
+        const Vec3 corner = {.x = static_cast<float>(square.x) * Square::size, .y = static_cast<float>(square.y) * Square::size};
+        CameraView shown = {
+            .pose = {.right = view.right, .forward = view.forward, .up = view.up, .position = view.position + corner},
+            .fieldOfView = view.fieldOfView,
+        };
+        shown.pose.position.w = 0.0F;
+        return shown;
     }
 
     /* Leaves the fourth number of each as it is. */
@@ -192,6 +211,7 @@ class CameraHook {
     }
 
     static inline Table table_;
+    static inline Watcher *watcher_;
     static inline Finish *normalFinish_;
     static inline int32_t percent_ = normalFieldOfView;
     static inline int32_t view_;
@@ -290,6 +310,10 @@ void endPose() {
 
 float headingUnderPose() {
     return CameraHook::heading();
+}
+
+void watchCamera(void (*seen)(const CameraView &view)) {
+    CameraHook::watch(seen);
 }
 
 uint32_t posesShown() {

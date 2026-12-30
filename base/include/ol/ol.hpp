@@ -2,6 +2,7 @@
 
 /* Everything a menu needs. See base/docs/API.md. */
 
+#include "ol/after_script.hpp"
 #include "ol/angle.hpp"
 #include "ol/camera.hpp"
 #include "ol/catalog.hpp"
@@ -22,6 +23,7 @@
 #include "ol/inventory.hpp"
 #include "ol/keyboard.hpp"
 #include "ol/log.hpp"
+#include "ol/long_list.hpp"
 #include "ol/made.hpp"
 #include "ol/made_theme.hpp"
 #include "ol/memory.hpp"

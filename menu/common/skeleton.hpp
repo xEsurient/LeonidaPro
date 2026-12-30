@@ -29,7 +29,7 @@ class Skeleton {
 /* Where they are on the screen in this frame. */
 class SkeletonPicture {
   public:
-    static constexpr int32_t lines = 14;
+    static constexpr int32_t mostLines = 14;
 
     /* All of them, or only the head. */
     void find(const Lens &lens, const ol::Entity &person, const Skeleton &skeleton, const Pose &pose, bool all);
@@ -37,17 +37,26 @@ class SkeletonPicture {
     /* Makes room for all that find() found. Returns false when some are missing. */
     bool include(ScreenBox &box) const;
 
+    /* Which lines it takes, and how many. Call it before draw(), with the same thickness. */
+    int32_t findLines(float line);
     void draw(uint32_t color, float line) const;
 
-    /* A circle around the head. */
+    /* A circle around the head, and how many lines it takes. */
+    [[nodiscard]] int32_t headLines(const Lens &lens) const;
     void drawHead(const Lens &lens, uint32_t color, float line) const;
 
-    /* How much of the game's list drawHead() takes. */
     static constexpr int32_t mostHeadLines = 10;
 
   private:
+    struct Line {
+        uint8_t from;
+        uint8_t to;
+    };
+
     ScreenPoint points_[Skeleton::bones];
     bool isSeen_[Skeleton::bones] = {};
+    Line lines_[mostLines] = {};
+    int32_t lineCount_ = 0;
     float headDepth_ = 0.0F; /* metres in front of the camera */
 };
 

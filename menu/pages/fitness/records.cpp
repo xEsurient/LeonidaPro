@@ -424,17 +424,7 @@ constexpr int32_t timerKinds[] = {1, 0}; /* of strength and stamina */
 
 /* Where the time is until which training counts, or 0. */
 uintptr_t AppRecord::timerOf(Skill skill) const {
-    if (record_ == 0 || now_ <= 0 || skill == Skill::Focus) {
-        return 0;
-    }
-    const PairList pairs = pairsAt(record_ + recordTimes);
-    for (int32_t i = 0; i < pairs.count; i++) {
-        const uintptr_t pair = pairs.first + (i * 8);
-        if (memory::read<int32_t>(pair + 4) == timerKinds[indexOf(skill)]) {
-            return pair;
-        }
-    }
-    return 0;
+    return skill != Skill::Focus ? timeOf(timerKinds[indexOf(skill)]) : 0;
 }
 
 int32_t AppRecord::timeLeft(Skill skill) const {
@@ -480,6 +470,47 @@ void AppRecord::endBreaks() const {
     constexpr int32_t minute = 60;
     const int32_t now = now_;
     changeTimes(3, 4, [now](int32_t time) { return time > now - minute ? now - minute : time; });
+}
+
+/* The list of times also has when somebody last slept and ate. The game makes them tired or hungry when that is this long
+ * ago. In four memory copies all eight marks for that agreed with it. Which is which is certain: the game's statistic
+ * 0xcfd9cb65 names the state, and it said "hungry" for Lucia, not "tired", when kind 9 was over and kind 8 was not. */
+struct NeedInfo {
+    int32_t kind;
+    int32_t lasts; /* seconds */
+};
+constexpr NeedInfo needInfos[] = {{.kind = 9, .lasts = 28 * 3600}, {.kind = 8, .lasts = 48 * 3600}}; /* in the order of Need */
+
+uintptr_t AppRecord::timeOf(int32_t kind) const {
+    if (record_ == 0 || now_ <= 0) {
+        return 0;
+    }
+    const PairList pairs = pairsAt(record_ + recordTimes);
+    for (int32_t i = 0; i < pairs.count; i++) {
+        const uintptr_t pair = pairs.first + (i * 8);
+        if (memory::read<int32_t>(pair + 4) == kind) {
+            return pair;
+        }
+    }
+    return 0;
+}
+
+int32_t AppRecord::left(Need need) const {
+    constexpr int64_t percent = 100;
+    const NeedInfo &info = needInfos[static_cast<int32_t>(need)];
+    const uintptr_t time = timeOf(info.kind);
+    if (time == 0) {
+        return -1;
+    }
+    const int64_t passed = static_cast<int64_t>(now_) - memory::read<int32_t>(time);
+    const int64_t left = ((info.lasts - passed) * percent + (info.lasts / 2)) / info.lasts; /* to the nearest */
+    return static_cast<int32_t>(clamp<int64_t>(left, 0, percent));
+}
+
+/* The marks for tired and hungry are left to the game, which has more to do when they change. */
+bool AppRecord::fill(Need need) const {
+    const uintptr_t time = timeOf(needInfos[static_cast<int32_t>(need)].kind);
+    return time != 0 && (memory::read<int32_t>(time) == now_ || memory::write<int32_t>(time, now_));
 }
 
 int32_t bodyOf(Who who, Skill skill) {

@@ -31,7 +31,7 @@ void updateGuardMarks(ol::List<const ol::Person> guards);
 
 inline constexpr auto guardMarkNeeds =
     ol::listOf<menu::natives::markName, menu::natives::mapMarkAdd,
-               menu::natives::mapMarkMove, menu::addresses::mapMarkRemove, ol::natives::entityKeep,
+               menu::natives::mapMarkMove, menu::addresses::mapMarkRemove,
                ol::addresses::inventoryLock, ol::addresses::lockEnter, ol::addresses::lockLeave>;
 
 inline constexpr auto convoyNeeds =

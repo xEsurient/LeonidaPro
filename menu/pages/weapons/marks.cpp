@@ -148,8 +148,6 @@ void learn(Mark &mark) {
     }
     if (mark.kind == MarkKind::Animal) {
         mark.bounds = boundsOf(person);
-    } else if (markRules.skeletons) {
-        mark.skeleton.learn(person);
     }
     if (markRules.health) {
         mark.mostHealth = person.maxHealth();
@@ -234,6 +232,10 @@ void MarkList::search(const Lens &lens, const Vec3 &center) {
 }
 
 void MarkList::move(const Vec3 &center, float seconds) {
+    constexpr uint32_t healthFrames = 3; /* the bar may be late by that much, the place may not */
+    constexpr float angryEnough = 5.0F;  /* seconds: they stay an enemy for longer than this */
+    constexpr uint32_t restFrames = 4;   /* for those who are too many to be shown */
+    int32_t wanted = 0;
     for (Mark &mark : marks_) {
         mark.object = mark.entity.object();
         if (mark.object == 0) {
@@ -243,13 +245,23 @@ void MarkList::move(const Vec3 &center, float seconds) {
         mark.distance = mark.pose.place.distance(center);
         mark.unlearned += seconds;
         mark.unchecked += seconds;
+        mark.unmeasured += seconds;
         mark.unseen += seconds;
         mark.quiet += seconds;
-        if (mark.isVehicle() || !mark.isWanted()) {
+        if (!mark.isWanted()) {
             continue;
         }
-        mark.health = mark.entity.health();
-        mark.isAlive = mark.health > 0;
+        const uint32_t turn = frameNumber() + static_cast<uint32_t>(wanted++);
+        if (mark.isVehicle()) {
+            continue;
+        }
+        if (turn % healthFrames == 0) {
+            mark.health = mark.entity.health();
+            mark.isAlive = mark.health > 0;
+        }
+        if (mark.quiet < angryEnough || (wanted > markRules.most && turn % restFrames != 0)) {
+            continue;
+        }
         const bool canTurnAgainst = mark.kind == MarkKind::Person || mark.kind == MarkKind::Gang;
         if (!canTurnAgainst || !mark.isAlive || !menu::natives::pedShooting.isKnown()) {
             continue;
@@ -265,15 +277,40 @@ void MarkList::move(const Vec3 &center, float seconds) {
 void MarkList::learnNext() {
     Mark *next = nullptr;
     for (Mark &mark : marks_) {
-        const bool isDue = mark.unlearned >= learnSeconds;
-        /* A skeleton that was switched on later. */
-        const bool isNew = markRules.skeletons && !mark.isVehicle() && mark.kind != MarkKind::Animal && !mark.skeleton.isKnown();
-        if (mark.object != 0 && (isDue || isNew) && (next == nullptr || mark.unlearned > next->unlearned)) {
+        if (mark.object != 0 && mark.unlearned >= learnSeconds && (next == nullptr || mark.unlearned > next->unlearned)) {
             next = &mark;
         }
     }
     if (next != nullptr) {
         learn(*next);
+    }
+    learnNextBones();
+}
+
+/* The same for the numbers of the bones, which take 15 natives. Only the nearest need them. */
+void MarkList::learnNextBones() {
+    constexpr float boneSeconds = 8.0F;
+    int32_t left = markRules.skeletons;
+    Mark *next = nullptr;
+    for (Mark &mark : marks_) {
+        if (left == 0) {
+            break;
+        }
+        if (mark.isVehicle() || mark.kind == MarkKind::Animal || !mark.isWanted()) {
+            continue;
+        }
+        left--;
+        if (!mark.skeleton.isKnown()) {
+            next = &mark;
+            break; /* the nearest first */
+        }
+        if (mark.unmeasured >= boneSeconds && (next == nullptr || mark.unmeasured > next->unmeasured)) {
+            next = &mark;
+        }
+    }
+    if (next != nullptr) {
+        next->skeleton.learn(next->entity);
+        next->unmeasured = 0.0F;
     }
 }
 

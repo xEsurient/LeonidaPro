@@ -1,5 +1,6 @@
 #include "ol/gfx.hpp"
 
+#include "core/html.hpp"
 #include "core/leaving.hpp"
 #include "ol/angle.hpp"
 #include "ol/log.hpp"
@@ -328,6 +329,12 @@ void Shape::drawRingPart(const RingPart &part, const Gradient &gradient) const {
     finishRingPart(part);
 }
 
+void Shape::addPolygon(List<const Point> corners) const {
+    for (int32_t i = 0; i < corners.size(); i++) {
+        graphics_.call(i == 0 ? "moveTo" : "lineTo", corners[i].x, corners[i].y);
+    }
+}
+
 void Shape::drawArrow(float x, float y, float width, float height, float thickness, uint32_t color,
                       double alpha) const {
     const float left = x - width;
@@ -425,6 +432,13 @@ void Text::place(const char *html, const Box &box, bool visible) const {
     set("height", box.height);
     set("htmlText", html);
     setVisible(visible);
+}
+
+void Text::placeLine(const TextBox &box, const TextSpan &span) const {
+    char html[htmlCapacity];
+    TextWriter out(html);
+    writeHtmlLine(out, box.align, {&span, 1});
+    place(html, {.x = box.x, .y = box.y, .width = box.width, .height = box.height});
 }
 
 /* --- Images ---------------------------------------------------------------------------------- */

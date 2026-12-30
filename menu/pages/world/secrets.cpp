@@ -1,5 +1,6 @@
 #include "world/secrets.hpp"
 
+#include "common/common.hpp"
 #include "common/door_abi.hpp"
 #include "common/fixed_list.hpp"
 #include "common/second_press.hpp"
@@ -137,7 +138,25 @@ struct SafeGroup {
 
 static_assert(sizeof(SafeGroup) == 0x890, "a group must match the game");
 
-/* Tells the character all codes, over some frames. */
+/* The start of the game's pool for the parts of texts that scripts make. */
+struct TextPool {
+    uint8_t unknown[0xc];
+    uint32_t places;
+    uint32_t used;
+};
+
+/* The scripts of the game hear of each new code. After many at once this pool was full, and then the game stops itself, so
+ * most of it stays free. Found and fixed in OpenLeonidaMenu, pull request 86. */
+bool hasRoomForTexts() {
+    const uintptr_t pool = memory::readPointer(menu::addresses::scriptTexts.get());
+    if (pool == 0) {
+        return false;
+    }
+    const auto texts = memory::read<TextPool>(pool);
+    return texts.used < texts.places / 4;
+}
+
+/* Tells the character all codes, one at a time. */
 class SafeCodes {
   public:
     void press() {
@@ -153,15 +172,21 @@ class SafeCodes {
         if (!isRunning_) {
             return;
         }
-        constexpr int32_t placesPerFrame = 4;
+        constexpr uint32_t framesPerCode = 4; /* the texts for a code come a little later */
+        if (!isEvery(framesPerCode) || !hasRoomForTexts()) {
+            return;
+        }
+        constexpr int32_t placesAtOnce = 4;
         constexpr uint32_t mostGroups = 0x1000;
         const uintptr_t table = menu::addresses::safeCodes.get();
         const auto groups = memory::read<uint32_t>(table);
         const uintptr_t first = memory::readPointer(table + 8);
         const int32_t places =
             first != 0 && groups <= mostGroups ? static_cast<int32_t>(groups) * SafeGroup::places : 0;
-        for (int32_t i = 0; i < placesPerFrame && next_ < places; i++) {
-            learn(first, next_++);
+        for (int32_t i = 0; i < placesAtOnce && next_ < places; i++) {
+            if (learn(first, next_++)) {
+                break;
+            }
         }
         if (next_ >= places) {
             isRunning_ = false;
@@ -172,20 +197,22 @@ class SafeCodes {
     void stop() { isRunning_ = false; }
 
   private:
-    void learn(uintptr_t first, int32_t place) {
+    /* Whether it was a new one. */
+    bool learn(uintptr_t first, int32_t place) {
         const uintptr_t group = first + (static_cast<uintptr_t>(place / SafeGroup::places) * sizeof(SafeGroup));
         const int32_t index = place % SafeGroup::places;
         if (memory::read<int8_t>(group + index) < 0) {
-            return;
+            return false;
         }
         const auto code = memory::read<uint32_t>(group + offsetof(SafeGroup, codes) +
                                                  (static_cast<uintptr_t>(index) * sizeof(SafeGroup::Code)));
         const Player player = Player::current();
         if (code == 0 || menu::natives::safeCodeKnown.call<bool>(code, player)) {
-            return;
+            return false;
         }
         menu::natives::safeCodeLearn.call(code, player, true, true);
         learned_++;
+        return true;
     }
 
     SecondPress question_;

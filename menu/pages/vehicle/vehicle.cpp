@@ -7,9 +7,14 @@
 #include "camera/camera.hpp"
 #include "common/common.hpp"
 #include "common/fixed_list.hpp"
+#include "vehicle/car_flight.hpp"
+#include "vehicle/driving_extras.hpp"
 #include "vehicle/handling.hpp"
 #include "vehicle/looks.hpp"
+#include "vehicle/owned_page.hpp"
+#include "vehicle/parked_doors.hpp"
 #include "vehicle/plate.hpp"
+#include "vehicle/speedometer.hpp"
 #include "vehicle/stance.hpp"
 #include "vehicle/ufo.hpp"
 
@@ -56,7 +61,6 @@ int32_t speedUnit;
 
 constexpr IntRange boostRange = {.min = 10, .max = 100, .step = 10, .initial = 30};
 constexpr IntRange engineRange = {.min = 10, .max = 200, .step = 10, .initial = 50};
-constexpr const char *unitNames[] = {"km/h", "mph", nullptr};
 
 EntitySwitch protection(unbreakable, [](const Entity &entity, bool on) { entity.setInvincible(on); });
 EntitySwitch lowering(isLow, [](const Entity &entity, bool on) { menu::natives::vehicleLower.call(entity, on); });
@@ -157,7 +161,7 @@ void drive(const Vehicle &vehicle) {
     constexpr float topSpeed = 140.0F;  /* metres per second: the world does not load faster */
     constexpr float onTheGround = 2.5F; /* metres */
     constexpr float enginePart = 0.1F;  /* metres per second squared, for each percent */
-    if (isFlyingCamera()) {
+    if (isFlyingCamera() || carFlight::isFlying()) {
         return;
     }
     const Input &pad = padInput();
@@ -180,7 +184,7 @@ void jump(const Vehicle &vehicle) {
     static Vehicle armed;
     static uint32_t since;
     const Input &pad = padInput();
-    if (!jumps || isMenuOpen() || isFlyingCamera() || Player::isTeleporting() || pad.isPressed(~buttons::r3)) {
+    if (!jumps || isMenuOpen() || isFlyingCamera() || carFlight::isFlying() || Player::isTeleporting() || pad.isPressed(~buttons::r3)) {
         armed = {};
         return;
     }
@@ -196,20 +200,6 @@ void jump(const Vehicle &vehicle) {
         vehicle.push({.z = 1.0F}, jumpSpeed);
     }
     armed = {};
-}
-
-void drawSpeed(const Vehicle &vehicle) {
-    constexpr TextBox box = {.x = 1720.0F, .y = 1960.0F, .width = 400.0F, .height = 90.0F, .align = Align::Center};
-    constexpr float toUnit[] = {3.6F, 2.23694F};
-    char number[16];
-    char unit[16];
-    TextWriter(number).append(static_cast<int32_t>(vehicle.speed() * toUnit[speedUnit]));
-    TextWriter(unit).append(" ", unitNames[speedUnit]);
-    const TextSpan spans[] = {
-        {.text = number, .size = 64, .color = 0xFFFFFF},
-        {.text = unit, .size = 30, .color = 0xD2D2D2},
-    };
-    showOverlayText(box, spans);
 }
 
 constexpr PartSlot tracker = static_cast<PartSlot>(textKeyOf("tracker"));
@@ -265,7 +255,7 @@ void frame() {
         drive(vehicle);
     }
     if (showsSpeed) {
-        drawSpeed(vehicle);
+        showSpeed(vehicle, speedUnit);
     }
 }
 
@@ -305,8 +295,8 @@ void turnUpright(const Vehicle &vehicle) {
 }
 
 /* Try ahead, either side and behind. A ray checks the approach, then two crossways check the space. When nothing is
- * clear it is ahead after all, as water or a slope can look blocked too. */
-bool findSpace(VehicleModel model, Vec3 &place) {
+ * clear it is ahead after all, as water or a slope can look blocked too, but not when it must be free. */
+bool findSpace(VehicleModel model, Vec3 &place, bool mustBeFree = false) {
     const Player player = Player::current();
     const Vec3 origin = player.position() + Vec3{.z = 1.0F};
     const Vec3 ahead = player.forward().horizontal().normalized();
@@ -322,7 +312,7 @@ bool findSpace(VehicleModel model, Vec3 &place) {
     for (const Vec3 &direction : directions) {
         place = alongGround(player.position(), direction * distance) + Vec3{.z = 1.0F};
         if (!areKnown(needs<rayNeeds>)) {
-            return true;
+            return !mustBeFree;
         }
         const auto clear = [&](const Vec3 &from, const Vec3 &to) {
             RayEnd end;
@@ -333,6 +323,9 @@ bool findSpace(VehicleModel model, Vec3 &place) {
         if (clear(origin, place) && clear(place - length, place + length) && clear(place - width, place + width)) {
             return true;
         }
+    }
+    if (mustBeFree) {
+        return false;
     }
     place = alongGround(player.position(), ahead * distance) + Vec3{.z = 1.0F};
     return true;
@@ -609,7 +602,7 @@ constexpr Setting settings[] = {
     {"vehicle_trackers", dropsTrackers, false},
     {"vehicle_keeps_new_tracker", keepsNewTracker, false},
     {"vehicle_shows_speed", showsSpeed, false},
-    {"vehicle_speed_unit", speedUnit, unitNames, 0},
+    {"vehicle_speed_unit", speedUnit, speedUnitNames, 0},
     {"vehicle_enters_new", entersNew, true},
     {"vehicle_removes_old", removesOld, true},
     {"vehicle_low", isLow, false},
@@ -622,6 +615,9 @@ constexpr Item doorItems[] = {
     Action("Open all doors", withVehicle<openDoors>)
         .needs(needs<menu::natives::vehicleOpenDoor>),
     Action("Shut all doors", withVehicle<shutDoors>).needs(needs<menu::natives::vehicleShutDoors>),
+    Toggle("Open parked vehicles", opensParkedDoors)
+        .needs(needs<parkedDoorNeeds>)
+        .about("All vehicles within 30 m that stand still open their doors. They shut again when you switch it off."),
     Toggle("Low suspension", isLow).needs(needs<menu::natives::vehicleLower>),
     Toggle("Siren", hasSiren).about("For vehicles that have one.").needs(needs<menu::natives::vehicleSiren>),
     Toggle("Siren without sound", isSirenMute).needs(needs<menu::natives::vehicleMuteSiren>),
@@ -660,8 +656,15 @@ constexpr Item drivingItems[] = {
         .about("One within 30 metres, behind the vehicle that you used last. Not every one fits."),
     Action("Release the trailer", releaseTrailer).needs(needs<releaseTrailerNeeds>),
     Section("Speedometer"),
-    Toggle("Show the speed", showsSpeed).needs(needs<Entity::velocityNeeds>),
-    Choice("Speed in", speedUnit, unitNames),
+    Toggle("Show the speed", showsSpeed).needs(needs<Entity::velocityNeeds>).about("While you are in a vehicle."),
+    Choice("Speed in", speedUnit, speedUnitNames),
+    Choice("Speedometer style", speedometer.style, speedometerStyles)
+        .icon(icons::raceFlag)
+        .about("All but Simple show the engine, the gear and the nitro where the vehicle has them. Simple is a line of text."),
+    Choice("Speedometer position", speedometer.place, speedometerPlaces)
+        .about("Not for Simple. It moves aside for this menu. Keep the overlay in another corner."),
+    Choice("Speedometer size", speedometer.size, speedometerSizes).about("Not for Simple."),
+    Choice("Speedometer colours", speedometer.colours, speedometerColours).about("Not for Simple."),
 };
 
 constexpr Page drivingPage = {.title = "Driving", .items = drivingItems};
@@ -691,6 +694,10 @@ constexpr Page newPage = {.title = "New vehicles and trackers", .items = newItem
 constexpr Item items[] = {
     Submenu("Get a vehicle", spawnPage).icon(icons::carKey).about("Every vehicle by its kind. R3 finds one by its name or make."),
     Submenu("Garage", garagePage).icon(icons::chest).about("Save up to 100 vehicles with their parts and paint."),
+    Submenu("Cars that Jason and Lucia own", ownedPage)
+        .icon(icons::carKey)
+        .about("Their real cars in the game, not those of the garage above. See them, bring one, or go to one.")
+        .needs(needs<owned::listNeeds>),
     Action("Bring my last vehicle", withVehicle<bring>)
         .icon(icons::car)
         .about("The last one that you were in comes to you.")
@@ -721,6 +728,9 @@ constexpr Item items[] = {
     Submenu("Driving", drivingPage)
         .icon(icons::raceFlag)
         .about("Boost, a stronger engine, jumps, driving through others, trailers and the speed."),
+    Submenu("Flying car, water and stunts", drivingExtrasPage)
+        .icon(icons::carSport)
+        .about("Also nitro, a speed limiter, no dents, and turning upright by itself."),
     Submenu("UFO", ufoPage).icon(icons::plane).id("how_the_ufo_looks").about("A saucer to fly."),
     Section("Change it"),
     Submenu("Change parts and paint", partsPage).icon(icons::carGear).about("Everything that a workshop has for the vehicle you are in."),
@@ -737,6 +747,10 @@ constexpr Item items[] = {
 };
 
 } // namespace
+
+bool findFreeSpace(VehicleModel model, Vec3 &place) {
+    return findSpace(model, place, true);
+}
 
 /* So that a long one is not made around the player. */
 float distanceOf(VehicleModel model) {

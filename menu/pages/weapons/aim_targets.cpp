@@ -631,6 +631,16 @@ class Crowd {
 
 } // namespace
 
+bool canShootAt(const Person &person, const Vec3 &point) {
+    const bool isNear = Player::current().distanceTo(point) <= static_cast<float>(targetRules.reach);
+    if (!isNear || !isWanted(person) || isFriend(person)) {
+        return false;
+    }
+    Target target = Target::of(person);
+    target.sitIn(person.vehicle());
+    return canSee(cameraPosition(), point, target, Spot::Body) && canGunReach(point, target, Spot::Body);
+}
+
 void logSight() {
     SightLog::finish();
 }

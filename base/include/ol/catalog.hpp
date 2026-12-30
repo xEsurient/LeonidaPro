@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ol/long_list.hpp"
 #include "ol/menu.hpp"
 
 /* Pages for a long list in groups, such as the vehicles: one page with the groups, and one for each
@@ -22,7 +23,7 @@ struct CatalogGroup {
 
 struct Catalog {
     static constexpr int32_t mostGroups = 51;
-    static constexpr int32_t mostEntries = 720; /* in one group */
+    static constexpr int32_t mostEntries = longList::mostRows; /* in one group */
 
     List<const CatalogGroup> groups;
     void (*choose)(const CatalogEntry &entry) = nullptr;

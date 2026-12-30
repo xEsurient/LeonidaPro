@@ -3,29 +3,8 @@
 #include "common/bullet.hpp"
 #include "common/fixed_list.hpp"
 #include "common/topple.hpp"
-
-/*
- * When the player shoots. The game says it with a sign that it takes away again once a frame, and that may be before the
- * menu gets to look. So a pull of the trigger while the player aims counts too, as long as the sign does not come.
- */
-class ShotWatch {
-  public:
-    enum How : uint8_t { None, Sign, Trigger };
-
-    /* Once a frame. `isReady` tells whether pulling the trigger would shoot: they aim, with a gun in hand. */
-    How update(bool isReady, bool isAutomatic);
-
-  private:
-    static constexpr int32_t fullTrust = 3;
-
-    int32_t trust_ = 0; /* so many pulls without the sign are forgiven, such as those with an empty gun */
-    uint32_t last_ = 0; /* the frame of the last shot */
-    bool isPulled_ = false;
-    bool isWaiting_ = false; /* for the sign, since the last pull */
-    bool saysTrigger_ = false;
-    bool saysSign_ = false;
-    uint32_t since_ = 0;     /* the last pull, or the last shot of an automatic gun */
-};
+#include "weapons/aim_targets.hpp"
+#include "weapons/shots.hpp"
 
 /* A few lines in the log are enough to see what happens. */
 class LogLines {
@@ -45,7 +24,7 @@ class SilentShots {
     static constexpr auto knockNeeds = Topple::needs;
 
     /* Every frame while it is on. `widest` is how far from the crosshair the target may be. */
-    void shoot(bool knocksDown, float widest, bool isAiming);
+    void shoot(bool knocksDown, float widest);
 
     /* Every frame. Looks after those who were hit. */
     void update();
@@ -61,12 +40,16 @@ class SilentShots {
         uint32_t since = 0;
         bool isKnock = false;
 
+        /* By the bullet of the menu or of the gun. */
+        [[nodiscard]] bool isHurtEnough() const;
         void finish(LogLines &lines) const;
     };
 
+    /* One bullet that hits for sure, as nothing is in the way. */
+    void hit(const ol::Person &person, const ol::Vehicle &ride, const ol::Vec3 &point);
+
     void remember(const ol::Person &person, int32_t damage, bool isKnock);
 
-    ShotWatch watch_;
     Topple topple_;
     FixedList<Hit, 8> hits_;
     LogLines shotLines_;

@@ -1,5 +1,6 @@
 #include "common/screen_box.hpp"
 #include "weapons/aim_targets.hpp"
+#include "weapons/bullets.hpp"
 #include "weapons/recoil.hpp"
 #include "weapons/silent_shots.hpp"
 #include "weapons/weapons.hpp"
@@ -16,6 +17,7 @@ int32_t strength;
 int32_t smoothness;
 bool goesToNext;
 bool isSilent;
+bool shootsByItself;
 bool aimSnap; /* points at the nearest target once, when the player starts to aim */
 int32_t silentShot;
 int32_t field; /* how far from the crosshair a target may be */
@@ -346,13 +348,6 @@ LockOn lockOn;
 
 SilentShots silentShots;
 
-/* L2 is the brake for who drives. */
-bool isAiming() {
-    const Player player = Player::current();
-    const bool isDriving = player.vehicle() && menu::natives::pedSeat.call<int32_t>(player) == seats::driver;
-    return padInput().isHeld(buttons::l2) && player.isAlive() && !isDriving;
-}
-
 void letGo() {
     targets.clear();
     assist.stop();
@@ -370,14 +365,41 @@ void snap(const Gaze &gaze) {
     }
 }
 
-void frame() {
+bool isOnTarget() {
+    const Target *const target = targets.followed();
+    if (target && target->isVisible() && target->angle <= target->halfWidth()) {
+        return true;
+    }
+    const RayEnd *const end = playerShots.crosshair();
+    const Person person = end && end->hit ? end->entity.asPerson() : Person();
+    return person && canShootAt(person, end->position);
+}
+
+/* Pulls the trigger while the crosshair is on somebody, as long as the player does not. The game does the rest, so the gun
+ * needs ammo, kicks and is as fast as ever. */
+void pullTrigger() {
+    constexpr uint32_t heldFrames = 3; /* paced ones; one pull is one shot of most guns */
+    constexpr uint32_t freeFrames = 4;
+    static uint32_t since;
+    static bool wasOn;
+    const Weapon weapon = playerShots.weapon();
+    if (!playerShots.isReady() || padInput().isHeld(buttons::r2) || !isForManyShots(weapon) || !isOnTarget()) {
+        wasOn = false;
+        return;
+    }
+    if (!wasOn) {
+        wasOn = true;
+        since = pacedFrames();
+    }
+    if (isAutomatic(weapon) || (pacedFrames() - since) % (heldFrames + freeFrames) < heldFrames) {
+        playerShots.pullTrigger();
+    }
+}
+
+void aim() {
     constexpr uint32_t snapFrames = 6;
     static uint32_t heldFrames;
-    if (isSilent) {
-        silentShots.shoot(silentShot == knocksDown, fieldAngles[field], isAiming());
-    }
-    silentShots.update();
-    if (!(isOn || aimSnap) || !isAiming()) {
+    if (!(isOn || aimSnap) || !playerShots.isAiming()) {
         heldFrames = 0;
         letGo();
         return;
@@ -390,6 +412,17 @@ void frame() {
         lockOn.run(targets, gaze, fieldAngles[field], frameSeconds());
     } else if (isOn) {
         assist.run(targets, gaze, fieldAngles[field], frameSeconds());
+    }
+}
+
+void frame() {
+    if (isSilent) {
+        silentShots.shoot(silentShot == knocksDown, fieldAngles[field]);
+    }
+    silentShots.update();
+    aim();
+    if (shootsByItself) {
+        pullTrigger();
     }
 }
 
@@ -415,6 +448,7 @@ constexpr Setting settings[] = {
     {"aimbot_only_seen", targetRules.onlySeen, true},
     {"aimbot_vehicle_aim", targetRules.rideAim, rideAimNames, 0},
     {"aimbot_vehicle_part", targetRules.ridePart, ridePartNames, 0},
+    {"triggerbot", shootsByItself, false},
 };
 
 constexpr Item targetItems[] = {
@@ -467,6 +501,11 @@ constexpr Item items[] = {
     Choice("Silent shots", silentShot, silentNames)
         .needs(needs<targetNeeds, shotNeeds, SilentShots::knockNeeds, natives::pedCurrentWeapon>)
         .about("Hit does damage, Knock down only makes the target fall. Vehicles are always hit."),
+    Section("Triggerbot"),
+    Toggle("Triggerbot", shootsByItself)
+        .foundBy("auto shoot fire")
+        .needs(needs<aimbotNeeds, shotHitNeeds>)
+        .about("While you aim with L2, your gun shoots by itself at whom the crosshair is on. It uses ammo. Not with launchers."),
     Section("For all of these"),
     Submenu("Whom and where to aim", targetPage)
         .icon(icons::people)

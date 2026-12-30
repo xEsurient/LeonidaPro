@@ -36,7 +36,7 @@ class Shell {
     static constexpr auto needs =
         ol::listOf<ol::vehicleNeeds, ol::propNeeds, ol::Entity::removeNeeds, ol::Vehicle::seatNeeds,
                    ol::natives::entityVisible, ol::natives::entityPosition, menu::natives::entityAttach,
-                   menu::natives::entityDetach, menu::natives::entityHold, ol::Entity::moveNeeds, ol::natives::entityFreeze,
+                   ol::natives::entityDetach, menu::natives::entityHold, ol::Entity::moveNeeds, ol::natives::entityFreeze,
                    ol::natives::entitySetVelocity, menu::natives::entityCollision,
                    menu::addresses::entityShow>;
 

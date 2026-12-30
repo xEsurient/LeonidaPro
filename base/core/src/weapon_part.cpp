@@ -155,13 +155,13 @@ class GunSlots {
 
     [[nodiscard]] List<const WeaponSlot> all() const { return {slots_, size_}; }
 
-    /* Adds an item once for every slot that it goes in. */
-    void addFitting(const CatalogItem &item, PartWriter &parts) const {
+    /* Visits an item once for every slot that it goes in. */
+    template <typename Visit> void visitFitting(const CatalogItem &item, Visit visit) const {
         const auto info = memory::read<ItemType>(item.type);
         for (uint32_t i = 0; i < info.placeCount && i < mostSlots; i++) {
             const auto place = memory::read<TypePlace>(info.places + (i * sizeof(TypePlace)));
             if (contains(all(), place.slot)) {
-                parts.add(read(item, place.slot));
+                visit(read(item, place.slot));
             }
         }
     }
@@ -207,19 +207,23 @@ List<WeaponPart> Gun::parts(List<WeaponPart> room) const {
 
 List<WeaponPart> Gun::fittingParts(List<WeaponPart> room) const {
     PartWriter parts(room);
+    eachFittingPart([](void *to, const WeaponPart &part) { static_cast<PartWriter *>(to)->add(part); }, &parts);
+    return parts.written();
+}
+
+void Gun::eachFittingPart(void (*visit)(void *context, const WeaponPart &part), void *context) const {
     const OwnedItem holder = holderOf(owner_, weapon_);
     if (holder.info == 0) {
-        return {};
+        return;
     }
     const ItemCatalog catalog;
     const GunSlots slots(catalog.find(itemOf(holder)).type);
-    for (uint32_t i = 0; i < catalog.size() && !parts.isFull(); i++) {
+    for (uint32_t i = 0; i < catalog.size(); i++) {
         const CatalogItem item = catalog.at(i);
         if (item.group == ItemGroup::Attachment || item.group == ItemGroup::Look) {
-            slots.addFitting(item, parts);
+            slots.visitFitting(item, [&](const WeaponPart &part) { visit(context, part); });
         }
     }
-    return parts.written();
 }
 
 bool Gun::fit(List<const WeaponPart> parts) const {

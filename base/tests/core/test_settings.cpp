@@ -6,7 +6,11 @@
 #include "core/shared.hpp"
 #include "core/store.hpp"
 
+#include <algorithm>
 #include <optional>
+#include <random>
+#include <string>
+#include <vector>
 
 using namespace ol;
 
@@ -158,4 +162,83 @@ TEST(aPartHasItsOwnColorOrTheOneOfTheTheme) {
     resetColorsAndFonts();
     CHECK_EQUAL(colorOf(config.theme, ColoredPart::SelectionLeft), accents[1].left);
     CHECK_EQUAL(config.theme.barOpacity, 35);
+}
+
+/* --- Lists of numbers that share a room ------------------------------------------------------ */
+
+namespace {
+
+constexpr int32_t mostLists = 20;
+constexpr int32_t longestList = 30;
+constexpr int32_t roomSize = 200;
+uint32_t listRoom[roomSize];
+uint16_t listSizes[mostLists];
+constexpr NumberLists lists(listRoom, listSizes, longestList);
+
+std::vector<uint32_t> listAt(int32_t list) {
+    const List<const uint32_t> numbers = lists.at(list);
+    return {numbers.begin(), numbers.end()};
+}
+
+} // namespace
+
+/* Compared with lists that each have their own memory, through all kinds of changes and with a full room. */
+TEST(numberListsKeepTheOthersAsTheyAre) {
+    std::vector<std::vector<uint32_t>> wanted(mostLists);
+    std::mt19937 random(7);
+    int32_t refused = 0;
+    for (int32_t list = 0; list < mostLists; list++) {
+        lists.clear(list);
+    }
+    for (int32_t step = 0; step < 5000; step++) {
+        const auto list = static_cast<int32_t>(random() % mostLists);
+        std::vector<uint32_t> next(random() % (longestList + 1));
+        std::ranges::generate(next, [&random] { return random() % 3 == 0 ? 0U : static_cast<uint32_t>(random()); });
+        const bool isSet = lists.set(list, {next.data(), static_cast<int32_t>(next.size())});
+        while (!next.empty() && next.back() == 0) {
+            next.pop_back();
+        }
+        size_t others = 0;
+        for (int32_t i = 0; i < mostLists; i++) {
+            others += i == list ? 0 : wanted[i].size();
+        }
+        CHECK_EQUAL(isSet, others + next.size() <= roomSize);
+        if (isSet) {
+            wanted[list] = next;
+        }
+        refused += isSet ? 0 : 1;
+        for (int32_t i = 0; i < mostLists; i++) {
+            CHECK(listAt(i) == wanted[i]);
+        }
+    }
+    CHECK(refused > 100);
+    const std::vector<uint32_t> tooLong(longestList + 1, 1);
+    lists.clear(3);
+    CHECK(!lists.set(3, {tooLong.data(), longestList + 1}));
+}
+
+TEST(aNumberListLooksLikeAnArrayInTheFile) {
+    static uint32_t array[longestList];
+    const Setting asArray("a", array);
+    const Setting asList("a", lists, 4);
+    lists.clear(4);
+    CHECK(asList.isNormal());
+    for (const std::string text : {"", "00000a", "00000a00000k", "000000", "00000a000000", "000000-_____00000k", "00000a00", "00000a!0000k00000k",
+                                   "____________"}) {
+        for (const Setting *setting : {&asArray, &asList}) {
+            setting->read(text.data(), text.size());
+        }
+        char written[2][300];
+        TextWriter first(written[0]);
+        TextWriter second(written[1]);
+        asArray.write(first);
+        asList.write(second);
+        CHECK_EQUAL(std::string(written[1]), std::string(written[0]));
+        CHECK_EQUAL(asList.isNormal(), asArray.isNormal());
+        for (int32_t i = 0; i < longestList; i++) {
+            CHECK_EQUAL(i < lists.at(4).size() ? lists.at(4)[i] : 0, array[i]);
+        }
+    }
+    asList.reset();
+    CHECK(asList.isNormal());
 }

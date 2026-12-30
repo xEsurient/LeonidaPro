@@ -323,39 +323,37 @@ class Giver {
         return missing;
     }
 
+    /* The parts that a gun shall get, each in a slot of its own. */
+    struct Wanted {
+        List<const uint32_t> saved;
+        WeaponPart parts[mostPartsOnGun];
+        int32_t used = 0;
+
+        void addNew(const WeaponPart &part) {
+            bool isFree = used < mostPartsOnGun && has(saved, part.id);
+            for (int32_t i = 0; isFree && i < used; i++) {
+                isFree = parts[i].id != part.id && parts[i].slot != part.slot;
+            }
+            if (isFree) {
+                parts[used++] = part;
+            }
+        }
+    };
+
     /* The game tells where a part goes. One that fits in several places gets the first that no other one has. */
     void fit(const Saved &saved) {
-        static WeaponPart fittingRoom[mostGunParts];
-        WeaponPart wanted[mostPartsOnGun];
-        int32_t used = 0;
+        Wanted wanted = {.saved = saved.parts};
         const Gun gun = Player::current().inventory().gun(saved.weapon);
         if (missingParts(saved) > 0) {
-            const List<WeaponPart> worn = gun.parts(partRoom);
-            const auto isTaken = [&](WeaponSlot slot) {
-                for (int32_t i = 0; i < used; i++) {
-                    if (wanted[i].slot == slot) {
-                        return true;
-                    }
-                }
-                return false;
-            };
-            for (const WeaponPart &part : worn) { /* what is right already keeps its place */
-                if (has(saved.parts, part.id) && used < mostPartsOnGun) {
-                    wanted[used++] = part;
+            for (const WeaponPart &part : gun.parts(partRoom)) { /* what is right already keeps its place */
+                if (has(saved.parts, part.id) && wanted.used < mostPartsOnGun) {
+                    wanted.parts[wanted.used++] = part;
                 }
             }
-            const int32_t right = used;
-            for (const WeaponPart &part : gun.fittingParts(fittingRoom)) {
-                bool isPlaced = false;
-                for (int32_t i = 0; i < used; i++) {
-                    isPlaced = isPlaced || wanted[i].id == part.id;
-                }
-                if (used < mostPartsOnGun && !isPlaced && has(saved.parts, part.id) && !isTaken(part.slot)) {
-                    wanted[used++] = part;
-                }
-            }
-            if (used > right) {
-                gun.fit({wanted + right, used - right});
+            const int32_t right = wanted.used;
+            gun.eachFittingPart([](void *to, const WeaponPart &part) { static_cast<Wanted *>(to)->addNew(part); }, &wanted);
+            if (wanted.used > right) {
+                gun.fit({wanted.parts + right, wanted.used - right});
             }
         }
         next(Step::TakeOff);

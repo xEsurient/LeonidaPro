@@ -92,6 +92,9 @@ Weapon Inventory::currentWeapon() const {
 }
 
 bool Inventory::giveWeapon(Weapon weapon, int32_t amount) const {
+    if (const WeaponVariant variant = shopVariantOfBare(weapon)) {
+        return giveWeapon(variant);
+    }
     return addTo(data(), {.weapon = weapon, .reason = itemAdded, .amount = amount, .unknown3 = nothing});
 }
 

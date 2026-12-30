@@ -1147,3 +1147,53 @@ TEST(anotherProfileOrPersonAsksAgain) {
     CHECK(fitness::profileOf(Who::Jason) == Profile::Violent);
     CHECK(fitness::profileOf(Who::Lucia) == Profile::Hardened);
 }
+
+TEST(showsHowFullAndRestedTheyAre) {
+    begin();
+    set(times[0] + (2 * 8), clockNow - (14 * hour)); /* the last meal, half of 28 hours ago */
+    set(times[0] + (3 * 8), clockNow - (12 * hour));
+    set(times[0] + (3 * 8) + 4, 8); /* the last sleep, a quarter of 48 hours ago */
+    set(times[1] + (2 * 8), clockNow - (300 * hour));
+    using fitness::Need;
+    CHECK_EQUAL(AppRecord::of(Who::Lucia).left(Need::Food), 50);
+    CHECK_EQUAL(AppRecord::of(Who::Lucia).left(Need::Sleep), 75);
+    CHECK_EQUAL(AppRecord::of(Who::Jason).left(Need::Food), 0);
+    CHECK_EQUAL(AppRecord::of(Who::Jason).left(Need::Sleep), -1); /* the list does not have it */
+    set(times[0] + (2 * 8), clockNow + hour); /* the clock went back */
+    CHECK_EQUAL(AppRecord::of(Who::Lucia).left(Need::Food), 100);
+    set(times[0] + (2 * 8), clockNow - (14 * hour));
+    test::openMenu();
+    CHECK(test::choose("Player"));
+    CHECK(test::choose("Fitness and relationship"));
+    CHECK(test::select("How full they are"));
+    CHECK(test::shows("Lucia 50%, Jason 0%"));
+    CHECK(test::shows("Lucia 75%, Jason -"));
+}
+
+TEST(neverHungryAndNeverTiredKeepThemFull) {
+    begin();
+    set(times[0] + (2 * 8), clockNow - (20 * hour));
+    set(times[0] + (3 * 8), clockNow - (40 * hour));
+    set(times[0] + (3 * 8) + 4, 8);
+    const Memory before = data;
+    test::frames(70);
+    CHECK_EQUAL(std::memcmp(&before, &data, sizeof data), 0); /* both are off at first */
+    test::openMenu();
+    CHECK(test::choose("Player"));
+    CHECK(test::choose("Fitness and relationship"));
+    CHECK(test::choose("Never hungry"));
+    test::frames(70);
+    Memory expected = before; /* only the meals */
+    const auto inExpected = [&expected](const uint8_t *place) { return expected.scripts + (place - data.scripts); };
+    set(inExpected(times[0] + (2 * 8)), clockNow);
+    set(inExpected(times[1] + (2 * 8)), clockNow);
+    CHECK_EQUAL(std::memcmp(&expected, &data, sizeof data), 0);
+    CHECK(test::choose("Never tired"));
+    test::frames(70);
+    set(inExpected(times[0] + (3 * 8)), clockNow);
+    CHECK_EQUAL(std::memcmp(&expected, &data, sizeof data), 0);
+    turnFeaturesOff();
+    set(times[0] + (2 * 8), clockNow - (20 * hour));
+    test::frames(70);
+    CHECK_EQUAL(numberAt(times[0] + (2 * 8)), clockNow - (20 * hour));
+}

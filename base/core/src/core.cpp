@@ -1,4 +1,5 @@
 #include "core/active_list.hpp"
+#include "core/after_script.hpp"
 #include "core/atomic.hpp"
 #include "core/boarding.hpp"
 #include "core/controls.hpp"
@@ -159,6 +160,7 @@ void runFeatures() {
     if (isInPlay()) {
         updateTasks();
     }
+    updateAfterScript();
     for (const Feature *feature : menuDefinition.features) {
         if (feature->background) {
             feature->background();
@@ -446,9 +448,14 @@ bool isPauseMenuOpen() {
     return isOpen;
 }
 
+/* A save is loaded, and no other one is on its way. */
+bool isWorldThere() {
+    return addresses::playerPed.variable<uintptr_t>() != 0 && addresses::loading.variable<int32_t>() == 0;
+}
+
 /* Whether the game's own scripts would run now. The controller is read at other times too. */
 bool doScriptsRun() {
-    if (addresses::playerPed.variable<uintptr_t>() == 0 || addresses::loading.variable<int32_t>() != 0) {
+    if (!isWorldThere()) {
         resetPlay();
         return false;
     }
@@ -511,6 +518,16 @@ void pretendButtons(uint32_t buttons) {
     nextPretendedButtons = buttons;
 }
 
+/* The gate keeps the tasks and a tick on another thread apart. Whoever comes second does without, as waiting could last. */
+void followScript() {
+    if (startup.load() != Startup::Done || !isWorldThere() || !isInPlay() || isLeaving()) {
+        return;
+    }
+    if (const Gate::Pass pass = tickGate.enter()) {
+        runScriptTasks();
+    }
+}
+
 void startCore(const Host *host) {
     activeHost = host;
     resetMemoryCheck();
@@ -566,6 +583,7 @@ void startCore(const Host *host) {
     resetTasks();
     resetWatcher();
     resetLeaving();
+    resetAfterScript();
     resetShortcuts();
     resetWheel();
     waitsForRelease = false;

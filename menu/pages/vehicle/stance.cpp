@@ -308,7 +308,7 @@ void frame() {
         return;
     }
     if (isSettling) {
-        menu::natives::entityWake.call(shown);
+        ol::natives::entityWake.call(shown);
         isSettling = pacedFrames() - changedAt < settleFrames;
     }
     if (isMenuOpen() && Player::current().lastVehicle() != shown) {
@@ -328,7 +328,7 @@ void forget() {
 
 constexpr Events events = {.playEnded = forget};
 
-constexpr const OffsetId *partNeeds = needs<Vehicle::partNeeds, menu::natives::entityWake>;
+constexpr const OffsetId *partNeeds = needs<Vehicle::partNeeds, ol::natives::entityWake>;
 
 constexpr Item measureItem(const char *label, int32_t measure) {
     return Number(label, steps[measure], ranges[measure])

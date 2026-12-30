@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -25,6 +26,7 @@ struct MemoryRequest {
     uint32_t stage;
     int32_t protectResult;
     uint64_t region; /* what mmap returned */
+    uint64_t second; /* only for the routines that say so */
 };
 
 /* For the controller slot: calls the previous routine, and the first time also asks the system for `size` bytes, fills them
@@ -39,6 +41,41 @@ inline constexpr uint64_t oddRegion = 0x5a9b5f4000;
 
 /* The same for giving memory back. What the system says is in `protectResult`. */
 MachineCode releaseStub(uint64_t previous, uint64_t request, uint64_t systemCall, uint64_t region, uint64_t size);
+
+/* With the zero at its end. */
+using SharedMemoryName = std::array<char, 8>;
+
+/* How far the next two came, in `second`. */
+struct ShareStep {
+    enum : uint32_t { Opens = 1, Maps = 2, Mapped = 3 };
+};
+struct TryStep {
+    enum : uint32_t { Runs = 1, Reads = 2, Finished = 3 };
+};
+
+/* The same for memory that the loader shares: opens it by its name, maps it at `wanted` or where the system likes, and closes
+ * the file again. It touches none of it. When a step is refused, `region` is not the start of a page and `protectResult` has the
+ * error. `errorPlace` is the system's function that says where the last error is, or 0 when the system call itself returns it. */
+MachineCode shareStub(uint64_t previous, uint64_t request, uint64_t systemCall, uint64_t errorPlace, const SharedMemoryName &name,
+                      uint64_t size, uint64_t wanted);
+
+/* The same for making memory read-only, which gives it an entry of its own in the system's list. */
+MachineCode protectStub(uint64_t previous, uint64_t request, uint64_t systemCall, uint64_t region, uint64_t size);
+
+/* Calls the start of each large page from `region` on as void(uint32_t *), and then reads from each small page up to the end.
+ * What is called counts itself in `protectResult`. */
+MachineCode tryStub(uint64_t previous, uint64_t request, uint64_t region, uint64_t codeSize, uint64_t size);
+
+/* The system's functions that say how much memory is left, or 0. */
+struct MemoryFunctions {
+    uint64_t flexible;
+    uint64_t directSize;
+    uint64_t direct;
+};
+
+/* Asks them once. `region` gets the flexible memory, `second` the largest free piece of direct memory, and `protectResult` what the
+ * first function returned. */
+MachineCode measureStub(uint64_t previous, uint64_t request, const MemoryFunctions &functions);
 
 /* What the test routine for the controller slot keeps, and what it needs. All zero at first but for the context. */
 struct PadProbe {

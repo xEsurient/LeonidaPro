@@ -16,7 +16,7 @@ struct MarkRules {
     bool inVehicles = false;
     bool onlySeen = false;
     bool dimsHidden = false;
-    bool skeletons = false; /* or heads */
+    int32_t skeletons = 0; /* or heads: for how many of the nearest */
     bool health = false;
     int32_t reach = 0; /* metres */
     int32_t most = 0;
@@ -48,6 +48,7 @@ struct Mark {
     float unchecked = 0.0F; /* since the last look for walls */
     float unseen = 0.0F;    /* since nothing was in the way */
     float quiet = 0.0F;     /* since they shot at the player */
+    float unmeasured = 0.0F; /* since the bones were looked up */
 
     [[nodiscard]] bool isVehicle() const { return kind == MarkKind::Vehicle; }
     [[nodiscard]] bool isWanted() const;
@@ -79,6 +80,7 @@ class MarkList {
     void search(const Lens &lens, const ol::Vec3 &center);
     void move(const ol::Vec3 &center, float seconds);
     void learnNext();
+    void learnNextBones();
     void lookForWalls(const Lens &lens);
 
     Marks marks_;

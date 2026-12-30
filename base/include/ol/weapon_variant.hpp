@@ -23,6 +23,10 @@ inline constexpr int32_t mostWeaponVariants = 200;
  * page opens and not in every frame. */
 List<const WeaponVariant> weaponVariants(List<WeaponVariant> room);
 
+/* What the gun shop sells of a weapon that the game makes without parts when it is given by its name, so that nobody could
+ * see it. Nothing for all others. `Inventory::giveWeapon` uses this by itself. */
+WeaponVariant shopVariantOfBare(Weapon weapon);
+
 /* In the player's language, or nullptr: a few have no name. Do not keep it, like any gameText. */
 const char *nameOf(const WeaponVariant &variant);
 
