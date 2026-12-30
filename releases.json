@@ -1,5 +1,26 @@
 [
  {
+  "tag_name": "leonidapro-v1.52.0",
+  "name": "LeonidaPro 1.52.0",
+  "published_at": "2026-12-30T16:17:52Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.52.0",
+  "body": "## Changes\n\n### LeonidaPro 1.52.0: new look, clearer menu, better aimbot and previews\n\nNew look\n- New colors: darker and calmer, with one pink accent.\n- A second design, \"Precise\", in Settings.\n- \"My theme\": make your own theme with sliders.\n- Three new banners: Map lines, Wetlands and City.\n\nMenu\n- New order, with what you use most at the top. Collectibles and Radio have their own pages.\n- Fitness and relationship is now in Player, \"Unlock collectibles\" in Collectibles, and the shooting range medals in Missions.\n- Your settings and hotkeys carry over.\n\nWeapons\n- Aimbot: calmer and more exact, stays on people who run, and aims at people in vehicles.\n- \"Only who you can see\" leaves out everybody behind a wall.\n- Silent shots hit the target again.\n- ESP: boxes, names, health bars and skeletons on people, animals and vehicles.\n- Stay on a special weapon in the list, and somebody shows you the real one.\n- Saved loadouts: up to 4, with parts, look and ammo.\n\nVehicles\n- \"Get a driver\" takes you to your waypoint. They wait up to 3 minutes when you get out. Press Triangle at the car to get back in.\n- Garage: names, favourites and saved handling. Attach and release a trailer.\n\nClothes\n- See clothes on somebody else first. Saved outfits: 8 each for Lucia and Jason.\n\nAlso new\n- Pictures or models for many items, hair, tattoos and vehicle parts.\n- A map mark for the nearest place you have not found yet.\n- Police difficulty, wind, puddles and \"Fill the streets now\".\n- Updates should now also replace the copy in Payload Manager or on USB.\n\nFixed\n- Loading another save no longer keeps things from the one before.\n- Bodyguards, their cars and items no longer stay behind after a loading screen.\n- \"Turn everything off\" really ends everything.\n\nGood to know\n- Playing story missions again is experimental and may break your story. Make a manual save first.\n- Many ESP marks at once can cost some FPS.\n- The game's \"switch seats\" throws your driver out.\n- Updating from 1.51.4 or 1.51.5: install it in About, then press \"Stored copy\" twice.\n- From 1.47.1 or older: restart the game and send the new file yourself.\n\nTested on a PS5 Pro, firmware 14.42, game 01.003.001. Not every new feature was tried on a console.\n\nThanks to TJBK for pull request 8.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`.\n\nSend `LeonidaPro-v1.52.0.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `51f20733e7d6002b76e62209ffcbfb2d51b50f586b9f25063f77cc10bd1b45c4`\n\n\n## What's Changed\n* Stop things carrying over between saves, and extend the garage by @TJBK in https://github.com/xEsurient/LeonidaPro/pull/8\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.51.5...leonidapro-v1.52.0",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.52.0.elf",
+    "size": 3444552,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.52.0/LeonidaPro-v1.52.0.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.52.0.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.52.0/LeonidaPro-v1.52.0.elf.sha256"
+   }
+  ]
+ },
+ {
   "tag_name": "leonidapro-v1.51.5",
   "name": "LeonidaPro 1.51.5",
   "published_at": "2026-12-29T22:08:35Z",
