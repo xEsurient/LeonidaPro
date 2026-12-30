@@ -1,5 +1,26 @@
 [
  {
+  "tag_name": "leonidapro-v1.53.0",
+  "name": "LeonidaPro 1.53.0",
+  "published_at": "2026-12-30T22:17:58Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.53.0",
+  "body": "## Changes\n\n### LeonidaPro 1.53.0: speedometer, bullets, flying cars and many fixes\n\nNew: vehicles\n- A speedometer in five styles: Street, Slim, Simple, Festival and Classic. All but Simple show the engine, gear and nitro. Electric cars show D and R. You choose its place, size and colors, and km/h or mph.\n- \"Flying car, water and stunts\": endless nitro, nitro in every car, a speed limiter, a flying car, driving on and under water, tricks, two wheels, hydraulics, and no dents.\n- \"Cars that Jason and Lucia own\": bring one, or go to it.\n- \"Open parked vehicles\" opens the doors of all parked vehicles around you.\n\nNew: weapons\n- \"Bullets\": one shot kill, sleep bullets, rapid fire, forcefield bullets and guided rockets.\n- A laser sight in red, green or blue.\n- Slow motion while aiming, with three speeds.\n- A triggerbot. Silent shots hit sooner and harder.\n- ESP can show people as a glow, also only behind walls. That costs less than boxes.\n\nNew: player, missions and teleport\n- \"Food and sleep\": how full and rested they are, never hungry, never tired.\n- For the mission you are in: restart it or its checkpoint, skip a section when the game offers it, or quit.\n- \"Where to land\" now counts for your waypoint too, and has a new choice, \"Exactly there\".\n\nFixed\n- \"Learn all safe codes\" could crash the game.\n- The menu now uses memory of its own and leaves the free memory of the game alone.\n- \"Get a driver\", \"Make it mine\", \"Shut all doors\" and \"Low suspension\" were grey on some consoles.\n- Your driver leaves you the car at the end of a ride, and switching seats no longer throws them out.\n- A vehicle that teleports lands in a free spot, close to the place, and brings its trailer.\n- Boxes and heads of the ESP no longer trail behind while you drive.\n- The Hawk & Little Morgan was invisible, and many shoes, shirts and hoodies had holes.\n- A replayed story mission that you quit is put back by itself.\n\nNot tried on a console yet\n- The mission options, the slow motion on the World page, the three speeds of slow motion while aiming, and rest mode.\n- 60 FPS on game version 01.002.001, which used a wrong address and is corrected.\n\nGood to know\n- At the end of a ride your driver vanishes out of the seat instead of walking away.\n- On game version 01.002.001 the speedometer has no rev counter and no gear.\n- \"On the street\" may put you a little beside your waypoint.\n- Playing story missions again is still a test and may break your story. Make a manual save first, and never save over it.\n\nHow to update\n- From 1.52.0: open About and press \"Install version 1.53.0 now\" twice. The copy that you start from follows by itself.\n- From 1.51.4 or 1.51.5: the same, then press \"Stored copy\" in About twice.\n- From 1.47.1 or older: close the game, start it again, and send the new file yourself.\n\nTested on a PS5 Pro, firmware 14.42, game 01.003.001: loading, speedometer, ESP, shooting, laser sight, driving, owned cars, teleports, clothes, food and sleep, and safe codes.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`, and `PPSA29660` with `01.003.001`.\n\nSend `LeonidaPro-v1.53.0.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `f103d30f88ff308679c20a29a6b8dd2361d84a1963fdeba3dac831344c2ae505`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.52.0...leonidapro-v1.53.0",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.53.0.elf",
+    "size": 3493704,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.53.0/LeonidaPro-v1.53.0.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.53.0.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.53.0/LeonidaPro-v1.53.0.elf.sha256"
+   }
+  ]
+ },
+ {
   "tag_name": "leonidapro-v1.52.0",
   "name": "LeonidaPro 1.52.0",
   "published_at": "2026-12-30T16:17:52Z",
