@@ -277,11 +277,11 @@ TEST(aFullDiskIsTold) {
     }
 }
 
-/* Root may write everywhere, so this is done as somebody else. */
+/* Root may write everywhere, so this is done as somebody else then. The folder may be of who runs this, so nobody may write to it. */
 TEST(aFolderThatCannotBeWrittenIsTold) {
     const Folder folder;
     folder.put(name, old);
-    fs::permissions(folder.path(), fs::perms(0755));
+    fs::permissions(folder.path(), fs::perms(0555));
     const auto before = folder.all();
     const pid_t worker = fork();
     if (worker == 0) {
@@ -294,7 +294,8 @@ TEST(aFolderThatCannotBeWrittenIsTold) {
     }
     int status = 0;
     waitpid(worker, &status, 0);
-    CHECK(geteuid() != 0 || (WIFEXITED(status) && WEXITSTATUS(status) == 0));
+    fs::permissions(folder.path(), fs::perms(0755)); /* or it could not be removed */
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
     CHECK(folder.all() == before);
 }
 
