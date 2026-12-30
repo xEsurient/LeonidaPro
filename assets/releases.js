@@ -11,7 +11,12 @@ const newestFirst = (a, b) => {
   return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
 };
 const isShown = (release) => !release.draft && /v\d+\.\d+\.\d+$/.test(release.tag_name);
-const prepare = (list) => list.filter(isShown).sort(newestFirst);
+/* Only what the site needs, and the same from both places. */
+const keep = ({ tag_name, name, published_at, draft, prerelease, html_url, body, assets }) => ({
+  tag_name, name, published_at, draft, prerelease, html_url, body,
+  assets: assets.map(({ name, size, browser_download_url }) => ({ name, size, browser_download_url })),
+});
+const prepare = (list) => list.filter(isShown).map(keep).sort(newestFirst);
 export const versionOf = (release) => release.tag_name.replace(/^.*v/, "");
 
 async function read(url) {
@@ -27,21 +32,26 @@ async function fromGitHub() {
     const saved = JSON.parse(localStorage.getItem(cacheKey));
     if (saved && Date.now() - saved.at < cacheTime) return saved.list;
   } catch { /* nothing usable is saved */ }
-  const list = (await read(source)).map(({ tag_name, name, published_at, draft, prerelease, html_url, body, assets }) => ({
-    tag_name, name, published_at, draft, prerelease, html_url, body,
-    assets: assets.map(({ name, size, browser_download_url }) => ({ name, size, browser_download_url })),
-  }));
+  const list = (await read(source)).map(keep);
   try {
     localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), list }));
   } catch { /* asks again next time */ }
   return list;
 }
 
-/* Shows the copy at once, and then what GitHub has. */
+/* Shows the copy at once, and then what GitHub has, if that is something else. */
 export async function withReleases(show) {
   let isLive = false;
-  const copy = read(new URL("../releases.json", import.meta.url)).then((list) => { if (!isLive) show(prepare(list)); });
-  const live = fromGitHub().then((list) => { isLive = true; show(prepare(list)); });
+  let shown = "";
+  const showNew = (list) => {
+    const releases = prepare(list);
+    const now = JSON.stringify(releases);
+    if (now === shown) return; /* drawing it again would close what the visitor has opened */
+    shown = now;
+    show(releases);
+  };
+  const copy = read(new URL("../releases.json", import.meta.url)).then((list) => { if (!isLive) showNew(list); });
+  const live = fromGitHub().then((list) => { isLive = true; showNew(list); });
   const results = await Promise.allSettled([copy, live]);
   if (results.every(({ status }) => status === "rejected")) show([]);
 }

@@ -31,7 +31,7 @@ const followers = [];
 const mix = (a, share, b) => `color-mix(in srgb, ${a} ${share}%, ${b})`;
 const colorsOf = ({ left, right }) => ({
   "--left": left, "--right": right, "--ground": "#0d0a0f", "--soft": "#c3b9c1", "--heading": "#fff",
-  "--button": mix(left, 68, "black"), "--button-over": mix(left, 80, "black"),
+  "--button": mix(left, 58, "black"), "--button-over": mix(left, 66, "black"),
   "--bar-left": mix(left, 42, "transparent"), "--bar-right": mix(right, 70, "transparent"),
   "--row-left": mix(left, 48, "transparent"), "--row-right": mix(right, 70, "transparent"), "--edge-left": left, "--edge-right": right,
   "--on-left": left, "--on-right": mix(left, 45, right), "--raised": mix(left, 5, "rgb(255 255 255 / 0.045)"), "--sheet": "rgb(10 10 10 / 0.72)",

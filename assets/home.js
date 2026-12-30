@@ -3,7 +3,8 @@ import { drawBanner } from "./banner.js";
 import { drawRelease, payloadOf, sizeOf, versionOf, withReleases } from "./releases.js";
 import { look, onLook, setLook, themes } from "./theme.js";
 
-withReleases(([newest]) => {
+withReleases((releases) => {
+  const newest = releases.find(({ prerelease }) => !prerelease); /* as in payloads.json */
   if (!newest) return; /* the page then links to GitHub */
   const payload = payloadOf(newest);
   const button = document.querySelector("[data-download]");

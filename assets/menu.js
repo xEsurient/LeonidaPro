@@ -22,13 +22,13 @@ banner.changed = (index) => setLook({ banner: index });
 
 const places = page("Places and collectibles", [
   page("Easter Eggs (416)", [page("Vice City Portal, in Order (14)", portal), act("Ghost Ship, in Order (4)"), act("The Final Flush, in Order (29)"), act("UFO Abduction, in Order (11)"), act("Skunk Ape, in Order (20)"), act("Killer Karen, in Order (5)"), act("Bunkers (8)"), act("Cool Dog (8)")]),
-  act("Landmarks (32)"), act("Street Art (134)"), act("Cocaine Flamingos (129)"), act("Meteorites (360)"), act("Gold Doubloons (107)"), act("Safes (394)"), act("ATMs (350)"), act("Stunt Jumps (131)"), act("Vehicle Spawns (399)"),
+  act("Landmarks (32)"), act("Street Art (134)"), act("Cocaine Flamingos (129)"), act("Meteorites (360)"), act("Gold Doubloons (107)"), act("Safes (361)"), act("ATMs (350)"), act("Stunt Jumps (131)"), act("Vehicle Spawns (399)"),
 ], "Over 10,000 places in lists. Choose one to go there.");
 
 /* In the order of the real menu. */
 const main = page("Main Menu", [
   page("Player", [
-    page("Fitness and relationship", [act("Max out Lucia and Jason"), on("Freeze the relationship"), pick("Person", ["Lucia", "Jason"]), on("Lock the criminal profile"), page("Fitness app", [pick("Strength level", ["Level 1", "Level 2", "Level 3", "Level 4"]), pick("Stamina level", ["Level 1", "Level 2", "Level 3", "Level 4"]), pick("Focus level", ["Level 1", "Level 2", "Level 3", "Level 4"]), act("Finish this week's training"), on("No break between trainings")]), act("Strength, stamina and focus")], "Their fitness levels and training, the criminal profile, and how well they get on."),
+    page("Fitness and relationship", [act("Max out Lucia and Jason"), on("Freeze the relationship"), pick("Person", ["Lucia", "Jason"]), on("Lock the criminal profile"), page("Fitness app", [pick("Strength level", ["Level 1", "Level 2", "Level 3", "Level 4"]), pick("Stamina level", ["Level 1", "Level 2", "Level 3", "Level 4"]), pick("Focus level", ["Level 1", "Level 2", "Level 3", "Level 4"]), act("Finish this week's training"), on("No break between trainings")]), act("Strength, stamina and focus"), on("Never hungry"), on("Never tired")], "Their fitness levels and training, the criminal profile, and how well they get on."),
     on("God mode"), act("Heal and refill armour"), on("No fall damage"), on("No ragdoll"), on("Endless stamina"), on("Endless focus"),
     on("Never wanted"), on("The world ignores me", "People, animals and police do not mind you."),
     pick("Police difficulty", ["Normal", "Very easy", "Easy", "Medium", "Hard", "Very hard"], "How quickly the police notice, recognize and find you."),
@@ -37,29 +37,31 @@ const main = page("Main Menu", [
     on("Invisible"), act("Clean blood, dirt and water"),
   ], "Health, police, moves and powers, and the fitness of Lucia and Jason."),
   page("Weapons", [
-    act("All weapons"), act("Special weapons", "Stay on one for a moment, and somebody shows you the real one."), act("Look at a unique weapon (test)", "Somebody shows you the real one, with its own paint and parts. You do not get it."), act("Give all guns"), act("Saved loadouts", "Your weapons with their parts, look and ammo."), on("Endless ammo"), on("Never reload"),
-    page("Aimbot", [on("Aimbot (hold L2)", "Helps you aim while you hold L2."), pick("Aim help", ["Assist", "Lock on"]), on("Lock on to the next after a kill"), on("Aim snap"), act("Whom and where to aim")], "Aims for you. You choose whom and where."),
-    page("ESP and skeletons", [on("ESP"), on("Boxes around people", "", true), on("Skeletons"), pick("Names of people", ["Off", "Kind", "Full name"]), on("Health bars"), on("Distance to people"), on("Mark animals too"), on("Boxes around vehicles", "Not around your own."), on("Only what is in view"), on("Darker behind walls"), pick("Colour of the marks", ["By kind", "White", "Red", "Green", "Blue", "Yellow", "Pink"])], "Boxes, names and more on people and vehicles, also behind walls."),
-    on("No recoil", "Shots do not move your aim."), act("Put a weapon on the ground"),
+    act("All weapons"), act("Special weapons", "Stay on one for a moment, and somebody shows you the real one."), act("Look at a unique weapon (test)", "Somebody shows you the real one, with its own paint and parts. You do not get it."), act("Give all guns"), act("Saved loadouts", "Your weapons with their parts, look and ammo."), on("Endless ammo"), on("Never reload"), pick("Explosive shots", ["Off", "Grenade", "Sticky bomb", "Molotov"]),
+    page("Bullets", [on("One shot kill"), on("Sleep bullets"), on("Rapid fire"), on("Forcefield bullets"), on("Guided rockets")], "What your shots do."),
+    page("Aimbot", [on("Aimbot (hold L2)", "Helps you aim while you hold L2."), pick("Aim help", ["Assist", "Lock on"]), on("Lock on to the next after a kill"), on("Aim snap"), on("Silent aim (shots find the target)"), on("Triggerbot", "Shoots when your crosshair is on somebody."), act("Whom and where to aim")], "Aims for you. You choose whom and where."),
+    page("ESP and skeletons", [on("ESP"), pick("Style of the boxes", ["Boxes", "Glow (lighter)", "Glow, only behind walls"]), on("Boxes around people", "", true), on("Skeletons"), pick("Names of people", ["Off", "Kind", "Full name"]), on("Health bars"), on("Distance to people"), on("Mark animals too"), on("Boxes around vehicles", "Not around your own."), on("Only what is in view"), on("Darker behind walls"), pick("Colour of the marks", ["By kind", "White", "Red", "Green", "Blue", "Yellow", "Pink"])], "Boxes, names and more on people and vehicles, also behind walls."),
+    on("No recoil", "Shots do not move your aim."), pick("Laser sight", ["Off", "Red", "Green", "Blue"]), pick("Slow motion while aiming", ["Off", "While aiming (L2)", "While shooting (L2 + R2)"]), pick("Slow motion speed", ["x0.5", "x0.25", "x0.1"], "How slow it gets while you aim.", 1), act("Put a weapon on the ground"),
   ], "Get weapons, endless ammo, aimbot, no recoil, and marks on people and vehicles."),
   page("Vehicles", [
     act("Get a vehicle", "Every vehicle by its kind. R3 finds one by its name or make."),
     page("Garage", [act("Favourites"), act("Saved vehicles"), act("Save in a free slot"), act("Get the vehicle in this slot"), act("Save my vehicle in this slot"), act("Give it a name"), act("Add or remove favourite"), act("Clear this slot", "Asks once more before it deletes the saved vehicle.")], "Save up to 100 vehicles with their parts and paint."),
-    act("Bring my last vehicle"), act("Repair, wash and refuel"), on("Unbreakable"), on("Endless fuel"),
+    act("Cars that Jason and Lucia own", "Bring one, or go to it."), act("Bring my last vehicle"), act("Repair, wash and refuel"), on("Unbreakable"), on("Endless fuel"),
     page("Drive to the waypoint", [act("Drive me there"), act("Get a driver", "Somebody takes the wheel and drives you there."), act("Stop")], "The game drives for you, or a driver takes you there."),
-    page("Driving", [on("Boost with L3"), on("Stronger engine"), on("Jump with R3"), on("Drive through other vehicles"), act("Attach the nearest trailer"), act("Release the trailer"), on("Show the speed")]),
+    page("Driving", [on("Boost with L3"), on("Stronger engine"), on("Jump with R3"), on("Drive through other vehicles"), act("Attach the nearest trailer"), act("Release the trailer"), on("Show the speed"), pick("Speed in", ["km/h", "mph"]), pick("Speedometer style", ["Street", "Slim", "Simple", "Festival", "Classic"]), pick("Speedometer colours", ["Its own", "Menu theme", "Horizon"])], "Boost, trailers and the speedometer."),
+    page("Flying car, water and stunts", [on("Nitro always full"), on("Nitro in every car"), on("Speed limiter"), on("Flying car"), on("Drive on water"), on("Drive under water"), pick("Trick", ["Bunny hop", "Barrel roll", "Backflip", "Front flip", "360 spin", "Long jump", "Slingshot"]), on("Drive on two wheels"), on("Hydraulics"), on("Turns upright by itself"), on("No dents")], "Nitro, a flying car, driving on water, and tricks."),
     page("UFO", [act("Fly a UFO"), act("Leave the UFO"), act("Light on the saucer")], "A saucer to fly."),
     act("Change parts and paint"), act("Stance and wheels"), act("Handling and drift"), act("Doors, lights and windows"), act("License plate", "Your own text on it."),
   ], "Get a vehicle, the garage, repairs, driving, the UFO, and all that can be changed."),
   page("Teleport", [
     act("To the waypoint", "Set one on the map first. In a vehicle, it comes along."), act("Back to where I was"), act("To my last vehicle"), act("25 m ahead", "Also through walls."), act("50 m up"),
-    places, act("My places", "Five places that you save yourself."), pick("Where to land", ["The best spot", "On the street", "On the roof"]),
+    places, act("My places", "Five places that you save yourself."), pick("Where to land", ["The best spot", "On the street", "On the roof", "Exactly there"], "For the places in the lists and for your waypoint."),
   ], "To the waypoint, to any place in the lists, to places of your own, and back."),
   page("Collectibles", [
     places, act("Go through a list", "One place after the other."), act("Phone scans (WAiNK)", "Goes to the next thing to scan and helps you to point the phone at it."), act("Check marks", "What you have found, and what the marks in the lists mean."), on("Mark the nearest one left", "A dot on the map. When you find it, the dot goes to the next one."),
     page("Unlock collectibles", [pick("List", ["Landmarks", "Curiosities", "Street Art", "Meteorites"]), act("Unlock the next one"), act("Unlock this whole list"), act("Unlock every list")], "The game marks them as found, and you stay where you are. Cannot be undone."),
   ], "Go to them one after the other, scan them, see what is left, or unlock them."),
-  page("Missions", [act("Story"), act("Contacts and strangers"), act("Races and challenges"), act("Activities"), page("Hunting for Bret", [act("The whole deck", "Puts the animals that he wants in front of you."), act("Go to Bret")]), page("Cars for Moses, Randy and Wyman", [act("Cars for Moses"), act("Cars for Randy"), act("Cars for Wyman to scan"), act("Go to Moses' shop"), act("Go to Randy's showroom"), act("Go to Wyman's yard")]), act("Gold medals at the shooting ranges", "Save your game in another slot first.")], "Which are open, done or locked, and the way to their start."),
+  page("Missions", [act("Story"), act("Contacts and strangers"), act("Races and challenges"), act("Activities"), act("Restart from checkpoint", "For the mission that you are in."), act("Restart mission"), act("Skip this section"), act("Quit mission"), page("Hunting for Bret", [act("The whole deck", "Puts the animals that he wants in front of you."), act("Go to Bret")]), page("Cars for Moses, Randy and Wyman", [act("Cars for Moses"), act("Cars for Randy"), act("Cars for Wyman to scan"), act("Go to Moses' shop"), act("Go to Randy's showroom"), act("Go to Wyman's yard")]), act("Gold medals at the shooting ranges", "Save your game in another slot first.")], "Which are open, done or locked, and the way to their start."),
   page("Money", [pick("Account", ["Cash", "Bank"], "The bank holds at most $2,000,000."), pick("Amount", ["$1,000", "$10,000", "$100,000", "$500,000", "$1,000,000"]), act("Add"), act("Take away")], "Add cash or money in the bank, or take it away."),
   page("Items", [act("All items"), act("Give a starter kit"), act("Give me a stash bag"), act("Put an item on the ground")], "Get anything for the backpack, or put it on the ground."),
   page("Clothes and looks", [act("Wardrobe", "Piece by piece, for who you play."), on("Show it on somebody else first (test)", "Somebody like you wears it, and you stay as you are."), act("From people in the street", "Over 1,000 pieces that no shop has."), act("Saved outfits", "Eight each for Lucia and Jason."), act("Body shape", "Fat and muscle, for the whole body or a part of it.")], "Clothes, hair, tattoos, saved outfits, and the shape of the body."),
@@ -99,7 +101,11 @@ function draw(focus) {
       button.append(part);
       return part;
     };
-    if (row.mark) add("mark", row.mark).setAttribute("aria-label", "found");
+    if (row.mark) {
+      const mark = add("mark", row.mark);
+      mark.setAttribute("role", "img");
+      mark.setAttribute("aria-label", "found");
+    }
     add("name", row.name);
     if (row.values) add("value", `‹ ${row.values[row.index]} ›`);
     if (typeof row.value === "boolean") {
@@ -155,6 +161,7 @@ function step(by) {
 }
 
 box.addEventListener("keydown", (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return; /* those belong to the browser, such as Alt and Left to go back */
   const does = { ArrowDown: () => step(1), ArrowUp: () => step(-1), ArrowRight: () => change(1), ArrowLeft: () => change(-1), Backspace: back, Escape: back }[event.key];
   if (does) {
     event.preventDefault();
@@ -162,18 +169,6 @@ box.addEventListener("keydown", (event) => {
   }
 });
 document.querySelector("[data-back]").addEventListener("click", back);
-list.addEventListener("wheel", (event) => {
-  const level = trail.at(-1);
-  if (level.page.rows.length > visible) {
-    const next = level.at + Math.sign(event.deltaY);
-    if (next >= 0 && next < level.page.rows.length) {
-      event.preventDefault();
-      level.at = next;
-      draw(false);
-    }
-  }
-}, { passive: false });
-
 /* The look can also be chosen further down on the page. */
 onLook(() => {
   theme.index = look.theme;
