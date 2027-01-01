@@ -1,5 +1,26 @@
 [
  {
+  "tag_name": "leonidapro-v1.55.0",
+  "name": "LeonidaPro 1.55.0",
+  "published_at": "2027-01-01T04:34:36Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.55.0",
+  "body": "## Changes\n\n### LeonidaPro 1.55.0: six notification styles, and manual gears keep the handbrake\n\nNew\n- \"Notification style\" in Settings: what shows when you use a hotkey or the quick wheel. Pill, Card, Medallion, Colour block, Small menu or Countdown, all in the colors of your theme. You see each one as you choose it.\n- The Precise design now shows the medallion by default, and the Present design the pill. For the earlier look, choose Card.\n\nFixed\n- With \"Manual gears\", tapping one shift button let go of the other one that you were holding, such as L1 for the handbrake. Now it stays held.\n- A shift button could stay dead when you pressed something else right after it, opened the phone or got out of the car. The game now gets it at once.\n\nChanged\n- \"Look at a unique weapon\" is no longer marked as a test.\n\nNot tried on a console yet\n- The two fixes for the shift buttons, and the styles Medallion, Colour block, Small menu and Countdown. They pass all automatic tests.\n\nHow to update\n- From 1.52.0 or newer: open About and press \"Install version 1.55.0 now\" twice. The copy that you start from follows by itself.\n- From 1.51.4 or 1.51.5: the same, then press \"Stored copy\" in About twice.\n- From 1.47.1 or older: close the game, start it again, and send the new file yourself.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`, and `PPSA29660` with `01.003.001`.\n\nSend `LeonidaPro-v1.55.0.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `378ff55f680e31ce17791ecad0c63ea6e1793f30e600d59631f601ff3caf75e5`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.54.0...leonidapro-v1.55.0",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.55.0.elf",
+    "size": 3559240,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.55.0/LeonidaPro-v1.55.0.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.55.0.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.55.0/LeonidaPro-v1.55.0.elf.sha256"
+   }
+  ]
+ },
+ {
   "tag_name": "leonidapro-v1.54.0",
   "name": "LeonidaPro 1.54.0",
   "published_at": "2027-01-01T03:21:49Z",
