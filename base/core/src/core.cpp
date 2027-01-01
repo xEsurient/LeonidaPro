@@ -55,6 +55,7 @@ struct PadState {
     Atomic<uint32_t> hidden; /* from the game */
     Atomic<HideRule> hideRule;
     Atomic<uint32_t> featureButtons; /* that the features keep from the game */
+    Atomic<uint32_t> returnedButtons; /* that they give back while the player still holds them */
     Atomic<bool> leftStickHidden;     /* by the features */
     Atomic<float> rightStickPart{wholeStick}; /* that the game sees */
     Atomic<Stick> pretendedStick;             /* that it sees instead of the right one, if any */
@@ -84,6 +85,7 @@ float nextStickPart = wholeStick; /* what the features want in this frame */
 Stick nextPretendedStick;
 uint32_t nextPretendedButtons;
 uint32_t nextHiddenButtons;
+uint32_t nextReturnedButtons;
 bool nextLeftStickHidden;
 uint32_t frames;
 uint32_t paced;
@@ -351,6 +353,7 @@ void runFrame() {
     nextPretendedStick = {};
     nextPretendedButtons = 0;
     nextHiddenButtons = 0;
+    nextReturnedButtons = 0;
     nextLeftStickHidden = false;
     const Input all = input;
     if (navigation.isOpen()) {
@@ -363,6 +366,7 @@ void runFrame() {
     pad.pretendedStick.store(nextPretendedStick);
     pad.pretendedButtons.store(nextPretendedButtons);
     pad.featureButtons.store(nextHiddenButtons);
+    pad.returnedButtons.store(nextReturnedButtons & ~nextHiddenButtons);
     pad.leftStickHidden.store(nextLeftStickHidden);
     pad.readsSinceTick.store(0);
 
@@ -502,6 +506,10 @@ void hideButtons(uint32_t buttons) {
     nextHiddenButtons |= buttons;
 }
 
+void returnButtons(uint32_t buttons) {
+    nextReturnedButtons |= buttons;
+}
+
 void hideLeftStick() {
     nextLeftStickHidden = true;
 }
@@ -547,6 +555,7 @@ void startCore(const Host *host) {
     pad.pretendedStick.store({});
     pad.pretendedButtons.store(0);
     pad.featureButtons.store(0);
+    pad.returnedButtons.store(0);
     pad.leftStickHidden.store(false);
     pad.readsSinceTick.store(0);
     pad.wheelCombo.store(0);
@@ -653,7 +662,7 @@ PadAnswer ol_core_pad(uint32_t held, int8_t leftX, int8_t leftY, int8_t rightX, 
         return answerPad(0, left, right, wholeStick);
     }
 
-    uint32_t hidden = pad.hidden.load();
+    uint32_t hidden = pad.hidden.load() & ~pad.returnedButtons.load();
     if (menuOpen.load()) {
         hidden |= menuButtons.load();
     }

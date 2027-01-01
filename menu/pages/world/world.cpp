@@ -3,6 +3,7 @@
 #include "common/common.hpp"
 #include "player/moves.hpp"
 #include "world/density.hpp"
+#include "world/effects.hpp"
 #include "world/secrets.hpp"
 #include "world/snow.hpp"
 #include "world/wind.hpp"
@@ -124,6 +125,9 @@ constexpr Item items[] = {
         .needs(needs<puddleNeeds>),
     Choice("Snowfall", snowfall, snowfallNames).icon(icons::umbrella).needs(needs<snowfallNeeds>).about("In any weather and any season."),
     Toggle("Snow on the ground", snowyGround).icon(icons::umbrella).needs(needs<snowyGroundNeeds>).about("Covers the ground around you."),
+    Submenu("World effects", effectsPage)
+        .icon(icons::star)
+        .about("Fireworks, money rain, clouds, fog, fireflies, the sea, lights out and cars without gravity."),
     Section("Time"),
     Submenu("Time of day", timePage).icon(icons::clock).about("Go to a time, an hour later or earlier, stop the clock or let it race."),
     Choice("Slow motion", moves::slowness, moves::slowNames)

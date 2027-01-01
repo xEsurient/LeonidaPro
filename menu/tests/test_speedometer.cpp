@@ -239,10 +239,13 @@ std::string styleSetting(int32_t style) {
 }
 
 /* The one with the instrument in it, or 0 while it cannot be seen: the last one with as many children as a
- * style has, as the menu is made before it. Classic has the most, and the others keep what it made. */
+ * style has. Classic has the most, and the others keep what it made. What is behind the menu is in the first layer of the HUD. */
 uint64_t layer() {
     uint64_t found = 0;
-    for (const uint64_t child : fakeGfx.objects[0].children) {
+    if (fakeGfx.objects[0].children.empty()) {
+        return 0;
+    }
+    for (const uint64_t child : fakeGfx.objects[fakeGfx.objects[0].children.front()].children) {
         const size_t count = fakeGfx.objects[child].children.size();
         found = count == 4 || count == 5 || count == 16 ? child : found;
     }
@@ -1124,20 +1127,23 @@ TEST(itStaysOnTheScreenAndAwayFromTheMinimap) {
     }
 }
 
-TEST(itMovesAsideForTheMenu) {
+TEST(itStaysInItsPlaceBehindTheMenu) {
     const test::RealTexts real(true);
-    for (const char *const menu : {"", "anchor=1\n", "anchor=2\n", "menu_style=1\n", "menu_scale=150\nmenu_width=1000\n", "menu_design=1\n"}) {
+    for (const char *const menu : {"", "anchor=1\n", "menu_style=1\n", "menu_scale=150\nmenu_width=1000\n", "menu_design=1\n"}) {
         for (const int32_t style : drawn) {
             for (int32_t place = 0; place < 5; place++) {
                 start(styleSetting(style) + menu + "speedometer_place=" + std::to_string(place) + "\n");
+                run(3);
+                const Box before = extent();
                 test::openMenu();
                 run(3);
-                const Box box = extent();
+                CHECK(isMenuOpen());
                 CHECK(layer() != 0);
-                for (const Box &part : menuBoxes()) {
-                    CHECK(!overlap(box, part));
-                }
-                CHECK(box.x >= 180.0F && box.right() <= stageWidth - 180.0F);
+                const Box box = extent();
+                CHECK_EQUAL(box.x, before.x);
+                CHECK_EQUAL(box.y, before.y);
+                const std::vector<uint64_t> &all = fakeGfx.objects[0].children;
+                CHECK(all.size() > 1 && fakeGfx.objects[all.front()].children.back() == layer());
             }
         }
     }

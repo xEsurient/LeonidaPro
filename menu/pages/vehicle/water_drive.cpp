@@ -145,15 +145,6 @@ bool sink(const Vehicle &vehicle) {
     return true;
 }
 
-void setAir(bool on) {
-    constexpr float longest = 100000.0F; /* seconds */
-    constexpr float normal = -1.0F;
-    if (on != hasAir) {
-        menu::natives::pedMaxBreath.call(Player::current(), on ? longest : normal);
-        hasAir = on;
-    }
-}
-
 } // namespace
 
 bool keepOnTop(const Vehicle &vehicle) {
@@ -177,12 +168,16 @@ void dive(const Vehicle &vehicle) {
     if (sunk.handle() && (!isDriven || vehicle != sunk)) {
         letFloat();
     }
-    setAir(isDriven && sink(vehicle));
+    hasAir = isDriven && sink(vehicle);
 }
 
 void putBack() {
     letFloat();
-    setAir(false);
+    hasAir = false;
+}
+
+bool needsAir() {
+    return hasAir;
 }
 
 } // namespace waterDrive

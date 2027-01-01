@@ -122,6 +122,26 @@ TEST(keepsTheButtonsOfAFeatureFromTheGame) {
     CHECK_EQUAL(test::frame(buttons::r1), 0);
 }
 
+TEST(givesAHiddenButtonBackWhileItIsHeld) {
+    test::start("");
+    test::onFrame = [] { hideButtons(buttons::l1); };
+    test::frames(2);
+    CHECK_EQUAL(test::frame(buttons::l1), buttons::l1);
+    test::onFrame = [] {};
+    test::frame(buttons::l1);
+    CHECK_EQUAL(test::frame(buttons::l1), buttons::l1); /* until it is let go of */
+    test::onFrame = [] { returnButtons(buttons::l1); };
+    test::frame(buttons::l1);
+    CHECK_EQUAL(test::frame(buttons::l1), 0U);
+    test::onFrame = [] {
+        returnButtons(buttons::l1);
+        hideButtons(buttons::l1); /* another feature needs it */
+    };
+    test::frame(buttons::l1);
+    CHECK_EQUAL(test::frame(buttons::l1), buttons::l1);
+    test::onFrame = nullptr;
+}
+
 TEST(savesChangesOnClose) {
     test::start("max_options=6\n");
     test::openMenu();

@@ -117,7 +117,6 @@ bool canOpen;
 uint32_t withheld;   /* buttons that nobody else sees before they are let go of */
 int32_t stickFrames; /* that the right stick may still stay with us after closing */
 uint64_t lastUpdate; /* microseconds */
-uint64_t changedAt;
 FoundPage openedPage;
 
 uint32_t combo() {
@@ -155,6 +154,7 @@ void open() {
 void close() {
     constexpr int32_t mostStickFrames = 30;
     stickFrames = mostStickFrames;
+    wheelView.isPickedUp.store(false);
     wheelView.mode.store(WheelMode::Closed);
 }
 
@@ -165,15 +165,27 @@ void useRow(const RowCopy &row, WheelFrame &frame) {
         openedPage = use.page;
         frame.steps = {openedPage.steps, openedPage.stepCount};
     } else if (use.result == UsedRow::Changed) {
-        wheelView.changed.store(&row.item);
-        changedAt = clockMicroseconds();
+        showChange(row.item);
     }
 }
 
-/* Nothing else on the screen tells what a value is now, so it stays there for a moment. */
+/* --- What changed ---------------------------------------------------------------------------- */
+
+/* The one on the screen stays as it is while the next one is written. */
+Change changes[2];
+int32_t nextChange;
+
+Change &startChange(const char *name, uint32_t icon) {
+    Change &change = changes[nextChange];
+    nextChange = 1 - nextChange;
+    change = {.icon = icon, .at = clockMicroseconds()};
+    TextWriter(change.name).append(name);
+    return change;
+}
+
 void endChanged() {
-    constexpr uint64_t duration = 1'500'000; /* microseconds */
-    if (isWheelShown() || clockMicroseconds() - changedAt > duration) {
+    const Change *const change = wheelView.changed.load();
+    if (change && (isWheelShown() || clockMicroseconds() - change->at > changeDuration)) {
         wheelView.changed.store(nullptr);
     }
 }
@@ -224,7 +236,13 @@ void replaceChosen() {
     paths.insert(chosenSlice, added);
     rows.swap(chosenSlice, mostSlices);
     showSlices(true);
-    wheelView.mode.store(WheelMode::Arranging);
+}
+
+/* Whether it was opened to place one new row, so that putting that down ends it. */
+bool isForOne;
+
+void pickUp(bool isUp) {
+    wheelView.isPickedUp.store(isUp);
 }
 
 void takeOffChosen() {
@@ -234,8 +252,7 @@ void takeOffChosen() {
     chosenSlice = clamp(chosenSlice, 0, paths.size() - 1);
 }
 
-void moveChosen(int32_t step) {
-    const int32_t next = wrap(chosenSlice + step, paths.size());
+void moveChosenTo(int32_t next) {
     if (next != chosenSlice) {
         swapPlaces(chosenSlice, next);
         chosenSlice = next;
@@ -250,25 +267,37 @@ int32_t stepOf(const Input &input, uint32_t back, uint32_t forward) {
 
 /* Returns false when the player is done. */
 bool arrange(const Input &input) {
+    const int32_t before = chosenSlice;
     point(input.rightStick);
     if (const int32_t step = stepOf(input, buttons::padUp, buttons::padDown); step != 0) {
         chosenSlice = chosenSlice == none ? 0 : wrap(chosenSlice + step, paths.size());
     }
-    if (input.isPressed(buttons::circle)) {
-        return false;
-    }
     if (mode() == WheelMode::Replacing) {
         if (input.isPressed(buttons::cross) && chosenSlice != none) {
             replaceChosen();
+            return false;
         }
-        return true;
+        return !input.isPressed(buttons::circle);
     }
-    if (input.isPressed(buttons::cross)) {
-        return false;
+    const bool isUp = wheelView.isPickedUp.load();
+    if (isUp && before != none && chosenSlice != before) {
+        const int32_t place = chosenSlice;
+        chosenSlice = before;
+        moveChosenTo(place);
+    }
+    if (input.isPressed(buttons::circle) || (input.isPressed(buttons::cross) && isUp)) {
+        pickUp(false);
+        return isUp && !isForOne;
     }
     if (chosenSlice != none) {
-        moveChosen(stepOf(input, buttons::padLeft, buttons::padRight));
+        if (input.isPressed(buttons::cross)) {
+            pickUp(true);
+        }
+        if (const int32_t step = stepOf(input, buttons::padLeft, buttons::padRight); step != 0) {
+            moveChosenTo(wrap(chosenSlice + step, paths.size()));
+        }
         if (input.isPressed(buttons::square)) {
+            pickUp(false);
             takeOffChosen();
         }
     }
@@ -281,8 +310,117 @@ constexpr Item items[] = {
     Choice("Hold to open", buttonChoice, buttonNames).about("Skips the buttons that open the menu"),
     Info("These buttons are", [](TextWriter &out) { out.append(canOpen ? "Free" : "Taken, choose others"); }),
     Info("Rows on it", [](TextWriter &out) { out.append(paths.size(), " of ", mostSlices); }),
-    Action("Arrange the wheel", [] { arrangeWheel({}); }).about("Move its rows, or take them off"),
+    Action("Arrange the wheel", [] { arrangeWheel({}); }).about("Pick a row up and point where it goes, or take it off"),
 };
+
+WheelOffer offered;
+
+/* --- Ticking rows on one page ---------------------------------------------------------------- */
+
+constexpr int32_t mostPicks = mostSlices + WheelOffer::mostRows;
+
+struct Pick {
+    const char *path;
+    bool isOn;
+};
+
+Pick picks[mostPicks];
+RowPath onWheel[mostSlices]; /* those that are on it when the page opens */
+Item pickItems[mostPicks + WheelOffer::mostGroups + 2];
+int32_t pickCount;
+int32_t pickItemCount;
+
+void changePick(const Item &item) {
+    Pick &pick = *const_cast<Pick *>(&item.context<Pick>());
+    const RowPath path(pick.path);
+    if (!pick.isOn) {
+        paths.remove(paths.find(path));
+    } else if (paths.find(path) == none && !paths.add(path)) {
+        pick.isOn = false;
+        showNotice("The wheel is full. Take the tick away from another row first.");
+    }
+}
+
+void addPickItem(const Item &item) {
+    pickItems[pickItemCount++] = item;
+}
+
+void addPick(const char *path, bool isOn, const char *label, const Item *row) {
+    Pick &pick = picks[pickCount++];
+    pick = {.path = path, .isOn = isOn};
+    Item item = Toggle(label, pick.isOn).onChange(changePick).with(&pick);
+    if (row) {
+        const Icon icon = row->currentIcon();
+        item = item.icon(icon.texture, icon.color).about(row->explanation());
+    }
+    addPickItem(item);
+}
+
+void openPicks(const Page &page);
+Page pickPage = {.title = "Choose what is on it", .opened = openPicks};
+
+/* What is on the wheel comes first, and stays there until the page is opened again. */
+void openPicks(const Page & /*page*/) {
+    pickCount = pickItemCount = 0;
+    updateRows();
+    if (paths.size() > 0) {
+        addPickItem(Section("On the wheel"));
+    }
+    for (int32_t place = 0; place < paths.size(); place++) {
+        onWheel[place] = paths.at(place);
+        addPick(onWheel[place].text, true, rows[place].label, rows[place].isThere ? &rows[place].item : nullptr);
+    }
+    for (const WheelGroup &group : offered.groups) {
+        bool hasTitle = false;
+        for (const char *path : group.paths) {
+            if (paths.find(RowPath(path)) != none || pickCount >= mostPicks) {
+                continue;
+            }
+            const OpenedRow row = openRow(RowPath(path));
+            if (!row || !row.item->isSupported()) {
+                continue;
+            }
+            if (!hasTitle) {
+                addPickItem(Section(group.name));
+                hasTitle = true;
+            }
+            addPick(path, false, row.item->label(), row.item);
+        }
+    }
+    pickPage.items = {pickItems, pickItemCount};
+}
+
+/* --- Wheels that are ready to use ------------------------------------------------------------ */
+
+const WheelSet *asked; /* the one that the next press takes */
+
+void useSet(const Item &item) {
+    const auto &set = item.context<WheelSet>();
+    if (paths.size() > 0 && asked != &set) {
+        asked = &set;
+        showNotice("Press Cross again: this takes the place of all that is on your wheel now");
+        return;
+    }
+    asked = nullptr;
+    while (paths.size() > 0) {
+        paths.remove(paths.size() - 1);
+    }
+    for (const char *path : set.paths) {
+        if (const OpenedRow row = openRow(RowPath(path)); row && row.item->isSupported()) {
+            paths.add(RowPath(path));
+        }
+    }
+    showNotice("It is on your wheel now");
+}
+
+Item setItems[WheelOffer::mostSets];
+Page setsPage = {
+    .title = "Ready-made wheels",
+    .opened = [](const Page & /*page*/) { asked = nullptr; },
+    .hasFixedRows = true,
+};
+
+Item pageItems[count(items) + WheelOffer::mostMore + 2];
 
 constexpr Setting settings[] = {
     {"quick_wheel_rows", saved},
@@ -316,7 +454,30 @@ const Feature quickWheelFeature = {
     .leaveHud = takeWheelOutOfHud,
 };
 
-const Page quickWheelPage = {.title = "Quick wheel", .items = items};
+Page quickWheelPage = {.title = "Quick wheel", .items = items};
+
+void offerForWheel(const WheelOffer &offer) {
+    offered = offer;
+    int32_t size = 0;
+    if (offer.groups.size() > 0) {
+        pageItems[size++] = Submenu("Choose what is on it", pickPage).about("Tick up to eight rows. Any other row: Triangle on it in the menu");
+    }
+    pageItems[size++] = items[count(items) - 1];
+    for (int32_t i = 0; i < offer.sets.size() && i < count(setItems); i++) {
+        setItems[i] = Action(offer.sets[i].name, useSet).about(offer.sets[i].about).with(&offer.sets[i]);
+    }
+    setsPage.items = {setItems, clamp(offer.sets.size(), 0, count(setItems))};
+    if (offer.sets.size() > 0) {
+        pageItems[size++] = Submenu("Ready-made wheels", setsPage).about("Eight rows at once, for driving, fighting and more");
+    }
+    for (int32_t i = 0; i < offer.more.size() && i < WheelOffer::mostMore; i++) {
+        pageItems[size++] = offer.more[i];
+    }
+    for (int32_t i = 0; i < count(items) - 1; i++) {
+        pageItems[size++] = items[i];
+    }
+    quickWheelPage.items = {pageItems, size};
+}
 
 namespace {
 
@@ -344,12 +505,38 @@ void writeWheelNotes(TextWriter &first, TextWriter &second, WheelMode mode, cons
         second.append(added->label());
     } else if (!chosen) {
         first.append("Point with the right stick");
+    } else if (mode == WheelMode::Arranging && wheelView.isPickedUp.load()) {
+        first.append("Point where it goes");
+        second.append("Cross: put it down");
     } else if (mode == WheelMode::Arranging) {
-        first.append("Left / Right: move it");
-        second.append("Square: take off, Cross: done");
+        first.append("Cross: pick it up");
+        second.append("Square: take off, Circle: done");
     } else {
         writeUse(first, *chosen);
     }
+}
+
+void showChange(const Item &item) {
+    Change &change = startChange(item.label(), item.currentIcon().texture);
+    if (item.kind() == ItemKind::Toggle) {
+        change.state = item.toggle() ? Change::State::On : Change::State::Off;
+    } else {
+        TextWriter out(change.value);
+        writeItemValue(item, out);
+    }
+    wheelView.changed.store(&change);
+}
+
+void showSwitched(const char *name, bool isOn, uint32_t icon) {
+    if (!isUsed) {
+        char text[96];
+        TextWriter(text).append(name, isOn ? ": On" : ": Off");
+        showHelp(text);
+        return;
+    }
+    Change &change = startChange(name, icon);
+    change.state = isOn ? Change::State::On : Change::State::Off;
+    wheelView.changed.store(&change);
 }
 
 bool isQuickWheelOpen() {
@@ -472,6 +659,8 @@ void arrangeWheel(const RowPath &path) {
         rows[mostSlices].update(path);
         wheelView.added.store(&rows[mostSlices].item);
     }
+    isForOne = static_cast<bool>(path);
+    pickUp(isForOne && !isFull);
     wheelView.chosen.store(chosenSlice);
     wheelView.mode.store(isFull ? WheelMode::Replacing : WheelMode::Arranging);
 }

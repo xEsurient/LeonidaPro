@@ -1,5 +1,7 @@
 {
   "natives": {
+    "vehicle_item": { "uid": "0xde8970004f3df5de", "address": "0x71a72f0", "note": "how a vehicle is known as an item, or 0" },
+    "item_variant": { "uid": "0x3b68cceb6494ceb8", "address": "0x71bd650", "note": "from such an item to the look that is saved of it, or 0" },
     "vehicle_random_plate": { "uid": "0x627be048d91df1c7", "address": "0x71b5e10" },
     "vehicle_top_speed": { "uid": "0x8b353295ca526c73", "address": "0x71a3360", "note": "percent more or less than normal, from -99 to 100" },
     "picture_effect_on": { "uid": "0x651f95d81107c58a", "address": "0x6f8b430", "note": "an effect of the photo editor, by name; whether it is shown" },
@@ -185,7 +187,9 @@
     "sound_create": { "uid": "0xea8bdd2e7da931ba", "address": "0x6ed8310", "note": "the place of a set, the hash of a sound, options; gives its place, or -1" },
     "sound_start": { "uid": "0x8ec3ab43b3c128b2", "address": "0x6ed86b0", "note": "the place of a sound, options; it starts as soon as it is loaded" },
     "sound_stop": { "uid": "0x39c7b1995522e6e6", "address": "0x6ed88e0", "note": "the place of a sound, 0" },
-    "sound_free": { "uid": "0x6400395719392fd", "address": "0x6ed8290", "note": "it has to be stopped before, or it plays on" }
+    "sound_free": { "uid": "0x6400395719392fd", "address": "0x6ed8290", "note": "it has to be stopped before, or it plays on" },
+    "lamps_out": { "uid": "0x953d811632d7b1d0", "address": "0x6f80110", "note": "on: every lamp, window and sign goes dark until it is off" },
+    "water_height": { "uid": "0xe6ab09603f21411", "address": "0x7173830", "note": "meters on top of the height of all water" }
   },
   "addresses": {
     "vehicle_drawing": { "address": "0x11b9c30", "note": "from the id of a vehicle to what it is drawn with, or 0" },
@@ -273,9 +277,20 @@
     "snow_level": { "address": "0xdb96f88", "note": "instead of that of the weather, from 0 on" },
     "sound_categories": { "address": "0xe1b0408", "note": "pointer to the controls that turn a kind of sound up and down" },
     "sound_control_add": { "address": "0x331bb30", "note": "that, the name of the kind; 0 when there is no room" },
-    "sound_control_remove": "0x8746b50"
+    "sound_control_remove": "0x8746b50",
+    "cloud_set_count": { "address": "0xdb96a04", "note": "how many cloud sets there are" },
+    "cloud_sets": { "address": "0xdb96a18", "note": "pointer to them; each starts with the hash of its name" },
+    "weather_count": { "address": "0xdb96a00", "note": "how many the table has" },
+    "weathers": { "address": "0xdb96a38", "note": "pointer to a table with what belongs to each weather, such as its wind and clouds" },
+    "person_tasks": { "address": "0x411360", "note": "from the id of a person to what they are doing, or 0" },
+    "task_find": { "address": "0xa3d760", "note": "the running task of a kind, or 0; from both lists of somebody, the kind and whether to look in the second list too" }
   },
   "values": {
+    "garage_places": { "value": "0x53004", "note": "where this is in the program of the script: how many vehicles have room" },
+    "garage_used": { "value": "0x530e7", "note": "how many of them are taken" },
+    "garage_add": { "value": "0x3b079c", "note": "makes a vehicle the player's own" },
+    "garage_remove": { "value": "0x3ae79e", "note": "takes one away again, by its id" },
+    "garage_check": { "value": "0x2caf35", "note": "why a vehicle cannot be the player's own, or 0" },
     "vehicle_physics":   "0x38",
     "physics_own_handling": { "value": "0x1d0", "note": "used once something changed it" },
     "handling_top_speed": "0x64",
@@ -317,6 +332,10 @@
     "group_opinions": { "value": "0x14", "note": "a byte for each other group" },
     "station_lists": { "value": "0x3c0", "note": "a hash table with lists of songs: a pointer, then its size" },
     "station_settings": { "value": "0x368", "note": "a pointer; the name is 8 bytes in it" },
-    "stream_keeps_time": { "value": "0x3aa", "note": "a byte: the song cannot be skipped" }
+    "stream_keeps_time": { "value": "0x3aa", "note": "a byte: the song cannot be skipped" },
+    "picture_glow": { "value": "0x2c", "note": "the light that lit things throw on others; it goes on 3 and 5 after it" },
+    "picture_lamps": { "value": "0x11e", "note": "how bright the lamps are" },
+    "picture_lights": { "value": "0xf0", "note": "how bright all lights are, also those of cars" },
+    "picture_water": { "value": "0x504", "note": "whether the water has its own color; then three it throws back and three it swallows" }
   }
 }

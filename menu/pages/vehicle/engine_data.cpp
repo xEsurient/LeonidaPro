@@ -107,29 +107,14 @@ float readRevs(const Vehicle &vehicle, Dashboard &board) {
     return engine.idle * aMinute;
 }
 
-/* How much faster the engine goes than in the last gear, or 0. */
-float ratioOf(const GearboxData &box, uintptr_t handling) {
-    constexpr float least = 0.05F;
-    constexpr float most = 50.0F;
-    const uintptr_t ratios = memory::readPointer(handling + offsetof(GearsHandling, ratios));
-    if (!ratios) {
-        return 0.0F;
-    }
-    const auto ratioIn = [&](int32_t gear) { return memory::read<float>(ratios + (static_cast<uintptr_t>(gear) * sizeof(float))); };
-    const float now = ratioIn(box.gear);
-    const float last = ratioIn(box.gears - 1);
-    const float ratio = (now < 0.0F ? -now : now) / last;
-    return isBetween(last, least, most) && isBetween(ratio, least, most) ? ratio : 0.0F;
-}
-
 /* The game never lets an engine go slower than its idle speed, not even an electric one, where it is what the car has at 110 km/h.
  * Below it the motor is as fast as the wheels turn it: the game makes the gears so that the last one reaches the top speed with the
  * most revs. From a little above on it is what the game says, and in between a bit of both, so it never jumps: wheels that spin are
  * faster than the car. */
-void readMotor(const GearboxData &box, uintptr_t handling, float idle, float speed, Dashboard &board) {
+void readMotor(const Gearbox &box, float idle, float speed, Dashboard &board) {
     constexpr float mixed = 0.15F; /* of the idle speed */
-    const float top = topSpeedIn(handling);
-    const float ratio = ratioOf(box, handling);
+    const float top = topSpeedIn(box.handling);
+    const float ratio = box.between(box.data.gear, box.data.gears - 1);
     if (!board.hasRevs || idle <= 0.0F || top <= 0.0F || ratio <= 0.0F) {
         return;
     }
@@ -138,47 +123,75 @@ void readMotor(const GearboxData &box, uintptr_t handling, float idle, float spe
 }
 
 void readGear(const Vehicle &vehicle, float speed, float idle, Dashboard &board) {
-    constexpr int32_t mostGears = 16;
     constexpr float open = 0.05F;
     constexpr float standing = 0.7F; /* metres per second */
-    if (!gearboxFinder.isKnown() || !menu::addresses::handlingGears.isKnown() ||
-        (infoOf(static_cast<VehicleModel>(vehicle.model())) && !isForRoads(vehicle))) {
+    const Gearbox box = gearboxOf(vehicle);
+    if (!box.place) {
         return;
     }
-    const uintptr_t object = vehicle.object();
-    const uintptr_t data = gearboxFinder.find(object);
-    const uintptr_t handling = data ? memory::readPointer(data + offsetof(GearboxData, handling)) : 0;
-    if (!handling || memory::read<uintptr_t>(data + offsetof(GearboxData, vehicle)) != object ||
-        memory::read<uintptr_t>(handling) != menu::addresses::handlingGears.get()) {
-        return;
-    }
-    const auto box = memory::read<GearboxData>(data);
-    const int32_t gears = box.gears - box.firstForwards;
-    const bool isElectric = memory::read<uint8_t>(handling + offsetof(GearsHandling, isElectric)) == 1;
-    if (box.firstForwards < 0 || box.firstForwards > 2 || box.gears > mostGears || gears < (isElectric ? 1 : 2) || box.gear < 0 ||
-        box.gear >= box.gears || !isBetween(box.clutch, 0.0F, 1.01F)) {
-        return;
-    }
-    const bool isBackwards = box.gear < box.firstForwards;
-    if (!(isBackwards ? box.ratio <= 0.0F : box.ratio >= 0.0F)) {
-        return;
-    }
+    const bool isBackwards = box.data.gear < box.data.firstForwards;
     board.hasGear = true;
-    board.gears = gears;
-    board.isElectric = isElectric;
-    if (isElectric) {
+    board.gears = box.forwards();
+    board.isElectric = box.isElectric;
+    if (box.isElectric) {
         board.gear = isBackwards ? Dashboard::reverse : Dashboard::drive;
-        readMotor(box, handling, idle, speed, board);
+        readMotor(box, idle, speed, board);
         return;
     }
-    board.gear = isBackwards ? Dashboard::reverse : box.gear - box.firstForwards + 1;
+    board.gear = isBackwards ? Dashboard::reverse : box.data.gear - box.data.firstForwards + 1;
     /* The game has no neutral: it opens the clutch and stays in the first gear, or the one for backwards. */
-    if (box.clutch < open && speed < standing && box.gear <= box.firstForwards) {
+    if (box.data.clutch < open && speed < standing && box.data.gear <= box.data.firstForwards) {
         board.gear = Dashboard::neutral;
     }
 }
 
 } // namespace
+
+float Gearbox::between(int32_t gear, int32_t other) const {
+    constexpr float least = 0.05F;
+    constexpr float most = 50.0F;
+    const uintptr_t ratios = memory::readPointer(handling + offsetof(GearsHandling, ratios));
+    if (!ratios) {
+        return 0.0F;
+    }
+    const auto ratioIn = [&](int32_t which) { return memory::read<float>(ratios + (static_cast<uintptr_t>(which) * sizeof(float))); };
+    const float now = ratioIn(gear);
+    const float then = ratioIn(other);
+    const float ratio = (now < 0.0F ? -now : now) / then;
+    return isBetween(then, least, most) && isBetween(ratio, least, most) ? ratio : 0.0F;
+}
+
+Gearbox gearboxOf(const Vehicle &vehicle) {
+    constexpr int32_t mostGears = 16;
+    if (!gearboxFinder.isKnown() || !menu::addresses::handlingGears.isKnown() ||
+        (infoOf(static_cast<VehicleModel>(vehicle.model())) && !isForRoads(vehicle))) {
+        return {};
+    }
+    const uintptr_t object = vehicle.object();
+    const uintptr_t place = gearboxFinder.find(object);
+    const uintptr_t handling = place ? memory::readPointer(place + offsetof(GearboxData, handling)) : 0;
+    if (!handling || memory::read<uintptr_t>(place + offsetof(GearboxData, vehicle)) != object ||
+        memory::read<uintptr_t>(handling) != menu::addresses::handlingGears.get()) {
+        return {};
+    }
+    const Gearbox box = {.place = place,
+                         .handling = handling,
+                         .isElectric = memory::read<uint8_t>(handling + offsetof(GearsHandling, isElectric)) == 1,
+                         .data = memory::read<GearboxData>(place)};
+    const GearboxData &data = box.data;
+    if (data.firstForwards < 0 || data.firstForwards > 2 || data.gears > mostGears || box.forwards() < (box.isElectric ? 1 : 2) ||
+        data.gear < 0 || data.gear >= data.gears || !isBetween(data.clutch, 0.0F, 1.01F)) {
+        return {};
+    }
+    const bool isRight = data.gear < data.firstForwards ? data.ratio <= 0.0F : data.ratio >= 0.0F;
+    return isRight ? box : Gearbox();
+}
+
+float revsOf(const Vehicle &vehicle) {
+    Dashboard board;
+    readRevs(vehicle, board);
+    return board.hasRevs ? board.revs / board.most : -1.0F;
+}
 
 /* The function is for a version whose list is not known. */
 uintptr_t enginesOf(const Vehicle &vehicle) {

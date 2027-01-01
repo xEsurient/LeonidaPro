@@ -239,28 +239,6 @@ Box placeOf(float width, float height) {
     return place;
 }
 
-bool overlap(const Box &a, const Box &b) {
-    return a.x < b.right() && b.x < a.right() && a.y < b.bottom() && b.y < a.bottom();
-}
-
-/* To the side of the menu with more room. Returns false when there is none. */
-bool keepAwayFromMenu(Box &place) {
-    constexpr float gap = 40.0F;
-    float left = stageWidth;
-    float right = 0.0F;
-    bool isCovered = false;
-    for (const Box &menu : menuBoxes()) {
-        const Box all = menu.grown(gap);
-        isCovered = isCovered || overlap(place, all);
-        left = all.x < left ? all.x : left;
-        right = all.right() > right ? all.right() : right;
-    }
-    if (isCovered) {
-        place.x = left > stageWidth - right ? left - place.width : right;
-    }
-    return place.x >= safeLeft && place.right() <= safeRight;
-}
-
 /* --- Colours ----------------------------------------------------------------------------------- */
 
 constexpr uint32_t white = 0xFFFFFF;
@@ -336,7 +314,7 @@ class Instrument {
 
     void leave() {
         if (isReady_) {
-            root_.removeChild(layer_);
+            gfx::removeBehindMenu(layer_);
             release();
         }
         forget();
@@ -388,7 +366,6 @@ class Instrument {
     void drawFestival();
     void drawClassic();
 
-    gfx::Object root_;
     gfx::Object layer_;
     gfx::Shape back_;
     gfx::Shape front_; /* above the texts, for Classic */
@@ -406,7 +383,7 @@ class Instrument {
 
 bool Instrument::build(Style style) {
     if (!isReady_) {
-        isReady_ = root_.openRoot() && layer_.create("flash.display.Sprite") && root_.addChild(layer_) && back_.create(layer_) &&
+        isReady_ = layer_.create("flash.display.Sprite") && gfx::addBehindMenu(layer_) && back_.create(layer_) &&
                    shadow_.create();
         if (!isReady_) {
             return false;
@@ -446,7 +423,6 @@ void Instrument::release() {
     shadow_.release();
     back_.releaseShape();
     layer_.release();
-    root_.release();
 }
 
 void Instrument::write(const char *text, const Line &line) {
@@ -943,10 +919,7 @@ void showSpeed(const Vehicle &vehicle, int32_t unit) {
     drive.update(vehicle, unit);
     drive.write(reading);
     const Box &extent = extents[speedometer.style];
-    Box place = placeOf(extent.width * reading.size, extent.height * reading.size);
-    if (!keepAwayFromMenu(place)) {
-        return;
-    }
+    const Box place = placeOf(extent.width * reading.size, extent.height * reading.size);
     const Pair colours = coloursOf(style);
     reading.x = place.x;
     reading.y = place.y;

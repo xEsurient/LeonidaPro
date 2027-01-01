@@ -42,8 +42,9 @@ SharedGame::Result SharedGame::refuse(const char *problem) {
 SharedGame::Result SharedGame::open(const SharedMemory &memory, size_t codeSize, bool isRun, const SharedTrial &trial) {
     const pid_t id = game_.process.id();
     const size_t size = memory.bytes().size();
+    const uint64_t wanted = freeOddRegion(mappingsOf(id), size);
     const Errand share = run(shareStub(padRoutine_, room_.requestAddress(), systemCall_, errorPlaceOf(game_, systemCall_),
-                                       SharedMemory::name, size, oddRegion));
+                                       SharedMemory::name, size, wanted));
     SharedMemory::removeName();
     const MemoryRequest &shared = share.request;
     if (shared.region != 0 && shared.region % pageSize == 0) {

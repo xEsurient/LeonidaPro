@@ -317,6 +317,17 @@ uint32_t ScriptSearch::carAt(const Vec3 &position) const {
     return found;
 }
 
+float ScriptSearch::distanceSquared(uint32_t id, const Vec3 &position) const {
+    float closest = 1e12F;
+    for (const Place &place : places_) {
+        const float distance = place.position.distanceSquared(position);
+        if (place.id == id && distance < closest) {
+            closest = distance;
+        }
+    }
+    return closest;
+}
+
 uintptr_t ScriptSearch::delivery() const {
     return delivery_ != 0 && isDelivery(ScriptMemory::find(), delivery_) ? delivery_ : 0;
 }

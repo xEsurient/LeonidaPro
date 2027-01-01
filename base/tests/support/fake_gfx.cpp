@@ -121,6 +121,8 @@ std::string lettersOf(std::string_view html) {
     return letters;
 }
 
+double heightNeeded(std::string_view html);
+
 double textWidthOf(std::string_view html) {
     if (fakeGfx.widthOf) {
         double width = 0.0;
@@ -216,6 +218,8 @@ uint8_t getMember(void *context, uint64_t object, const char *member, void *out,
         returnNumber(out, fakeGfx.imageWidth);
     } else if (name == "textWidth") {
         returnNumber(out, textWidthOf(fakeGfx.objects[object].html));
+    } else if (name == "textHeight") {
+        returnNumber(out, heightNeeded(fakeGfx.objects[object].html));
     } else if (name == "numChildren") {
         returnCount(out, fakeGfx.objects[object].children.size());
     } else if (name == "name") {

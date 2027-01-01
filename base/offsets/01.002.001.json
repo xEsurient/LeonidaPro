@@ -208,6 +208,13 @@
     "script_thread_class":  { "address": "0xa7b0a80", "note": "the vtable of those" },
     "script_routine":  { "address": "0x71f5100", "note": "in that table at 0x20, runs a script for a frame" },
     "script_context_class": { "address": "0xa7b0c00", "note": "vtable of what a thread knows about its script" },
+    "script_find": { "address": "0x4e7a80", "note": "from the number of a script to what script_threads lists, or 0" },
+    "script_enter": { "address": "0x164f750", "note": "makes a script the running one, with a context of its own" },
+    "script_invoke": { "address": "0x164f2d0", "note": "runs a method in the context of script_enter" },
+    "script_context_pool": { "address": "0x138ec30", "note": "takes a context back after script_enter" },
+    "script_pooled_context_class": { "address": "0xa7b0ea0", "note": "the table of those it takes back" },
+    "script_services": { "address": "0xc753324", "note": "how many objects the scripts offer to each other, then a pointer to their names" },
+    "script_objects": { "address": "0xe946c50", "note": "pointer to what knows where the objects of the scripts are" },
     "entity_delete":   "0x20748c0",
     "vehicle_data":    { "address": "0x422430", "note": "from the id of a vehicle to its data, or 0" },
     "vehicle_riders":  { "address": "0x4029d0", "note": "from the id of a vehicle to who sits in it, or 0" },
@@ -243,6 +250,8 @@
   },
 
   "values": {
+    "script_variable": { "value": "0x180", "note": "from the end of a thread's variables back to its script" },
+    "script_objects_variable": { "value": "0x198", "note": "the same to a copy of script_objects, on threads that may run scripts" },
     "hud_asset":          { "value": 824569, "note": "number in the asset path of the story HUD" },
     "blur_texture":       "0xdd31fa76",
 

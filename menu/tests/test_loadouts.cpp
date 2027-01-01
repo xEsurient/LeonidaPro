@@ -1,6 +1,7 @@
 #include "check.hpp"
 #include "fake_armoury.hpp"
 #include "fake_keyboard.hpp"
+#include "fake_variants.hpp"
 
 #include "ol/ol.hpp"
 
@@ -252,4 +253,111 @@ TEST(aLoadoutFromABrokenFileGivesNothing) {
     CHECK(test::choose("Give me this loadout"));
     test::frames(60);
     CHECK_EQUAL(shop.given, 0);
+}
+
+namespace {
+
+constexpr Weapon revolver = Weapon::WorthamWCR1;
+constexpr Weapon smallGun = Weapon::WorthamW10;
+
+/* A pistol in the loadout, and two other small guns in both places. */
+void fillPlaces(Shop &shop, uint32_t ownerOfFirst, uint32_t ownerOfSecond) {
+    shop.carry({.weapon = pistol, .looks = {{pistolBody, true, {}}}});
+    save();
+    shop.lose();
+    shop.sharing = {pistol, revolver, smallGun};
+    shop.carry({.weapon = rifle, .looks = {{rifleBody, true, {}}}});
+    shop.carry({.weapon = revolver, .owner = ownerOfFirst, .looks = {{0x711, true, {}}}});
+    shop.carry({.weapon = smallGun, .owner = ownerOfSecond, .looks = {{0x712, true, {}}}});
+}
+
+} // namespace
+
+TEST(aBorrowedGunOfTheSameSizeMakesRoomForTheSavedOne) {
+    test::start();
+    Shop shop;
+    fillPlaces(shop, FakeArmoury::me, 0);
+    CHECK(test::choose("Give me this loadout"));
+    test::frames(200);
+    CHECK(shop.find(pistol) != nullptr);
+    CHECK(shop.find(revolver) != nullptr);
+    CHECK(shop.find(smallGun) == nullptr);
+    CHECK(shop.find(rifle) != nullptr);
+    CHECK_EQUAL(shop.removed, 1);
+    CHECK_EQUAL(shop.stored, 0);
+    CHECK_EQUAL(test::game.help, "Loadout 1 is with you. Borrowed and gone to make room: Wortham W-10.");
+}
+
+TEST(anOwnGunThatMakesRoomGoesIntoStorage) {
+    test::start();
+    Shop shop;
+    fillPlaces(shop, FakeArmoury::me, FakeArmoury::me);
+    CHECK(test::choose("Give me this loadout"));
+    test::frames(200);
+    CHECK(shop.find(pistol) != nullptr);
+    CHECK_EQUAL(shop.stored, 1);
+    CHECK_EQUAL(shop.removed, 0);
+    CHECK_EQUAL(test::game.help, "Loadout 1 is with you. Put into storage to make room: Wortham WCR1.");
+}
+
+TEST(nothingMakesRoomDuringAMission) {
+    test::start();
+    Shop shop;
+    fillPlaces(shop, 0, 0);
+    static const uint8_t isOn = 1;
+    test::put(menu::addresses::missionFlag, &isOn);
+    CHECK(test::choose("Give me this loadout"));
+    test::frames(200);
+    CHECK_EQUAL(shop.removed + shop.stored, 0);
+    CHECK_EQUAL(test::game.help, "Loadout 1 is with you. The game did not add 1 weapon.");
+}
+
+TEST(aGunThatStaysDoesNotHoldUpTheRest) {
+    test::start();
+    Shop shop;
+    fillPlaces(shop, 0, 0);
+    shop.isStuck = true;
+    CHECK(test::choose("Give me this loadout"));
+    test::frames(400);
+    CHECK_EQUAL(test::game.help,
+                "Loadout 1 is with you. The game did not add 1 weapon. You kept others that the game did not take.");
+}
+
+/* The player can have one of each weapon only. */
+TEST(theSpecialOneTakesThePlaceOfTheOrdinaryOne) {
+    for (const bool isSoldOut : {false, true}) {
+        test::start();
+        test::FakeVariants variants;
+        variants.add(5, pistol, "Golden K17", gold);
+        Shop shop;
+        shop.sellSpecial(5, pistol, gold);
+        shop.carry({.weapon = pistol, .looks = {{gold, true, {}}}});
+        shop.ammo[kindOf(pistol)] = 20;
+        save();
+        shop.lose();
+        shop.carry({.weapon = pistol, .looks = {{pistolBody, true, {{barrel, barrels}}}}});
+        shop.ammo[kindOf(pistol)] = 90;
+        shop.isSpecialSoldOut = isSoldOut;
+        CHECK(test::choose("Give me this loadout"));
+        test::frames(400);
+        CHECK(shop.find(pistol) != nullptr); /* never without one */
+        CHECK_EQUAL(shop.guns.size(), 1U);
+        CHECK_EQUAL(shop.find(pistol)->looks[0].id, isSoldOut ? pistolBody : gold);
+        CHECK_EQUAL(shop.ammo[kindOf(pistol)], 90);
+        CHECK_EQUAL(test::game.help,
+                    isSoldOut ? "Loadout 1 is with you. 1 looks different." : "Loadout 1 is with you.");
+    }
+}
+
+TEST(theSpecialOneThatIsThereStays) {
+    test::start();
+    test::FakeVariants variants;
+    variants.add(5, pistol, "Golden K17", gold);
+    Shop shop;
+    shop.sellSpecial(5, pistol, gold);
+    shop.carry({.weapon = pistol, .looks = {{gold, true, {}}}});
+    save();
+    CHECK(test::choose("Give me this loadout"));
+    test::frames(200);
+    CHECK_EQUAL(shop.removed + shop.stored + shop.given, 0);
 }

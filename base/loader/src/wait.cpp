@@ -70,19 +70,27 @@ const char *findMissing(const Game &game, bool isRunning) {
 /* Changes what the game only reads while it starts, as soon as its data is there. */
 class StartChanges {
   public:
-    /* Only when the game was seen to start: later it has used the old numbers already. */
-    void gameIsMissing() { isWaiting_ = true; }
+    explicit StartChanges(bool hasClosed) : hasClosed_(hasClosed) {}
+
+    /* Only when the game was seen to start: later it has used the old numbers already. And not again after it closed, in
+     * case it did because of the change. */
+    void gameIsMissing() { isWaiting_ = !hasClosed_; }
+
+    void gameHasClosed() {
+        hasClosed_ = true;
+        isWaiting_ = false;
+    }
 
     [[nodiscard]] bool isWaiting() const { return isWaiting_; }
 
     /* Says so when another resolution is chosen than the game started with. It is too late to change that now. */
     void gameIsReady(const Game &game) const {
-        if (tries_ > 0 || game.build->value[addresses::renderScales.index] == unknownOffset) {
+        if ((tries_ > 0 && !hasClosed_) || game.build->value[addresses::renderScales.index] == unknownOffset) {
             return;
         }
         const float scale = wantedScale(readFile(files::settings).value_or(""));
         if (!isScaleSet(game.process, game.address(addresses::renderScales), scale)) {
-            log("start: the game was running already, so the chosen resolution is not on");
+            log("start: the game ", hasClosed_ ? "started again" : "was running already", ", so the chosen resolution is not on");
             notify("Your resolution is not on. Close the game, send the menu, then start the game.");
         }
     }
@@ -114,6 +122,7 @@ class StartChanges {
     }
 
   private:
+    bool hasClosed_;
     bool isWaiting_ = false;
     int32_t tries_ = 0;
 };
@@ -122,7 +131,9 @@ class StartChanges {
 
 class StartChanges {
   public:
+    explicit StartChanges(bool /*hasClosed*/) {}
     void gameIsMissing() {}
+    void gameHasClosed() {}
     [[nodiscard]] static bool isWaiting() { return false; }
     void poll(const Game & /*game*/) {}
     void gameIsReady(const Game & /*game*/) const {}
@@ -132,10 +143,10 @@ class StartChanges {
 
 } // namespace
 
-std::optional<Game> waitForGame() {
-    StartChanges changes;
+std::optional<Game> waitForGame(bool hasClosed) {
+    StartChanges changes(hasClosed);
     milliseconds poll = 500ms;
-    constexpr std::chrono::minutes startLimit = 2min;
+    constexpr std::chrono::minutes startLimit = 5min;
     constexpr milliseconds loadLimit = 1min;
     milliseconds missing = 0ms;
     milliseconds loading = 0ms;
@@ -173,9 +184,10 @@ std::optional<Game> waitForGame() {
 
         case GameState::Missing:
             if (loading > 0ms) {
-                log("probe: the game closed while starting; nothing was written");
-                notify("The game closed. Send the menu again.");
-                return std::nullopt;
+                log("probe: the game closed while starting; the menu was not put in");
+                changes.gameHasClosed();
+                loading = 0ms;
+                missing = 0ms;
             }
             if (missing == 0ms) {
                 log("wait: ", check.detail, "; waiting up to ", startLimit.count(), " minutes for it to start");
@@ -207,7 +219,7 @@ std::optional<Game> waitForGame() {
     }
 }
 
-bool waitForStoryMode(const Game &game) {
+StoryWait waitForStoryMode(const Game &game) {
     constexpr milliseconds poll = 100ms;
     constexpr milliseconds settle = 1s; /* how long everything must be there */
     constexpr milliseconds limit = 15min;
@@ -217,7 +229,8 @@ bool waitForStoryMode(const Game &game) {
     for (milliseconds elapsed = 0ms; elapsed < limit; elapsed += poll) {
         std::this_thread::sleep_for(poll);
         if (game.process.isGone()) {
-            return false;
+            log("wait: the game closed before story mode; the menu was not put in");
+            return StoryWait::GameClosed;
         }
         const char *missing = findMissing(game, frames.isRunning(poll));
         if (missing && missing != lastMissing) {
@@ -227,11 +240,11 @@ bool waitForStoryMode(const Game &game) {
         ready = missing ? 0ms : ready + poll;
         if (ready >= settle) {
             log("wait: in story mode after ", elapsed.count(), " ms");
-            return true;
+            return StoryWait::Ready;
         }
     }
-    log("wait: timed out waiting for story mode");
-    return false;
+    log("wait: never reached story mode; the menu was not put in");
+    return StoryWait::TimedOut;
 }
 
 } // namespace ol::loader

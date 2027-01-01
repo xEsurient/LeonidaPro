@@ -108,6 +108,47 @@ int32_t ammoFor(Weapon weapon) {
     return clamp(own > ammo ? own : ammo, 0, static_cast<int32_t>(ammoMask));
 }
 
+/* Weapons of the same size share the places that the player has for them. */
+enum class Size : uint8_t { None, SmallGun, LargeGun, Melee };
+
+/* From OpenLeonidaMenu (MIT). */
+Size sizeOf(Weapon weapon) {
+    const WeaponInfo *const info = infoOf(weapon);
+    if (info == nullptr || weapon == Weapon::FishingRod) {
+        return Size::None;
+    }
+    switch (info->kind) {
+    case WeaponKind::Tool:
+    case WeaponKind::Thrown:
+        return Size::None;
+    case WeaponKind::Melee:
+    case WeaponKind::Sports:
+        return Size::Melee;
+    case WeaponKind::Pistol:
+    case WeaponKind::Revolver:
+        return Size::SmallGun;
+    case WeaponKind::SubmachineGun:
+        return weapon == Weapon::DeeverTechDSG || weapon == Weapon::WorthamW10 || weapon == Weapon::ZhangWuType9
+                   ? Size::SmallGun
+                   : Size::LargeGun;
+    default:
+        return Size::LargeGun;
+    }
+}
+
+/* The player's own goes to where the game stores them, a borrowed one is gone. */
+void putAway(const CarriedWeapon &carried) {
+    constexpr uint32_t removed = 0x3b8f078a; /* the reason for the change */
+    static Handle id;
+    const Player player = Player::current();
+    id = carried.id;
+    if (carried.isOwned) {
+        menu::natives::inventoryPutAway.call(player.inventory().data()->owner, &id);
+    } else {
+        menu::natives::pedRemoveItem.call(player, &id, removed);
+    }
+}
+
 /* --- Saving -------------------------------------------------------------------------------------------- */
 
 /* Returns false after saying why not. What was there stays then. */
@@ -158,7 +199,7 @@ class Giver {
     [[nodiscard]] bool isBusy() const { return static_cast<bool>(task_); }
 
   private:
-    enum class Step : uint8_t { TakeAway, Give, Arrive, Look, Fit, TakeOff, UseParts, Ammo };
+    enum class Step : uint8_t { TakeAway, Give, Leave, Arrive, Look, Fit, TakeOff, UseParts, Ammo };
 
     static constexpr int32_t mostWaits = 20; /* two seconds */
 
@@ -179,6 +220,9 @@ class Giver {
         case Step::Give:
             give(saved);
             break;
+        case Step::Leave:
+            waitForRoom(saved);
+            break;
         case Step::Arrive:
             waitFor(saved);
             break;
@@ -196,8 +240,7 @@ class Giver {
             break;
         default:
             fill(saved);
-            place_ = placeAfter(place_, saved);
-            next(Step::Give);
+            skip(saved);
             break;
         }
     }
@@ -232,16 +275,9 @@ class Giver {
             }
             return;
         }
-        constexpr uint32_t removed = 0x3b8f078a; /* the reason for the change */
-        static Handle id;
-        id = first->id;
         leaving_ = first->weapon;
         waits_ = 0;
-        if (first->isOwned) {
-            menu::natives::inventoryPutAway.call(player.inventory().data()->owner, &id);
-        } else {
-            menu::natives::pedRemoveItem.call(player, &id, removed);
-        }
+        putAway(*first);
     }
 
     void give(const Saved &saved) {
@@ -251,7 +287,7 @@ class Giver {
         }
         const WeaponInfo *const info = infoOf(saved.weapon);
         const Inventory inventory = Player::current().inventory();
-        const WeaponVariant special = variantWith(saved);
+        const WeaponVariant special = isOrdinary_ ? WeaponVariant() : variantWith(saved);
         int32_t amount = 0;
         if (info != nullptr && info->kind == WeaponKind::Thrown) {
             amount = saved.ammo > 0 ? saved.ammo : 1;
@@ -259,8 +295,84 @@ class Giver {
         const bool isGiven = special ? inventory.giveWeapon(special)
                                      : inventory.giveWeapon(saved.weapon, amount);
         if (isGiven) {
+            wasGiven_ = true;
             next(Step::Arrive);
+        } else if ((!hasMadeRoom_ && !isSwapped_) || isTooLate()) { /* the room may be there a little later */
+            refuse(saved);
+        }
+    }
+
+    void refuse(const Saved &saved) {
+        if (isSwapped_ && !isOrdinary_) { /* the player had one, and shall not be without */
+            isOrdinary_ = true;
+            next(Step::Give);
+        } else if (!hasMadeRoom_ && makeRoom(saved)) {
+            hasMadeRoom_ = true;
+            next(Step::Leave);
         } else {
+            missing_++;
+            skip(saved);
+        }
+    }
+
+    /* Puts one away that takes the same room and is not in the loadout. A borrowed one goes first, and the one in the
+     * hands last. */
+    bool makeRoom(const Saved &saved) {
+        const Size size = sizeOf(saved.weapon);
+        if (size == Size::None || isMissionOn()) {
+            return false;
+        }
+        const Inventory inventory = Player::current().inventory();
+        const Weapon held = inventory.currentWeapon();
+        const CarriedWeapon *best = nullptr;
+        for (const CarriedWeapon &carried : inventory.carriedWeapons(carriedRoom)) {
+            if (sizeOf(carried.weapon) != size || isIn(loadout_, carried.weapon) || kept_.has(carried.weapon)) {
+                continue;
+            }
+            if (best == nullptr || (carried.isOwned != best->isOwned ? best->isOwned : best->weapon == held)) {
+                best = &carried;
+            }
+        }
+        if (best == nullptr) {
+            return false;
+        }
+        leaving_ = best->weapon;
+        isLeavingOwn_ = best->isOwned;
+        putAway(*best);
+        return true;
+    }
+
+    /* The ordinary one goes before the special one of the same weapon can come: the player has only one of each. */
+    bool swap(const Saved &saved) {
+        if (wasGiven_ || isSwapped_ || !variantWith(saved) || isMissionOn()) {
+            return false;
+        }
+        const CarriedWeapon ordinary = carriedOf(saved.weapon);
+        if (ordinary.weapon == Weapon::None) {
+            return false;
+        }
+        isSwapped_ = true;
+        leaving_ = ordinary.weapon;
+        ammoBefore_ = ammoFor(saved.weapon);
+        putAway(ordinary);
+        next(Step::Leave);
+        return true;
+    }
+
+    void waitForRoom(const Saved &saved) {
+        const bool isSame = leaving_ == saved.weapon;
+        if (carriedOf(leaving_).weapon == Weapon::None) {
+            if (!isSame) {
+                (isLeavingOwn_ ? stored_ : gone_).add(leaving_);
+            }
+            next(Step::Give);
+        } else if (isTooLate()) {
+            if (isSame) {
+                lookless_++;
+                next(Step::Ammo);
+                return;
+            }
+            kept_.add(leaving_);
             missing_++;
             skip(saved);
         }
@@ -270,6 +382,10 @@ class Giver {
         if (carriedOf(saved.weapon).weapon != Weapon::None) {
             next(Step::Look);
         } else if (isTooLate()) {
+            if (isSwapped_ || sizeOf(saved.weapon) == Size::Melee) { /* the game takes these, but they need the room first */
+                refuse(saved);
+                return;
+            }
             missing_++;
             skip(saved);
         }
@@ -277,6 +393,11 @@ class Giver {
 
     void skip(const Saved &saved) {
         place_ = placeAfter(place_, saved);
+        wasGiven_ = false;
+        hasMadeRoom_ = false;
+        isSwapped_ = false;
+        isOrdinary_ = false;
+        ammoBefore_ = 0;
         next(Step::Give);
     }
 
@@ -285,6 +406,8 @@ class Giver {
         const bool isDone = saved.look == 0 || Player::current().inventory().useLook(saved.weapon, saved.look, isThere);
         if (isDone) {
             next(saved.parts.size() > 0 ? Step::Fit : Step::Ammo);
+        } else if (!isThere && swap(saved)) {
+            return;
         } else if (!isThere || isTooLate()) {
             lookless_++;
             next(Step::Ammo);
@@ -386,16 +509,31 @@ class Giver {
     }
 
     /* Never takes ammo away. */
-    static void fill(const Saved &saved) {
+    void fill(const Saved &saved) const {
         const uint32_t kind = ammoKindOf(saved.weapon);
-        if (kind != 0 && saved.ammo > ammoFor(saved.weapon)) {
-            menu::natives::pedSetAmmo.call(Player::current(), kind, saved.ammo, 0);
+        const int32_t ammo = ammoBefore_ > saved.ammo ? ammoBefore_ : saved.ammo;
+        if (kind != 0 && ammo > ammoFor(saved.weapon)) {
+            menu::natives::pedSetAmmo.call(Player::current(), kind, ammo, 0);
+        }
+    }
+
+    using Names = FixedList<Weapon, 8>;
+
+    static void writeNames(TextWriter &out, const char *before, const Names &weapons) {
+        const char *between = before;
+        for (const Weapon weapon : weapons) {
+            const WeaponInfo *const info = infoOf(weapon);
+            out.append(between, info != nullptr ? nameOf(*info) : "a weapon");
+            between = ", ";
+        }
+        if (!weapons.isEmpty()) {
+            out.append(".");
         }
     }
 
     void finish() {
         task_.cancel();
-        char text[200];
+        char text[400];
         TextWriter out(text);
         out.append(slots.nameOf(loadout_), " is with you.");
         if (missing_ > 0) {
@@ -407,6 +545,8 @@ class Giver {
         if (partless_ > 0) {
             out.append(" ", partless_, partless_ == 1 ? " part is missing." : " parts are missing.");
         }
+        writeNames(out, " Put into storage to make room: ", stored_);
+        writeNames(out, " Borrowed and gone to make room: ", gone_);
         if (!kept_.isEmpty()) {
             out.append(" You kept others that the game did not take.");
         }
@@ -421,7 +561,16 @@ class Giver {
     int32_t missing_ = 0;
     int32_t lookless_ = 0;
     int32_t partless_ = 0;
+    int32_t ammoBefore_ = 0; /* of the ordinary one that went */
     Weapon leaving_ = Weapon::None;
+    bool isLeavingOwn_ = false;
+    /* These are about the weapon that it is at. */
+    bool wasGiven_ = false;
+    bool hasMadeRoom_ = false;
+    bool isSwapped_ = false;  /* the ordinary one went for the special one */
+    bool isOrdinary_ = false; /* the special one did not come, so the ordinary one comes back */
+    Names stored_;
+    Names gone_;
     Step step_ = Step::Give;
     FixedList<Weapon, 16> kept_; /* that the game did not take */
 
@@ -459,8 +608,9 @@ constexpr Item loadoutItems[] = {
          }),
     Action("Give me this loadout", [] { giveShown(false); })
         .icon(icons::gun)
-        .needs(needs<giveNeeds>)
-        .about("With the parts, the look and the ammo of that time. You keep your other weapons."),
+        .needs(needs<giveNeeds, menu::natives::inventoryPutAway, menu::natives::pedRemoveItem>)
+        .about("With the parts, look and ammo of that time. When there is no room, another weapon makes some: your own goes "
+               "into storage, a borrowed one is gone. Not during a mission."),
     Action("Only this loadout", [] { giveShown(true); })
         .icon(icons::gunSwap)
         .needs(needs<giveNeeds, menu::natives::inventoryPutAway, menu::natives::pedRemoveItem>)

@@ -49,7 +49,9 @@ struct LoadedMenu {
 
 /* While the game runs, and without attaching to it: lets the game's own thread ask for memory, copies the core there with
  * its host table and images, makes only its code executable, and points the game's controller, render and image slots at
- * it. The game's own code is not changed. If a step fails, the slots are as before; the new memory may stay. */
-LoadedMenu loadMenu(const Game &game);
+ * it. The game's own code is not changed. If a step fails, the slots are as before; the new memory may stay.
+ * With `isBesideAnother`, an earlier menu still has its memory. The game's own may not be enough for two, so then only memory of the
+ * loader will do. */
+LoadedMenu loadMenu(const Game &game, bool isBesideAnother);
 
 } // namespace ol::loader

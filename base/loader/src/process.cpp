@@ -83,16 +83,12 @@ const char *titleOf(pid_t id, const char *const *titleIds) {
     return nullptr;
 }
 
-uint64_t findFunction(pid_t id, const char *library, const char *name, const char *nid) {
+uint64_t findFunction(pid_t id, const char *library, const char *name) {
     uint32_t handle = 0;
     if (kernel_dynlib_handle(id, library, &handle) != 0) {
         return 0;
     }
-    intptr_t address = kernel_dynlib_dlsym(id, handle, name);
-    if (address == 0 && nid) {
-        address = kernel_dynlib_resolve(id, handle, nid);
-    }
-    return static_cast<uint64_t>(address);
+    return static_cast<uint64_t>(kernel_dynlib_dlsym(id, handle, name));
 }
 
 /* Calls `copy` for the part of a range on each page. A range that spans mappings or crosses a guard then only fails on
@@ -176,15 +172,11 @@ bool Process::write(uint64_t address, Bytes bytes) const {
 
 uint64_t Process::systemFunction(const char *name) const {
     for (const char *library : {"libkernel.sprx", "libkernel_sys.sprx", "libkernel_web.sprx"}) {
-        if (const uint64_t address = findFunction(id_, library, name, nullptr)) {
+        if (const uint64_t address = findFunction(id_, library, name)) {
             return address;
         }
     }
     return 0;
-}
-
-uint64_t Process::libraryFunction(const char *library, const char *name, const char *nid) const {
-    return findFunction(id_, library, name, nid);
 }
 
 bool gainDebuggerRights() {

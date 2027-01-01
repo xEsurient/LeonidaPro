@@ -1,7 +1,9 @@
 #include "core/moved_rows.hpp"
 #include "core/notice.hpp"
 #include "core/shortcuts.hpp"
+#include "core/wheel_view.hpp"
 #include "ol/game.hpp"
+#include "ol/quick_wheel.hpp"
 
 namespace ol {
 
@@ -201,6 +203,8 @@ RowUse useHotkey(const RowPath &path) {
     } else if (use.result == UsedRow::Unavailable) {
         showHelp(use.item->isSupported() ? "This is paused right now."
                                          : "This does not work in this version of the game.");
+    } else if (use.result == UsedRow::Changed && isInMenu(quickWheelFeature)) {
+        showChange(*use.item);
     } else if (use.result == UsedRow::Changed) {
         char text[160];
         TextWriter out(text);

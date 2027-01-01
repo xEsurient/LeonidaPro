@@ -274,7 +274,8 @@ TEST(aHotkeyUsesARow) {
     CHECK(test::flag);
     pressHotkey(buttons::padLeft);
     CHECK(!test::flag);
-    CHECK_EQUAL(test::game.help, "Flag: Off");
+    test::frame();
+    CHECK(test::shows(">Off<"));
 
     /* In the other order, and with one of them missing. */
     test::frame(buttons::r1);

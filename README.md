@@ -86,7 +86,7 @@ In the order of the menu:
 |---|---|
 | **Player** | Health, god mode, endless stamina and focus, no ragdoll, wanted level, police difficulty, "The world ignores me", and *Moves*: super run, super jump, flying, gliding, walking on the sea floor, drunk walk. *Special powers* has Hulk and a forcefield. *Fitness and relationship* has the levels and bodies of Lucia and Jason, training, their criminal profile, how well they get on, which can be frozen, and *Food and sleep*: how full and rested they are, never hungry, never tired |
 | **Weapons** | All weapons and special versions, saved loadouts with parts, look and ammo, endless ammo, explosive shots, aimbot with a triggerbot, no recoil, a laser sight, slow motion while you aim, and boxes or a glow, names and skeletons on people and vehicles (ESP). *Bullets* has one shot kill, sleep bullets, rapid fire, forcefield bullets and guided rockets |
-| **Vehicles** | Get any vehicle, search by make, a garage with 100 slots, your own names, favourites and saved handling, repairs, endless fuel, a ride to your waypoint, with or without a driver, boost, trailers, fly a UFO, parts and paint, stance and wheels, handling and drift mode, doors and lights, parked vehicles that open, your own license plate. Also a speedometer in five styles, the cars that Jason and Lucia own, and *Flying car, water and stunts*: nitro, a speed limiter, a flying car, driving on water, tricks, two wheels, hydraulics, no dents |
+| **Vehicles** | Get any vehicle, search by make, a garage with 100 slots, your own names, favourites and saved handling, repairs, endless fuel, a ride to your waypoint, with or without a driver, boost, trailers, fly a UFO, parts and paint, stance and wheels, handling and drift mode, doors and lights, parked vehicles that open, your own license plate. Also a speedometer in five styles, manual gears with the D-pad or L1 and R1, the cars that Jason and Lucia own, with a way to make another car theirs for good, and *Flying car, water and stunts*: nitro, a speed limiter, a flying car, driving on water, tricks, two wheels, hydraulics, no dents |
 | **Teleport** | See above |
 | **Collectibles** | See above |
 | **Missions** | Every mission with its state; go to its start or mark it on the map. For the mission you are in: restart it or its checkpoint, skip a section, or quit. Also the animals that Bret wants, the cars for Moses, Randy and Wyman, and the gold medals of the shooting ranges |
@@ -94,13 +94,13 @@ In the order of the menu:
 | **Items** | Any item, a stash bag, or items on the ground to pick up |
 | **Clothes and looks** | The wardrobe, piece by piece, over 1,000 pieces that only people in the street wear, 8 saved outfits each for Lucia and Jason, and body shape, with saved bodies. You can see clothes on somebody else first |
 | **People** | Bodyguards, on the map in the colour you like and in their own cars behind you, and people and animals |
-| **World** | Weather, wind, puddles, snow, time, slow motion, traffic and people on the streets, master key, safe codes, the whole map |
+| **World** | Weather, wind, puddles, snow, time, slow motion, traffic and people on the streets, master key, safe codes, the whole map. *World effects* has fireworks, money rain, clouds, fog and haze, fireflies, waves, the colour and level of the water, lights out, and vehicles without gravity |
 | **Chaos** | Zombies, lightning, fights in the street, meteor shower, black hole, explosions, launching vehicles |
 | **Camera** | Field of view, first person, free, top-down and orbit camera |
 | **Display** | 60 FPS, resolution, a clean picture without blur and bloom, colours, picture sliders, 145 screen effects, the HUD and the shape of the minimap, overlay |
 | **Radio** | Any station and any song, also on foot and in every vehicle |
 | **Quick access** | Your own page with rows from anywhere in the menu |
-| **Settings** | The look of the menu, see below, its size, place and buttons, hotkeys and the quick wheel |
+| **Settings** | The look of the menu, see below, its size, place and buttons, hotkeys and the quick wheel, which slows the game down while it is open and has ready-made wheels |
 | **About** | Your version, updates, and the copy of the menu that starts next time |
 
 *Turn everything off* is the last row: press Up once on the first one.
@@ -123,7 +123,7 @@ All of this is in *Settings*:
 
 ## Good to know
 
-- **Save in another slot** before you unlock collectibles or win medals. Those become part of your story save.
+- **Save in another slot** before you unlock collectibles, win medals or make a car yours for good. Those become part of your story save.
 - **60 FPS** lifts the limit of the game. What you get depends on the scene and the resolution.
 - **New versions**: a build from this page asks GitHub once per start for the newest version, and tells you when there is
   one. You can turn that off in About. Press "Install version X now" in About twice: it downloads the new version, checks that it comes from GitHub, and
@@ -169,7 +169,7 @@ All of this is in *Settings*:
 
 - Rows with "(test)" or "(experimental)" in their name are just that. **Playing a story mission again** may break your story:
   make a manual save first, load it afterwards, and never save over it.
-- On game version `01.002.001` the speedometer has no rev counter and no gear.
+- On game version `01.002.001` the speedometer has no rev counter and no gear, and manual gears are grey.
 - With many marks of the ESP on the screen, the game may lose a few frames per second. Fewer kinds of marks help.
 - The game has no pictures of special weapons. Stay on one in the list for a moment, and somebody beside the menu holds the real one. This works on
   foot, and not during a mission.

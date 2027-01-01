@@ -17,10 +17,14 @@ bool isMine(const Entity &vehicle) {
     return vehicle == Entity(currentVehicle());
 }
 
+bool isLeftAlone(const Entity &vehicle) {
+    return isMine(vehicle) || isPartOfMission(vehicle);
+}
+
 void open(const Entity &vehicle) {
     constexpr float slowest = 1.0F;     /* metres per second */
     constexpr int32_t usualDoors = 6; /* the game leaves out those that are not there */
-    if (isMine(vehicle) || vehicle.velocity().horizontalLength() > slowest) {
+    if (isLeftAlone(vehicle) || vehicle.velocity().horizontalLength() > slowest) {
         return;
     }
     for (int32_t door = 0; door < usualDoors; door++) {
@@ -29,7 +33,7 @@ void open(const Entity &vehicle) {
 }
 
 void shut(const Entity &vehicle) {
-    if (!isMine(vehicle)) {
+    if (!isLeftAlone(vehicle)) {
         menu::natives::vehicleShutDoors.call(vehicle, false);
     }
 }

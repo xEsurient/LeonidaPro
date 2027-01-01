@@ -58,3 +58,28 @@ TEST(everythingOffShutsTheDoorsOfParkedVehicles) {
     CHECK(!opensParkedDoors);
     CHECK(Shut::count > 0);
 }
+
+/* A mission may need its cars with the doors shut, or open. */
+TEST(parkedVehiclesOfAMissionAreLeftAlone) {
+    static uint8_t mission;
+    constexpr uint32_t originField = 0xe8;
+    constexpr uint32_t ofMission = (6U << 18U) | 4U;
+    begin();
+    mission = 1;
+    test::put(menu::addresses::missionFlag, &mission);
+    test::put(values::entityOrigin, originField);
+    FakeTraffic::Entities::set(1, originField, ofMission);
+    opensParkedDoors = true;
+    test::frames(12);
+    CHECK_EQUAL(Open::count, 0);
+    opensParkedDoors = false;
+    test::frames(3);
+    CHECK_EQUAL(Shut::count, 1); /* only the one that drives */
+
+    mission = 0;
+    opensParkedDoors = true;
+    test::frames(12);
+    CHECK(Open::count > 0); /* no mission is on */
+    parkedDoorsFeature.stop();
+    FakeTraffic::Entities::set(1, originField, 0U);
+}

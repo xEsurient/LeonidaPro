@@ -144,7 +144,6 @@ List<VehiclePart> Vehicle::parts(List<VehiclePart> room) const {
 
 List<VehiclePart> Vehicle::fittingParts(List<VehiclePart> room) const {
     PartWriter parts(room);
-    addWornBy(*this, parts);
 
     /* The game does not say which parts fit a model, but it has many ready-made looks for each. */
     const AssetTable variants(addresses::vehicleVariants);
@@ -153,6 +152,14 @@ List<VehiclePart> Vehicle::fittingParts(List<VehiclePart> room) const {
         const uintptr_t variant = variants.at(i);
         if (memory::read<uint64_t>(variant + variantModel) == ownModel) {
             addPartsOf(variant, parts);
+        }
+    }
+
+    /* Last, so that the order stays the same whatever it wears. */
+    const GameList<uintptr_t> worn = wornBy(*this);
+    for (uint32_t i = 0; i < worn.size(); i++) {
+        if (const VehiclePart part = read(worn.at(i)); !parts.has(part.id)) {
+            parts.add(part);
         }
     }
     return parts.written();

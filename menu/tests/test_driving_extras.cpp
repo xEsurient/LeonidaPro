@@ -459,12 +459,21 @@ TEST(aCarDrivesOnTheBottom) {
     stopped() = {.reasons = 0x20, .asked = 0, .main = 77, .isReady = 1, .hasChanged = 0}; /* something else is there */
     test::frame();
     CHECK_EQUAL(stopped().reasons, 0x20U);
-    CHECK_EQUAL(Breath::count, 1);
+    CHECK(Breath::count > 1); /* again and again, as the game may forget it */
     CHECK(Breath::argument<float>(2) > 1000.0F);
 
+    /* Endless breath is another reason for the same, so its end does not take the air away. */
+    test::openMenu();
+    CHECK(test::choose("Player"));
+    CHECK(test::choose("Endless breath"));
+    test::frames(3);
+    CHECK(test::choose("Endless breath"));
+    test::frames(3);
+    CHECK(Breath::argument<float>(2) > 1000.0F);
+
+    test::press(test::openCombo);
     FakeTraffic::rides[FakeTraffic::player] = {}; /* gets out and swims */
     test::frames(3);
-    CHECK_EQUAL(Breath::count, 2);
     CHECK(Breath::argument<float>(2) == -1.0F);
     CHECK_EQUAL(waterData[offsetof(Water, flags)], Water::isFloating | 0x10);
 }

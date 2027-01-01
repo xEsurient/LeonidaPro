@@ -30,10 +30,6 @@ uint64_t Process::base() const {
     return fakeProcess.base;
 }
 
-uint64_t Process::libraryFunction(const char * /*library*/, const char * /*name*/, const char * /*nid*/) const {
-    return 0;
-}
-
 bool ol::loader::gainDebuggerRights() {
     return true;
 }

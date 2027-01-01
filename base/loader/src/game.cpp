@@ -256,14 +256,13 @@ void checkCode(GameCheck &check) {
     const auto slot = game.process.read<uint64_t>(slotAddress);
     const bool isStubGood = stub && isImportStub(*stub, stubAddress, slotAddress);
     const bool isSlotGood = slot && isImportLoaded(*slot, game.base, stubAddress) && !isInImage(game.base, *slot);
-    const bool isPadLoaded = game.process.libraryFunction("libScePad.sprx", "scePadReadState", "YndgXqQVV7c") != 0;
 
     /* When something else is where the stub was, the slot tells enough: the loader notices when the game never uses it. */
     const bool isFree = !hasMenu(game);
     check.state = !isEnough(matched, total) || !isSlotGood ? GameState::NotReady : isFree ? GameState::Ready : GameState::HasMenu;
     check.detail = join(game.title, " ", versionOf(check), ", pid ", game.process.id(), ", base ", Hex{game.base},
                         ": natives ", matched, "/", total, ", controller stub ", isStubGood ? "ok" : "changed",
-                        ", slot ", isSlotGood ? "ok" : "not ready", isPadLoaded ? "" : " (scePadReadState not found)",
+                        ", slot ", isSlotGood ? "ok" : "not ready",
                         isFree ? "" : ", a menu is in the game already");
 }
 

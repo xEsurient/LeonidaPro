@@ -106,11 +106,12 @@ TEST(aSwitchOnTheWheel) {
     test::frame();
     CHECK(!isQuickWheelOpen());
     CHECK(!test::flag);
-    CHECK(test::shows(">Flag: Off<"));
+    CHECK(test::shows(">Flag<"));
+    CHECK(test::shows(">Off<"));
     test::game.clock += 2'000'000;
     test::frame();
     test::frame();
-    CHECK(!test::shows(">Flag: Off<"));
+    CHECK(!test::shows(">Off<"));
     test::frame();
     CHECK(!test::shows(">Quick wheel<"));
     CHECK(test::game.saved.find("flag=0\n") != std::string::npos);
@@ -359,7 +360,7 @@ TEST(theRowsOfTheWheelCanBeArranged) {
     CHECK(test::shows(">2 of 8<"));
     CHECK(test::choose("Arrange the wheel"));
     test::frame();
-    CHECK(test::shows(">Left / Right: move it<"));
+    CHECK(test::shows(">Cross: pick it up<"));
     CHECK(!test::shows(">Arrange the wheel<")); /* the menu makes room */
     test::frame(0, up);
     CHECK(!seesRightStick());
@@ -381,6 +382,125 @@ TEST(theRowsOfTheWheelCanBeArranged) {
     CHECK(test::shows(">0 of 8<"));
     CHECK(test::choose("Arrange the wheel"));
     CHECK(says("The wheel is empty"));
+}
+
+TEST(aRowIsPickedUpAndPutWhereThePlayerPoints) {
+    const Wheel wheel("quick_wheel_rows=inner|inner/flag|pictures|garage\n");
+    test::openMenu();
+    CHECK(test::choose("Wheel"));
+    CHECK(test::choose("Arrange the wheel"));
+    test::frame(0, right); /* only looks at it */
+    test::frame();
+    CHECK_EQUAL(wheelPaths().at(1), RowPath("inner/flag"));
+    test::press(buttons::cross);
+    CHECK(test::shows(">Point where it goes<"));
+    test::frame(0, down);
+    test::frame();
+    CHECK_EQUAL(wheelPaths().at(2), RowPath("inner/flag"));
+    CHECK_EQUAL(wheelPaths().at(1), RowPath("pictures"));
+    CHECK_EQUAL(wheelPaths().at(0), RowPath("inner"));
+    test::frame(0, up); /* across the middle, the two change places */
+    test::press(buttons::cross);
+    CHECK_EQUAL(wheelPaths().at(0), RowPath("inner/flag"));
+    CHECK_EQUAL(wheelPaths().at(2), RowPath("inner"));
+    CHECK(isArrangingWheel());
+    test::frame(0, down); /* it stays where it was put */
+    test::frame();
+    CHECK_EQUAL(wheelPaths().at(0), RowPath("inner/flag"));
+    test::press(buttons::cross);
+    test::press(buttons::circle); /* puts it down */
+    CHECK(isArrangingWheel());
+    test::press(buttons::circle);
+    CHECK(!isArrangingWheel());
+    CHECK_EQUAL(wheelPaths().size(), 4);
+}
+
+TEST(aNewRowIsInTheHandAtOnce) {
+    const Wheel wheel("quick_wheel_rows=inner|pictures|garage\n");
+    test::openMenu();
+    CHECK(test::choose("Inner"));
+    CHECK(test::select("Flag"));
+    test::press(buttons::triangle);
+    CHECK(test::choose("Quick wheel"));
+    test::frame(0, up);
+    test::press(buttons::cross);
+    CHECK(!isArrangingWheel());
+    CHECK_EQUAL(wheelPaths().at(0), RowPath("inner/flag"));
+    CHECK_EQUAL(wheelPaths().size(), 4);
+}
+
+namespace {
+
+constexpr const char *const ideas[] = {"inner/flag", "inner/gone", "pictures", "garage", "harbor", "nearby", "hotkeys", "quick_access", "wheel", "inner"};
+constexpr WheelGroup groups[] = {{.name = "Ideas", .paths = ideas}};
+constexpr const char *const two[] = {"pictures", "inner/flag"};
+constexpr WheelSet sets[] = {{.name = "Two", .about = "Two rows", .paths = two}};
+
+} // namespace
+
+TEST(rowsAreTickedOnOnePage) {
+    const Wheel wheel("quick_wheel_rows=inner/flag\n");
+    offerForWheel({.groups = groups, .sets = sets, .more = {}});
+    test::openMenu();
+    CHECK(test::choose("Wheel"));
+    CHECK(test::choose("Choose what is on it"));
+    test::frame();
+    CHECK(test::shows(">On the wheel<"));
+    CHECK(test::shows(">Ideas<"));
+    CHECK(test::choose("Flag"));
+    CHECK_EQUAL(wheelPaths().size(), 0);
+    CHECK(test::choose("Flag"));
+    CHECK_EQUAL(wheelPaths().at(0), RowPath("inner/flag"));
+    for (const char *name : {"Pictures", "Garage", "Harbor", "Nearby", "Hotkeys", "Quick access", "Wheel"}) {
+        CHECK(test::choose(name));
+    }
+    CHECK_EQUAL(wheelPaths().size(), 8);
+    CHECK(test::choose("Inner"));
+    CHECK_EQUAL(wheelPaths().size(), 8);
+    CHECK(says("The wheel is full"));
+    CHECK(test::choose("Pictures"));
+    CHECK_EQUAL(wheelPaths().size(), 7);
+    CHECK_EQUAL(wheelPaths().find(RowPath("pictures")), RowPaths::none);
+    CHECK(test::choose("Inner"));
+    CHECK_EQUAL(wheelPaths().at(7), RowPath("inner"));
+    offerForWheel({});
+}
+
+TEST(aReadyMadeWheelAsksBeforeItReplacesOne) {
+    const Wheel wheel("quick_wheel_rows=inner|garage\n");
+    offerForWheel({.groups = groups, .sets = sets, .more = {}});
+    test::openMenu();
+    CHECK(test::choose("Wheel"));
+    CHECK(test::choose("Ready-made wheels"));
+    CHECK(test::choose("Two"));
+    CHECK_EQUAL(wheelPaths().at(1), RowPath("garage"));
+    CHECK(says("Press Cross again"));
+    test::press(buttons::cross);
+    CHECK_EQUAL(wheelPaths().size(), 2);
+    CHECK_EQUAL(wheelPaths().at(0), RowPath("pictures"));
+    CHECK_EQUAL(wheelPaths().at(1), RowPath("inner/flag"));
+    offerForWheel({});
+}
+
+TEST(theCardComesAndGoesByItself) {
+    const Wheel wheel;
+    showSwitched("Everything", false);
+    test::game.clock += 500'000;
+    test::frame();
+    test::frame();
+    CHECK(test::shows(">Everything<"));
+    CHECK(test::shows(">Off<"));
+    showSwitched("God mode", true);
+    test::game.clock += 500'000;
+    test::frame();
+    test::frame();
+    CHECK(test::shows(">God mode<"));
+    CHECK(test::shows(">On<"));
+    CHECK(!test::shows(">Everything<"));
+    test::game.clock += 3'000'000;
+    test::frame();
+    test::frame();
+    CHECK(!test::shows(">God mode<"));
 }
 
 TEST(arrangingEndsWithTheMenu) {
@@ -416,9 +536,7 @@ TEST(aRowTakesThePlaceOfAnotherOnAFullWheel) {
     CHECK_EQUAL(wheelPaths().at(1), RowPath("inner/flag"));
     CHECK_EQUAL(wheelPaths().size(), 8);
     CHECK_EQUAL(wheelPaths().find(RowPath("pictures")), RowPaths::none);
-    CHECK(test::shows(">Left / Right: move it<"));
-    test::press(buttons::circle);
-    CHECK(!isArrangingWheel());
+    CHECK(!isArrangingWheel()); /* it is where the player wanted it */
 }
 
 TEST(aRowThatIsGoneHasNoSlice) {

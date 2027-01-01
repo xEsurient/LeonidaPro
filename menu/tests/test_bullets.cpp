@@ -350,6 +350,28 @@ TEST(everybodyWhoIsHitFallsAsleep) {
     CHECK_EQUAL(KnockOut::count, 3);
 }
 
+/* The clock of the game may be earlier in another save. */
+TEST(sleepBulletsWorkAfterAnotherSave) {
+    openBullets();
+    CHECK(test::choose("Sleep bullets"));
+    closeMenu();
+    aimAtNothing();
+    test::frames(10);
+    addHit(person, 900'000, 0.022F);
+    test::frames(10);
+    CHECK_EQUAL(KnockOut::count, 1);
+
+    std::memset(hitLists, 0, sizeof hitLists);
+    std::memset(histories, 0, sizeof histories);
+    test::game.loading = 1;
+    test::frames(3);
+    test::game.loading = 0;
+    test::frames(40);
+    addHit(person, 5'000, 0.022F);
+    test::frames(10);
+    CHECK_EQUAL(KnockOut::count, 2);
+}
+
 /* What the function gives has to belong to that person, or the menu does not touch it. */
 TEST(aWrongListOfHitsIsNotRead) {
     openBullets();

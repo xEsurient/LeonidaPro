@@ -416,7 +416,7 @@ std::optional<SharedMenu> loadShared(const Game &game, const Plan &old, Room &ro
 
 } // namespace
 
-LoadedMenu loadMenu(const Game &game) {
+LoadedMenu loadMenu(const Game &game, bool isBesideAnother) {
     static_assert(image::trampolines % 16 == 0 && image::writableStart % pageSize == 0 && image::bootHost >= image::writableStart);
     const uint64_t systemCall = findSystemCall(game);
     const std::optional<Slots> slots = readSlots(game);
@@ -446,6 +446,10 @@ LoadedMenu loadMenu(const Game &game) {
     }
 
     const auto step = static_cast<SharedGame::Step>(OL_SHARED_STEP);
+    if (isBesideAnother && step < SharedGame::Use) {
+        log("map: this build cannot put a menu beside an earlier one; nothing was changed");
+        return {.result = LoadResult::LeftOver};
+    }
     std::optional<MemoryWatch> watch;
     std::optional<SharedMenu> shared;
     if (step != SharedGame::Off) {
@@ -460,6 +464,9 @@ LoadedMenu loadMenu(const Game &game) {
     }
     if (shared) {
         plan = std::move(shared->plan);
+    } else if (isBesideAnother) {
+        log("map: the game may not have the memory for two menus, so this one stays out");
+        return {.result = LoadResult::LeftOver};
     }
     const Memory memory = shared ? Memory{.region = shared->region, .isTaken = true}
                                  : takeMemory(game, room, plan.slots.pad, systemCall, plan.at.size);

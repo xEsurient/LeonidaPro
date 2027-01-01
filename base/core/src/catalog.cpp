@@ -14,8 +14,9 @@ size_t gameNamesLength;
 /* The texts of the entries that are open: first their ids, then the names from the game, one after the other. */
 constexpr int32_t idSize = 12;
 constexpr int32_t idRoom = Catalog::mostEntries * idSize;
-constexpr int32_t gameNameRoom = 4096;
-static_assert(idRoom + gameNameRoom <= longList::textRoom);
+constexpr int32_t gameNameRoom = longList::textRoom - idRoom;
+constexpr int32_t gameNameSize = 64;
+static_assert(gameNameRoom >= Catalog::mostEntries * gameNameSize, "a full list has room for all of its names");
 
 void choose(const Item &item) {
     current->choose(item.context<CatalogEntry>());
@@ -37,11 +38,10 @@ const char *noteOf(const char *name) {
 /* Copied when it comes from the game, which may move its texts. */
 const char *nameOf(const CatalogEntry &entry) {
     const char *const name = current->gameNameOf ? current->gameNameOf(entry) : nullptr;
-    constexpr size_t longest = 64;
-    if (!name || gameNamesLength + longest > gameNameRoom) {
+    if (!name || gameNamesLength + gameNameSize > gameNameRoom) {
         return entry.name;
     }
-    TextWriter copy(&longList::texts[idRoom + gameNamesLength], longest);
+    TextWriter copy(&longList::texts[idRoom + gameNamesLength], gameNameSize);
     copy.append(name, noteOf(entry.name));
     gameNamesLength += copy.length() + 1;
     return copy.text();

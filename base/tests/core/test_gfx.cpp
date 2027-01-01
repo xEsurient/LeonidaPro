@@ -162,6 +162,27 @@ TEST(aFeatureDrawsPolygonsAndALineOfText) {
     fakeGfx.isRecording = false;
 }
 
+TEST(aFeatureDrawsBehindTheMenu) {
+    test::startWithoutHud();
+    const auto behindMenu = [] { return fakeGfx.objects[0].children.front(); };
+    test::onRender = [] {
+        opened.shape.releaseShape();
+        CHECK(opened.shape.create(opened.root));
+        CHECK(gfx::addBehindMenu(opened.shape));
+    };
+    test::onHudGone = [] { opened.shape.forgetShape(); };
+    FakeMovie hud = makeHud();
+    hud.render(settle + 2);
+    CHECK(fakeGfx.objects[0].children.size() > 1); /* the menu is in front of it */
+    CHECK(!fakeGfx.objects[behindMenu()].children.empty());
+    test::onRender = [] { gfx::removeBehindMenu(opened.shape); };
+    const size_t drawings = fakeGfx.objects[behindMenu()].children.size();
+    hud.render(1);
+    CHECK_EQUAL(fakeGfx.objects[behindMenu()].children.size(), drawings - 1);
+    test::onRender = nullptr;
+    test::onHudGone = nullptr;
+}
+
 TEST(rebuildsAfterAReload) {
     test::startWithoutHud();
     FakeMovie hud = makeHud();

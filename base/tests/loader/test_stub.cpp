@@ -2,6 +2,8 @@
 
 #include "ol_loader/stub.hpp"
 
+#include <vector>
+
 /* The trampolines, byte for byte as they are known to work in the game. The two addresses are easy to find in them. */
 
 using namespace ol::loader;
@@ -94,4 +96,19 @@ TEST(theRoutineThatOpensSharedMemoryAsksForTheErrorOnlyWhereThereIsOne) {
     CHECK(with.find("efcdab8967452301") != std::string::npos);
     CHECK(without.find("efcdab8967452301") == std::string::npos);
     CHECK_EQUAL(with.size() - without.size(), size_t{28});
+}
+
+TEST(newMemoryGoesWhereNothingIsYet) {
+    struct Part {
+        uint64_t start;
+        uint64_t end;
+    };
+    constexpr uint64_t size = 0x318000;
+    constexpr uint64_t step = 0x1000000;
+    CHECK_EQUAL(freeOddRegion(std::vector<Part>{}, size), oddRegion);
+    CHECK_EQUAL(freeOddRegion(std::vector<Part>{{oddRegion - 0x4000, oddRegion}, {oddRegion + size, oddRegion + step}}, size), oddRegion);
+    CHECK_EQUAL(freeOddRegion(std::vector<Part>{{oddRegion + size - 1, oddRegion + size}}, size), oddRegion + step);
+    /* in any order, and also when only the data of the first one is listed */
+    CHECK_EQUAL(freeOddRegion(std::vector<Part>{{oddRegion + step, oddRegion + step + 0x4000}, {oddRegion + 0x1a8000, oddRegion + size}}, size),
+                oddRegion + (2 * step));
 }

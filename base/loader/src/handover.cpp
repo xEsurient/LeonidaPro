@@ -135,13 +135,17 @@ class OldMenu {
         return left == 0;
     }
 
-    /* The game's own thread gives the memory back, as it asked for it. */
-    [[nodiscard]] bool release(Room &room, uint64_t systemCall) const {
+    /* The game's own thread gives the memory back, as it asked for it. When it does not, that harms nothing as long as the game
+     * is as before. */
+    [[nodiscard]] Handover release(Room &room, uint64_t systemCall) const {
         const SlotPlace &pad = place_.slots[2];
         const Errand errand = runInGame(
             game_, room, pad.address, pad.routine,
             releaseStub(pad.routine, room.requestAddress(), systemCall, place_.region, place_.size));
-        return errand.isRoomClean && errand.request.stage == MemoryRequest::Done && errand.request.protectResult == 0;
+        if (!errand.isRoomClean) {
+            return Handover::Kept;
+        }
+        return errand.request.stage == MemoryRequest::Done && errand.request.protectResult == 0 ? Handover::Done : Handover::Parked;
     }
 
   private:
@@ -228,7 +232,7 @@ Handover waitUntilGone(const Game &game, const OldMenu &menu) {
 bool isLeftOver(const Game &game, const MenuRecord &menu, const MenuPlace &place) {
     return menu.isOf(game) && !menu.isIn(game) &&
            game.process.read<uint32_t>(place.shared + offsetof(SharedBlock, magic)) == SharedBlock::expectedMagic &&
-           game.process.read<uint64_t>(place.leave + offsetof(LeaveBox, region)) == place.region;
+           game.process.read<uint64_t>(place.leave + offsetof(LeaveBox, region)) == place.region && hasLeft(game.process, place);
 }
 
 bool hasLeft(const Process &process, const MenuPlace &menu) {
@@ -287,12 +291,14 @@ Handover takeOut(const Game &game, const MenuPlace &last, LoaderLock &lock) {
     const std::optional<uint32_t> left = menu.pointersLeft();
     const bool isEmpty = menu.isEmpty();
     if (left != 0U || !isEmpty || !menu.isUnused()) {
-        log("handover: the memory cannot be given back: pointers left ", left.value_or(0), ", empty ", isEmpty ? "yes" : "NO");
-        return game.process.isGone() ? Handover::GameGone : Handover::Kept;
+        /* With the memory gone, a single use of it would end the game. With the memory there, it does nothing. */
+        log("handover: the memory stays, as something may still lead there: pointers left ", left.value_or(0), ", empty ", isEmpty ? "yes" : "NO");
+        return game.process.isGone() ? Handover::GameGone : Handover::Parked;
     }
     log("handover: about to give back ", Hex{last.size}, " bytes at ", Hex{last.region});
-    if (!menu.release(room, systemCall)) {
-        return game.process.isGone() ? Handover::GameGone : Handover::Kept;
+    if (const Handover result = menu.release(room, systemCall); result != Handover::Done) {
+        log("handover: the memory was not given back");
+        return game.process.isGone() ? Handover::GameGone : result;
     }
     removeMenuRecord(files::folder);
     log("handover: the game is as it was before the menu");

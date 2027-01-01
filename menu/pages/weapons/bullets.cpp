@@ -350,7 +350,11 @@ void frame() {
     }
 }
 
-constexpr Events events = {.playEnded = [] { dot.hide(); }};
+/* The clock of the game may be earlier in another save. Then new hits would look older than the last one here. */
+constexpr Events events = {.playEnded = [] {
+    dot.hide();
+    hitHistory.forget();
+}};
 
 constexpr Setting settings[] = {
     {"one_shot_kill", oneShotKill, false},

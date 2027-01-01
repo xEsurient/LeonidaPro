@@ -755,6 +755,52 @@ TEST(picturesOfTheDesign) {
     open("low-opacity", withDesign(on + "background_opacity=10\n"), {"Settings"});
 }
 
+TEST(picturesOfTheWheel) {
+    if (!std::getenv("MENU_PICTURES")) {
+        return;
+    }
+    const test::RealTexts texts(true);
+    const std::string rows = "player_god=1\nquick_wheel_rows=player/god_mode|weapons/endless_ammo|teleport/to_the_waypoint|world/weather|"
+                             "vehicles/turn_it_upright|player/never_wanted|player/invisible|world/slow_motion\n";
+    const auto settle = [] {
+        for (int32_t i = 0; i < 20; i++) {
+            test::frame(0);
+        }
+    };
+    for (const char *const theme : {"0", "1", "6"}) {
+        const std::string settings = rows + "accent=" + theme + "\n";
+        for (const bool isOn : {true, false}) {
+            test::start(settings.c_str());
+            settle();
+            showSwitched("God mode", isOn, icons::heart);
+            test::game.clock += 600'000;
+            test::frames(8);
+            draw(std::string("card-") + (isOn ? "on-" : "off-") + theme);
+        }
+    }
+    test::start(rows.c_str());
+    settle();
+    showSwitched("Everything", false, icons::cross);
+    test::game.clock += 600'000;
+    test::frames(8);
+    draw("card-everything");
+    test::openMenu();
+    go({"Settings", "Quick wheel"});
+    test::frames(3);
+    frameWithNatives();
+    draw("page-wheel");
+    CHECK(test::choose("Choose what is on it"));
+    test::frames(3);
+    frameWithNatives();
+    draw("page-choose");
+    test::press(buttons::circle);
+    CHECK(test::choose("Arrange the wheel"));
+    test::frame(0, {.x = 127, .y = 0});
+    test::frame(buttons::cross, {.x = 127, .y = 0});
+    test::frames(2);
+    draw("wheel-up");
+}
+
 /* The narrow panel of the categories shows the whole name of each banner, in both designs, unless the player made the header
  * higher than that allows. The picture always covers it. */
 TEST(theCategoriesShowTheWholeName) {

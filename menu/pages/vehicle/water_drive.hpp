@@ -24,4 +24,7 @@ inline constexpr auto belowNeeds =
                menu::addresses::entityWater, menu::values::vehicleStopped, menu::natives::pedMaxBreath,
                menu::natives::pedSeat>;
 
+/* Whether the player is down there in a vehicle. See player.cpp, which has the one switch for the breath. */
+bool needsAir();
+
 } // namespace waterDrive

@@ -204,6 +204,7 @@ class MenuObjects {
     /* Builds the objects, unless they are there. The game may still be setting up its HUD, in which case building
      * works a moment later. */
     bool prepare();
+    [[nodiscard]] const gfx::Object &behindMenu() const { return behindMenu_; }
 
     /* The objects are gone with their movie, so they are forgotten rather than released. */
     void forget() { __builtin_memset(static_cast<void *>(this), 0, sizeof *this); }
@@ -250,6 +251,7 @@ class MenuObjects {
     void updateCard(const Panel &panel, const View &view) const;
 
     gfx::Object root_;
+    gfx::Object behindMenu_;
     gfx::Object menu_;
     gfx::Shape shadowShape_;
     gfx::MaskedLayer blurLayer_; /* the blurred scene, cut to the panel */
@@ -308,6 +310,7 @@ bool MenuObjects::prepare() {
 void MenuObjects::leave() {
     if (ready_) {
         root_.removeChild(menu_);
+        root_.removeChild(behindMenu_);
         for (const gfx::Text &line : overlay_) {
             root_.removeChild(line);
         }
@@ -351,13 +354,18 @@ void MenuObjects::release() {
     blurLayer_.releaseLayer();
     shadowShape_.releaseShape();
     menu_.release();
+    behindMenu_.release();
     root_.release();
 }
 
-/* What is added first is behind the rest, so the overlay is below the menu. */
+/* What is added first is behind the rest: what a feature draws, then the overlay, then the menu. */
 bool MenuObjects::build() {
     if (!root_.openRoot() || !menu_.create("flash.display.Sprite") || !textShadow_.create()) {
         log("[ol] gfx root failed");
+        return false;
+    }
+    if (!behindMenu_.create("flash.display.Sprite") || !root_.addChild(behindMenu_)) {
+        log("[ol] gfx layer behind the menu failed");
         return false;
     }
     for (gfx::Text &line : overlay_) {
@@ -1053,6 +1061,14 @@ void renderMenu(const void *holder) {
     if (view.hasPicture) {
         restorePreview(view.picture);
     }
+}
+
+bool gfx::addBehindMenu(const Object &child) {
+    return objects.behindMenu().addChild(child);
+}
+
+void gfx::removeBehindMenu(const Object &child) {
+    objects.behindMenu().removeChild(child);
 }
 
 } // namespace ol

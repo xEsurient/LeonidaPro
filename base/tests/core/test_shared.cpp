@@ -3,6 +3,9 @@
 #include "core/shared.hpp"
 
 #include <memory>
+#include <string>
+#include <thread>
+#include <vector>
 
 using namespace ol;
 
@@ -29,6 +32,29 @@ TEST(keepsTheLastLogLines) {
     }
     CHECK_EQUAL(uint32_t{block->logTail}, 2 + SharedBlock::logLineCount);
     CHECK_EQUAL(block->logLines[0], "next");
+}
+
+TEST(keepsEveryLineOfSeveralThreads) {
+    constexpr int32_t threadCount = 4;
+    constexpr int32_t linesOfEach = SharedBlock::logLineCount / threadCount;
+    for (int32_t round = 0; round < 50; round++) {
+        const auto block = makeBlock();
+        std::vector<std::thread> writers;
+        for (int32_t i = 0; i < threadCount; i++) {
+            writers.emplace_back([&block] {
+                for (int32_t line = 0; line < linesOfEach; line++) {
+                    block->log("line");
+                }
+            });
+        }
+        for (std::thread &writer : writers) {
+            writer.join();
+        }
+        CHECK_EQUAL(uint32_t{block->logTail}, static_cast<uint32_t>(threadCount * linesOfEach));
+        for (int32_t i = 0; i < threadCount * linesOfEach; i++) {
+            CHECK_EQUAL(block->logLines[i], "line");
+        }
+    }
 }
 
 TEST(handsOverSettings) {

@@ -11,6 +11,7 @@
 #include "vehicle/driving_extras.hpp"
 #include "vehicle/handling.hpp"
 #include "vehicle/looks.hpp"
+#include "vehicle/manual_gears.hpp"
 #include "vehicle/owned_page.hpp"
 #include "vehicle/parked_doors.hpp"
 #include "vehicle/plate.hpp"
@@ -649,6 +650,18 @@ constexpr Item drivingItems[] = {
         .about("Yours goes through them as if they were not there.")
         .needs(needs<nearbyNeeds, menu::natives::entityPassThrough, menu::natives::entityPassThroughNone>),
     Action("Stop at once", withVehicle<stopNow>).about("Your vehicle stands still, however fast it was.").needs(needs<Entity::velocityNeeds>),
+    Section("Gears"),
+    Toggle("Manual gears", manualGears::isOn)
+        .icon(icons::carGear)
+        .foundBy("transmission shift")
+        .about("Tap D-pad Right for a higher gear and Left for a lower one, or R1 and L1. Hold them for what they do in the game. L2 still goes backwards.")
+        .needs(needs<manualGears::needed>),
+    Choice("Shift with", manualGears::shiftButtons, manualGears::shiftButtonNames)
+        .about("With L1 and R1, what they do in the game starts a third of a second later, when you hold them.")
+        .needs(needs<manualGears::needed>),
+    Toggle("First gear when you stop", manualGears::startsInFirst)
+        .about("When off, you stay in the gear that you stopped in.")
+        .needs(needs<manualGears::needed>),
     Section("Trailer"),
     Action("Attach the nearest trailer", attachTrailer)
         .icon(icons::truck)
@@ -662,7 +675,7 @@ constexpr Item drivingItems[] = {
         .icon(icons::raceFlag)
         .about("All but Simple show the engine, the gear and the nitro where the vehicle has them. Simple is a line of text."),
     Choice("Speedometer position", speedometer.place, speedometerPlaces)
-        .about("Not for Simple. It moves aside for this menu. Keep the overlay in another corner."),
+        .about("Not for Simple. This menu is drawn over it. Keep the overlay in another corner."),
     Choice("Speedometer size", speedometer.size, speedometerSizes).about("Not for Simple."),
     Choice("Speedometer colours", speedometer.colours, speedometerColours).about("Not for Simple."),
 };
@@ -727,7 +740,7 @@ constexpr Item items[] = {
     Submenu("Drive to the waypoint", autoDrivePage).icon(icons::pin).about("The game drives for you, or a driver takes you there."),
     Submenu("Driving", drivingPage)
         .icon(icons::raceFlag)
-        .about("Boost, a stronger engine, jumps, driving through others, trailers and the speed."),
+        .about("Boost, a stronger engine, jumps, driving through others, manual gears, trailers and the speed."),
     Submenu("Flying car, water and stunts", drivingExtrasPage)
         .icon(icons::carSport)
         .about("Also nitro, a speed limiter, no dents, and turning upright by itself."),

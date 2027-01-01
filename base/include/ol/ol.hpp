@@ -45,6 +45,7 @@
 #include "ol/ray.hpp"
 #include "ol/scheduler.hpp"
 #include "ol/script.hpp"
+#include "ol/script_object.hpp"
 #include "ol/settings.hpp"
 #include "ol/shortcuts.hpp"
 #include "ol/text.hpp"

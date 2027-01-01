@@ -5,6 +5,7 @@
 #include "core/nav.hpp"
 #include "core/play.hpp"
 #include "ol/angle.hpp"
+#include "ol/game.hpp"
 #include "ol/gfx.hpp"
 #include "ol/log.hpp"
 #include "ol/theme.hpp"
@@ -46,13 +47,13 @@ class Slice {
         return {.x = middleX + (sin(angle_) * scaled(textRadius)), .y = middleY - (cos(angle_) * scaled(textRadius))};
     }
 
-    [[nodiscard]] gfx::RingPart part(float inner) const {
+    [[nodiscard]] gfx::RingPart part(float inner, float outer = outerRadius) const {
         constexpr float gap = 9.0F;
         return {
             .x = middleX,
             .y = middleY,
             .inner = scaled(inner),
-            .outer = scaled(outerRadius),
+            .outer = scaled(outer),
             .from = angle_ - half_,
             .to = angle_ + half_,
             .gap = isRing_ ? 0.0F : scaled(gap),
@@ -194,7 +195,7 @@ class WheelObjects {
     }
 
     void update();
-    void showChanged(const Item &item);
+    void showChanged(const Change &change);
 
   private:
     bool build() {
@@ -249,7 +250,9 @@ void WheelObjects::drawSlice(const Slice &slice, const Item &item, bool isChosen
     constexpr double chosen = 0.88;
     constexpr float edge = 14.0F;
     const Theme &theme = config.theme;
-    const gfx::RingPart part = slice.part(innerRadius);
+    constexpr float lift = 46.0F; /* of the one that the player holds */
+    const bool isUp = isChosen && wheelView.isPickedUp.load();
+    const gfx::RingPart part = slice.part(innerRadius, isUp ? outerRadius + lift : outerRadius);
     sheet_.drawRingPart(part, colorOf(theme, ColoredPart::Background), usual);
     if (isChosen) {
         gradient_.setColors(
@@ -352,41 +355,123 @@ void WheelObjects::update() {
     const bool hasSecond = second.length() > 0;
     placeLines(title_, middleX, middleY - scaled(26.0F), scaled(490.0F), {&title, 1});
     placeLines(note_, middleX, middleY + scaled(hasSecond ? 62.0F : 40.0F), scaled(480.0F), {below, hasSecond ? 2 : 1});
+    wheel_.set("alpha", 1.0);
     wheel_.setVisible(true);
 }
 
-/* Under the middle, where it does not hide what the player looks at. */
-void WheelObjects::showChanged(const Item &item) {
-    constexpr float y = 1560.0F;
-    constexpr float halfHeight = 44.0F;
-    constexpr float padding = 40.0F;
-    constexpr double alpha = 0.86;
-    const Theme &theme = config.theme;
-    char text[144];
-    TextWriter out(text);
-    out.append(item.label(), ": ");
-    if (item.kind() == ItemKind::Toggle) {
-        out.append(item.toggle() ? "On" : "Off");
-    } else {
-        writeItemValue(item, out);
+/* How much of it is there, from 0 to 1: it comes fast and goes slowly. */
+float presenceOf(const Change &change) {
+    constexpr float toCome = 130'000.0F; /* microseconds */
+    constexpr float toGo = 280'000.0F;
+    const uint64_t age = clockMicroseconds() - change.at;
+    if (age >= changeDuration) {
+        return 0.0F;
     }
-    TextSpan line = {
-        .text = text,
+    const float come = static_cast<float>(age) / toCome;
+    const float go = static_cast<float>(changeDuration - age) / toGo;
+    return clamp(come < go ? come : go, 0.0F, 1.0F);
+}
+
+/* Under the middle, where it does not hide what the player looks at: a badge with the icon, the name, what it is now, and a
+ * switch. On has the colors of the theme, and off is grey with everything quieter. */
+void WheelObjects::showChanged(const Change &change) {
+    constexpr float y = 1560.0F;
+    constexpr float height = 136.0F;
+    constexpr float radius = 40.0F;
+    constexpr float side = 34.0F; /* free at both ends */
+    constexpr float badge = 88.0F;
+    constexpr float between = 28.0F;
+    constexpr float switchWidth = 92.0F;
+    constexpr float switchHeight = 50.0F;
+    constexpr float mostText = 900.0F;
+    constexpr float rise = 26.0F; /* it comes from a little below */
+    constexpr double panelAlpha = 0.90;
+    constexpr uint32_t offBadge = 0x3A3A3E;
+    constexpr uint32_t offSwitch = 0x4A4A50;
+    constexpr uint32_t offKnob = 0x9A9AA0;
+    const Theme &theme = config.theme;
+    const bool isSwitch = change.state != Change::State::Other;
+    const bool isOff = change.state == Change::State::Off;
+    const bool hasIcon = theme.showsIcons && change.icon != 0;
+    const float presence = presenceOf(change);
+    const float middle = y + (scaled(rise) * (1.0F - presence));
+
+    TextSpan name = {
+        .text = change.name,
         .size = sized(46.0F),
-        .color = colorOf(theme, ColoredPart::TitleText),
+        .color = isOff ? 0xD8D8DAU : colorOf(theme, ColoredPart::TitleText),
         .font = static_cast<TextFont>(theme.titleFont),
     };
-    placeLines(title_, middleX, y, scaled(900.0F), {&line, 1});
-    const float width = title_.textWidth() + scaled(2.0F * padding);
-    const float height = scaled(2.0F * halfHeight);
-    const Box box = {.x = middleX - (width * 0.5F), .y = y - (height * 0.5F), .width = width, .height = height};
+    TextSpan now = {
+        .text = isSwitch ? (isOff ? "Off" : "On") : change.value,
+        .size = sized(34.0F),
+        .color = isOff ? quietColor : colorOf(theme, ColoredPart::ValueText),
+        .font = static_cast<TextFont>(theme.rowFont),
+    };
+    /* Both are measured in the middle of the screen first, and then go to their place. */
+    placeLines(title_, middleX, middle - scaled(23.0F), scaled(mostText * 0.5F), {&name, 1});
+    placeLines(note_, middleX, middle + scaled(29.0F), scaled(mostText * 0.5F), {&now, 1});
+    const float titleWidth = title_.textWidth();
+    const float noteWidth = note_.textWidth();
+    const float textWidth = titleWidth > noteWidth ? titleWidth : noteWidth;
+    const float before = scaled(side + (hasIcon ? badge + between : 6.0F));
+    const float after = scaled(side + (isSwitch ? switchWidth + between : 6.0F));
+    const float width = before + textWidth + after;
+    const float left = middleX - (width * 0.5F);
+    const auto placeText = [&](const gfx::Text &text, float itsWidth) {
+        text.set("x", left + before + (itsWidth * 0.5F) - scaled(mostText * 0.5F));
+    };
+    placeText(title_, titleWidth);
+    placeText(note_, noteWidth);
+
+    const auto round = [&](float x, float across, float down) {
+        return Box{.x = x, .y = middle - scaled(down * 0.5F), .width = scaled(across), .height = scaled(down)};
+    };
+    gradient_.setColors(
+        {
+            .left = colorOf(theme, ColoredPart::SelectionLeft),
+            .right = colorOf(theme, ColoredPart::SelectionRight),
+        },
+        1.0);
     sheet_.clear();
-    sheet_.drawRound(box, height * 0.5F, colorOf(theme, ColoredPart::Background), alpha);
-    note_.setVisible(false);
-    for (const SliceObjects &slice : slices_) {
-        slice.hide();
+    const Box panel = {.x = left, .y = middle - scaled(height * 0.5F), .width = width, .height = scaled(height)};
+    sheet_.drawRound(panel, scaled(radius), colorOf(theme, ColoredPart::Background), panelAlpha);
+    const auto drawLit = [&](const Box &box, float corner, uint32_t offColor) {
+        if (isOff) {
+            sheet_.drawRound(box, corner, offColor);
+        } else {
+            gradient_.place(box);
+            sheet_.drawRound(box, corner, gradient_);
+        }
+    };
+    if (hasIcon) {
+        constexpr float iconSide = 58.0F;
+        const float x = left + scaled(side);
+        const gfx::Image &icon = slices_[0].icon;
+        drawLit(round(x, badge, badge), scaled(badge * 0.5F), offBadge);
+        slices_[0].icon.show(iconUrl(change.icon).text(), change.icon);
+        slices_[0].icon.poll();
+        icon.place(round(x + scaled((badge - iconSide) * 0.5F), iconSide, iconSide));
+        iconTint_.moveTo(icon.object());
+        iconTint_.set(isOff ? quietColor : white);
+    } else {
+        slices_[0].icon.hide();
     }
-    wheel_.setVisible(true);
+    if (isSwitch) {
+        constexpr float gap = 7.0F;
+        constexpr float knob = switchHeight - (2.0F * gap);
+        const float x = left + width - scaled(side + switchWidth);
+        drawLit(round(x, switchWidth, switchHeight), scaled(switchHeight * 0.5F), offSwitch);
+        const float from = x + scaled(isOff ? gap : switchWidth - gap - knob);
+        sheet_.drawEllipse(round(from, knob, knob), isOff ? offKnob : white);
+    }
+    note_.setVisible(true);
+    slices_[0].text.setVisible(false);
+    for (int32_t i = 1; i < mostSlices; i++) {
+        slices_[i].hide();
+    }
+    wheel_.set("alpha", static_cast<double>(presence));
+    wheel_.setVisible(presence > 0.0F);
 }
 
 /* Render-thread state. */
@@ -397,7 +482,7 @@ WheelObjects objects;
 constinit WheelView wheelView = {};
 
 void renderWheel() {
-    const Item *const changed = wheelView.changed.load();
+    const Change *const changed = wheelView.changed.load();
     if (isGamePaused() || (wheelView.mode.load() == WheelMode::Closed && !changed) || !objects.prepare()) {
         objects.hide();
     } else if (wheelView.mode.load() != WheelMode::Closed) {

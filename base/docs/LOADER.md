@@ -39,7 +39,7 @@ and through the system. Each part is compared before it is written, and read bac
 
 | Step | File | |
 |---|---|---|
-| Wait for the game | `wait.cpp` | Up to two minutes for it to start, then a minute for its modules to load. A lock file stops a second loader while the first is at work. |
+| Wait for the game | `wait.cpp` | Up to five minutes for it to start, then a minute for its modules to load. A game that closes before story mode may be started again; the chosen resolution is then not set a second time. A lock file stops a second loader while the first is at work. |
 | Pick the offsets | `game.cpp`, `builds.cpp` | By the addresses of functions in the game's data, see [OFFSETS.md](OFFSETS.md). The version in the game's `param.json` only says which one is tried first. |
 | Check them | `game.cpp`, `slots.cpp`, `verify.cpp` | At least nine of ten natives have their uid at their address, and the controller slot is filled. Where the code cannot be read: three known slots hold their routine or one from outside the game, and natives without an address stay grey. Only reads. |
 | Wait for story mode | `wait.cpp`, `story.cpp` | The player exists, the HUD is loaded and frames advance. Loading earlier can leave a black screen. |
@@ -66,10 +66,14 @@ writes into that file where its menu is: its memory, its parts, and the three sl
 6. looks through the data of the game for anything that still leads to the menu.
 7. lets the game's own thread give the memory back, with a small routine like the one that asks for it.
 
-After that the game is as it was before the first menu, and the new one goes in the usual way. The game does not have the memory for two.
+After that the game is as it was before the first menu, and the new one goes in the usual way. 
+When something may still lead to the old menu after 5 or 6, or the system does not take the memory back in 7, that memory stays until the game
+ends. This harms nothing: the slots do not lead there any more, and whatever still does finds a menu that does nothing, where a freed page
+would end the game. The new menu then goes beside it (`Handover::Parked`, `isBesideAnother` in `map.cpp`), at the next free place like
+`oddRegion`, and only in memory of the loader, as the game may not have enough of its own for two. A loader that is sent later does the same.
+When a slot or the room of the routines cannot be put back, no other menu goes in, and the game has to be restarted.
 
-When 5 to 7 do not go as they should, the memory stays and no new menu goes in. The game goes on without one, and has to be restarted for
-the next; a loader that is sent before says so and stops. Menus up to 1.48.0 cannot leave; for them the loader only says so. The first line of a `LeaveBox` and the record in the
+Menus up to 1.48.0 cannot leave; for them the loader only says so. The first line of a `LeaveBox` and the record in the
 lock file are used between versions, so their layout must not change. A new layout needs another `expectedMagic`.
 
 A feature that gives the game a pointer to the menu's memory must do it with `memory::write`, so that the core knows of it, and one that
@@ -105,7 +109,7 @@ The lines `left ...` say what `sceKernelAvailableFlexibleMemorySize` and `sceKer
 ## Notifications
 
 The loader has no window, so it uses notifications of the console, from `notify` in `log.cpp`. The first one shows that it is
-running: *Waiting 2 minutes for the game to start*, or *Game found* when the game is there. After that it only
+running: *Waiting 5 minutes for the game to start*, or *Game found* when the game is there. After that it only
 speaks up when it stops, with the reason. In story mode the menu itself shows which buttons open it.
 
 ## Newer versions

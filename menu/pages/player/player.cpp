@@ -7,6 +7,7 @@
 #include "player/moves.hpp"
 #include "player/moving.hpp"
 #include "player/powers.hpp"
+#include "vehicle/water_drive.hpp"
 
 using namespace ol;
 using namespace moving;
@@ -246,7 +247,7 @@ void frame() {
     isBraced = isBraced && pacedFrames() - bracedAt < bracedFrames;
     isSteady = staysUpright || isBraced;
     upright.update(player);
-    hasAir = endlessBreath || sinks;
+    hasAir = endlessBreath || sinks || waterDrive::needsAir();
     breath.update(player);
     DrunkWalk::update(player);
     updateIgnored(player);

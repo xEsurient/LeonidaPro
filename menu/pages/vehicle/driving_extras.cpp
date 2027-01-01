@@ -3,6 +3,7 @@
 #include "camera/camera.hpp"
 #include "common/common.hpp"
 #include "vehicle/car_flight.hpp"
+#include "vehicle/manual_gears.hpp"
 #include "vehicle/nitro.hpp"
 #include "vehicle/stunts.hpp"
 #include "vehicle/vehicle.hpp"
@@ -96,6 +97,7 @@ void frame() {
     noDents.update(driven && !isMissions(driven) ? driven : Vehicle());
     waterDrive::dive(moved && !isBoat(moved) ? moved : Vehicle());
     move(moved);
+    manualGears::update(moved && !carFlight::isFlying() ? moved : Vehicle());
 }
 
 /* What goes on now. The rest is put back in the next frame, when the vehicle is still there. */
@@ -106,6 +108,7 @@ void forgetMoves() {
 
 void stop() {
     forgetMoves();
+    manualGears::letGo();
     nitro::putBack();
     waterDrive::putBack();
     noDents.update({});
@@ -114,6 +117,9 @@ void stop() {
 /* --- The page ---------------------------------------------------------------------------------- */
 
 constexpr Setting settings[] = {
+    {"manual_gears", manualGears::isOn, false},
+    {"manual_gears_buttons", manualGears::shiftButtons, manualGears::shiftButtonNames, 0},
+    {"manual_gears_first", manualGears::startsInFirst, true},
     {"nitro_full", nitro::isAlwaysFull, false},
     {"nitro_for_all", nitro::isForAll, false},
     {"speed_limiter", isLimited, false},
@@ -185,7 +191,10 @@ constexpr Item items[] = {
                      menu::natives::vehicleSolidParts, menu::natives::vehicleSoft, menu::natives::pedSeat>),
 };
 
-constexpr Events events = {.playEnded = forgetMoves};
+constexpr Events events = {.playEnded = [] {
+    forgetMoves();
+    manualGears::forget();
+}};
 
 } // namespace
 

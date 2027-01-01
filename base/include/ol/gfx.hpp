@@ -316,4 +316,8 @@ class ButtonIcon {
     State state_ = State::New;
 };
 
+/* For what a feature draws on the screen: the open menu is in front of it. Only from a feature's `render` and `leaveHud`. */
+[[nodiscard]] bool addBehindMenu(const Object &child);
+void removeBehindMenu(const Object &child);
+
 } // namespace ol::gfx

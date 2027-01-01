@@ -78,3 +78,21 @@ TEST(aCatalogPrefersTheGamesNames) {
     CHECK_EQUAL(page.items[1].label(), "Bateau (old)");
     CHECK_EQUAL(page.items[2].label(), "Raft");
 }
+
+TEST(aFullCatalogShowsTheGamesNameOnEveryRow) {
+    static CatalogEntry shops[Catalog::mostEntries];
+    for (CatalogEntry &shop : shops) {
+        shop.name = "Shop";
+    }
+    static constexpr CatalogGroup group = {.name = "Shops", .entries = shops};
+    constexpr Catalog all = {
+        .groups = {&group, 1},
+        .choose = choose,
+        .gameNameOf = [](const CatalogEntry & /*entry*/) { return "Magasin de la vieille ville, au bord de la mer, ouvert le dimanche"; },
+    };
+    Page page = {.title = "Shops"};
+    all.openGroup(page, 0);
+    const std::string first = page.items[0].label();
+    CHECK(first.starts_with("Magasin de la vieille ville"));
+    CHECK_EQUAL(std::string(page.items[Catalog::mostEntries - 1].label()), first);
+}

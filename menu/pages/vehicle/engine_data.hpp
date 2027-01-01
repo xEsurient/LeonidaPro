@@ -39,15 +39,20 @@ struct GearboxData {
     float ratio; /* below 0 for backwards */
     uint8_t unknown4[0x3c];
     int32_t gear;
-    uint8_t unknown5[0xc];
+    uint8_t unknown5[4];
+    int32_t wanted; /* the gear that it changes to. The game keeps it between `highest` and `lowest`. */
+    uint8_t unknown6[4];
     int32_t gears; /* with those for backwards */
-    uint8_t unknown6[0x10];
+    int32_t highest;
+    int32_t lowest;
+    uint8_t unknown7[8];
     int32_t firstForwards;
 };
 
 static_assert(offsetof(GearboxData, vehicle) == 0x10 && offsetof(GearboxData, handling) == 0x18 &&
                   offsetof(GearboxData, clutch) == 0x68 && offsetof(GearboxData, ratio) == 0x94 &&
-                  offsetof(GearboxData, gear) == 0xd4 && offsetof(GearboxData, gears) == 0xe4 &&
+                  offsetof(GearboxData, gear) == 0xd4 && offsetof(GearboxData, wanted) == 0xdc && offsetof(GearboxData, gears) == 0xe4 &&
+                  offsetof(GearboxData, highest) == 0xe8 && offsetof(GearboxData, lowest) == 0xec &&
                   offsetof(GearboxData, firstForwards) == 0xf8,
               "it must match the game");
 
@@ -65,6 +70,24 @@ static_assert(offsetof(GearsHandling, isElectric) == 0xb5 && offsetof(GearsHandl
 
 /* Where the engines are for a vehicle, or 0. */
 uintptr_t enginesOf(const ol::Vehicle &vehicle);
+
+/* A gearbox that looks as it should. */
+struct Gearbox {
+    uintptr_t place = 0; /* or 0 for a vehicle without one, such as a boat */
+    uintptr_t handling = 0;
+    bool isElectric = false;
+    GearboxData data = {};
+
+    [[nodiscard]] int32_t forwards() const { return data.gears - data.firstForwards; }
+
+    /* How many times faster the engine turns in the one gear than in the other, or 0. */
+    [[nodiscard]] float between(int32_t gear, int32_t other) const;
+};
+
+Gearbox gearboxOf(const ol::Vehicle &vehicle);
+
+/* The revs as a part of the most, or below 0 when they are not known. */
+float revsOf(const ol::Vehicle &vehicle);
 
 /* What the dashboard of a vehicle shows. */
 struct Dashboard {

@@ -9,6 +9,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace ol::test {
@@ -67,6 +68,14 @@ class FakeArmoury {
         connect();
     }
 
+    /* A special one of a weapon, by the number that FakeVariants has it under. */
+    void sellSpecial(uint32_t variant, Weapon weapon, uint32_t look) {
+        addItem(look).place = {WeaponSlot{0x10}, 0};
+        addItem(static_cast<uint32_t>(weapon)).isHolder = true;
+        specials[variant] = {weapon, look};
+        connect();
+    }
+
     /* All of them. */
     void lose() {
         guns.clear();
@@ -100,6 +109,10 @@ class FakeArmoury {
     std::map<Weapon, Look> stock;
     std::map<uint32_t, int32_t> ammo; /* by kind, which is the id of the weapon and 1 */
     std::vector<Weapon> refused;
+    std::map<uint32_t, std::pair<Weapon, uint32_t>> specials;
+    std::vector<Weapon> sharing; /* these share places */
+    int32_t places = 2;
+    bool isSpecialSoldOut = false;
     int32_t given = 0;
     int32_t stored = 0;
     int32_t removed = 0;
@@ -288,8 +301,15 @@ class FakeArmoury {
     }
 
     static void addWeapon(uint32_t *request, void * /*contents*/, const void *what, const void * /*options*/) {
-        const auto weapon = static_cast<Weapon>(numberAt(what, 0x64));
-        const bool isRefused = std::ranges::find(current->refused, weapon) != current->refused.end();
+        const auto special = current->specials.find(numberAt(what, 0x60));
+        const bool isSpecial = special != current->specials.end();
+        const auto weapon = isSpecial ? special->second.first : static_cast<Weapon>(numberAt(what, 0x64));
+        const auto shares = [](Weapon one) { return std::ranges::find(current->sharing, one) != current->sharing.end(); };
+        const bool isFull = shares(weapon) && std::ranges::count_if(current->guns, [&](const Gun &gun) {
+                                                  return gun.carrier == me && shares(gun.weapon);
+                                              }) >= current->places;
+        const bool isRefused = isFull || (isSpecial && current->isSpecialSoldOut) ||
+                               std::ranges::find(current->refused, weapon) != current->refused.end();
         const auto kind = current->stock.find(weapon);
         if (isRefused || kind == current->stock.end()) {
             return;
@@ -297,7 +317,8 @@ class FakeArmoury {
         *request = 1;
         current->given++;
         current->ammo[static_cast<uint32_t>(weapon) + 1] += static_cast<int32_t>(numberAt(what, 0x74));
-        current->guns.push_back({.weapon = weapon, .looks = {kind->second}});
+        const Look ofSpecial = {.id = isSpecial ? special->second.second : 0, .isUsed = true, .parts = {}};
+        current->guns.push_back({.weapon = weapon, .looks = {isSpecial ? ofSpecial : kind->second}});
         current->connect();
     }
 

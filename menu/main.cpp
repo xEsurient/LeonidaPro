@@ -22,6 +22,7 @@
 #include "radio/radio_options.hpp"
 #include "radio/radio_page.hpp"
 #include "settings/settings.hpp"
+#include "settings/wheel_offer.hpp"
 #include "teleport/collectibles.hpp"
 #include "teleport/teleport.hpp"
 #include "teleport/unlock.hpp"
@@ -29,6 +30,7 @@
 #include "vehicle/garage.hpp"
 #include "vehicle/handling.hpp"
 #include "vehicle/fetch.hpp"
+#include "vehicle/own_for_good.hpp"
 #include "vehicle/owned_page.hpp"
 #include "vehicle/parked_doors.hpp"
 #include "vehicle/plate.hpp"
@@ -44,6 +46,7 @@
 #include "weapons/row_weapon.hpp"
 #include "weapons/weapons.hpp"
 #include "world/density.hpp"
+#include "world/effects.hpp"
 #include "world/secrets.hpp"
 #include "world/snow.hpp"
 #include "world/wind.hpp"
@@ -77,7 +80,7 @@ constexpr Item items[] = {
     Submenu("Items", itemsPage).icon(icons::backpack).about("Get anything for the backpack, or put it on the ground."),
     Submenu("Clothes and looks", clothesPage).icon(icons::hanger).about("Clothes, hair, tattoos, saved outfits, and the shape of the body."),
     Submenu("People", peoplePage).icon(icons::people).about("Bodyguards, and any person or animal of the game."),
-    Submenu("World", worldPage).icon(icons::umbrella).about("Weather, snow, time, slow motion, traffic, locked doors, safe codes and the whole map."),
+    Submenu("World", worldPage).icon(icons::umbrella).about("Weather, snow, fireworks and other effects, time, slow motion, traffic, locked doors, safe codes and the whole map."),
     Submenu("Chaos", chaosPage).icon(icons::bomb).about("Zombies, explosions, lightning, riots and more. It waits while you are on a mission."),
     Submenu("Camera", cameraMenuPage).icon(icons::cctv).about("Field of view, first person, free camera, from above and around you."),
     Submenu("Display", miscPage)
@@ -93,7 +96,7 @@ constexpr Item items[] = {
     Action("Turn everything off",
            [] {
                turnFeaturesOff();
-               showHelp("Everything is off.");
+               showSwitched("Everything", false, icons::cross);
            })
         .icon(icons::cross)
         .about("All that changes the game. How the menu and the picture look stays."),
@@ -120,10 +123,11 @@ const Feature *const features[] = {
     &quickAccessFeature, &hotkeysFeature, &pinsFeature,
     &powersFeature, &ufoFeature, &fitnessFeature, &itemsFeature,  &ground::feature, &dropFeature, &rangesFeature, &secretsFeature,
     &unlockFeature, &garageFeature, &radioFeature, &aimbotFeature, &bulletsFeature, /* after the aimbot, which says whom a silent shot hits */
+    &wheelOffer::feature, /* before the moves, which it asks for slow motion */
     &movesFeature, /* after the bullets, which may want slow motion in this frame */
-    &recoilFeature, &snowFeature,
+    &recoilFeature, &snowFeature, &effectsFeature,
     &cameraFeature, &playerCameraFeature, &crashCameraFeature, &shakeFeature, &frameRateFeature,
-    &resolutionFeature, &densityFeature, &huntingFeature, &autoDriveFeature, &drivingExtrasFeature, &parkedDoorsFeature, &ownedFeature, &fetchFeature, &bodyShapeFeature, &streetClothesFeature, &frameLogFeature, &missionsFeature,
+    &resolutionFeature, &densityFeature, &huntingFeature, &autoDriveFeature, &drivingExtrasFeature, &parkedDoorsFeature, &ownedFeature, &ownForGoodFeature, &fetchFeature, &bodyShapeFeature, &streetClothesFeature, &frameLogFeature, &missionsFeature,
     &cleanPictureFeature, &pictureFeature, &coloursFeature, &hudFeature, &minimapShapeFeature, &areaNamesFeature, &screenEffectsFeature,
     &handlingFeature, &stanceFeature, &plateFeature, &speedometerFeature, &aboutFeature,
     &outfitsFeature, &loadoutsFeature, &windFeature, &showing::feature, &rowWeaponFeature, &itemModelFeature, &wardrobeFeature,

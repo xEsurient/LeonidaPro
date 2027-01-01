@@ -269,7 +269,7 @@ TEST(moreCarsThanFitDoNotHurt) {
     }
     openPage();
     test::frames(20);
-    CHECK_EQUAL(ownedPage.items.size(), 1 + 16 + 1 + owned::Car::most);
+    CHECK_EQUAL(ownedPage.items.size(), 1 + 16 + 1 + owned::Car::most + 3);
 }
 
 TEST(onlyMarksOfTheirCarsCount) {
@@ -303,7 +303,7 @@ TEST(theScriptsTellWhichCarIsWhich) {
     CHECK(test::shows("A car of theirs, 700 m"));
     CHECK(test::shows("In their garage"));
     CHECK(test::shows("Neither there nor named on the map"));
-    CHECK_EQUAL(ownedPage.items.size(), 7);
+    CHECK_EQUAL(ownedPage.items.size(), 7 + 3);
 }
 
 /* As for Jason's Elegy in 1.53.0 test 4: the place that a script keeps of a car in use is an older one, or its user is
@@ -330,8 +330,40 @@ TEST(theScriptsOfTheMarksTellWhichCarIsWhich) {
         CHECK(test::shows(labelOf("Thrax", " (Lucia)", 2000).c_str()));
         CHECK(test::shows(labelOf("'90 Elegy", isListed ? " (Jason)" : "", 700).c_str()));
         CHECK(!test::shows("Neither there nor named on the map"));
-        CHECK_EQUAL(ownedPage.items.size(), 5);
+        CHECK_EQUAL(ownedPage.items.size(), 5 + 3);
     }
+}
+
+/* As on a console with 1.54.0 test 3, where the Elegy was there six times. */
+TEST(aCarHasOneRowOnly) {
+    const auto rowsOfIt = [&] {
+        int32_t count = 0;
+        for (const Item &row : ownedPage.items) {
+            count += std::strstr(row.label(), granger().englishName) != nullptr ? 1 : 0;
+        }
+        return count;
+    };
+    begin();
+    addCar(12, owned::jason, 0, granger().textKey);
+    for (uint32_t i = 0; i < 6; i++) { /* a car park: all of them are near to where the scripts have the car */
+        putMark(2 + i, north(700.0F + (static_cast<float>(i) * 3.0F)));
+    }
+    putUsed(0x5000, owned::jason, 12, north(706.2F));
+    openPage();
+    test::frames(searchFrames);
+    CHECK_EQUAL(rowsOfIt(), 1);
+    CHECK(test::shows(labelOf(granger().englishName, " (Jason)", 706).c_str()));
+    CHECK(test::shows("A car of theirs, 700 m"));
+
+    putMark(3, north(706.0F)); /* a second mark for the same place */
+    test::frames(searchFrames);
+    CHECK_EQUAL(rowsOfIt(), 1);
+    CHECK(!test::shows("A car of theirs, 706 m"));
+
+    putInWorld(3, north(712.0F)); /* what is really there counts more */
+    test::frames(searchFrames);
+    CHECK_EQUAL(rowsOfIt(), 1);
+    CHECK(test::shows(labelOf(granger().englishName, " (Jason)", 712).c_str()));
 }
 
 TEST(aModelThatWasSeenIsRemembered) {

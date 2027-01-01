@@ -370,10 +370,11 @@ const char *textOf(Handover result) {
     case Handover::GameGone:
         return "The game closed. Send the menu again.";
     case Handover::Kept:
+    case Handover::Parked:
     case Handover::Done:
         break;
     }
-    return "The old menu left, but its memory is still in use. Restart the game.";
+    return "The old menu left, but the game still uses it. Restart the game.";
 }
 
 /* Looks once whether there is a newer version, and tells the player and the menu. */
@@ -608,30 +609,40 @@ void serve(const Game &game, uint64_t shared, const std::optional<MenuPlace> &pl
     store.finish();
 }
 
-/* Takes the menu of another version out of the game, if it is there. Returns whether this one can go in now. */
-bool makeRoom(const Game &game, const std::optional<MenuRecord> &own, LoaderLock &lock) {
+enum class Way : uint8_t {
+    Blocked, /* this menu cannot go in now */
+    Free,
+    Beside, /* it can, next to the memory of an earlier one */
+};
+
+/* Takes the menu of another version out of the game, if it is there. */
+Way makeRoom(const Game &game, const std::optional<MenuRecord> &own, LoaderLock &lock) {
     constexpr std::chrono::seconds patience{3};
     const std::optional<MenuPlace> place = readMenuPlace(files::folder);
     if (own && place) {
         log(version::menuName, " ", own->version.data(), " is in the game at ", Hex{place->region}, ", to be replaced");
         const Handover result = takeOut(game, *place, lock);
-        if (result != Handover::Done) {
-            log("the menu was not replaced, result ", static_cast<int32_t>(result));
-            notify(textOf(result));
+        if (result == Handover::Done) {
+            return Way::Free;
         }
-        return result == Handover::Done;
-    }
-    const std::optional<MenuRecord> last = readMenuRecord(files::folder);
-    if (last && place && isLeftOver(game, *last, *place)) { /* the game does not have the memory for two */
-        log("the memory of an earlier menu is still in the game at ", Hex{place->region}, "; exiting");
-        notify(textOf(Handover::Kept));
-        return false;
+        if (result == Handover::Parked) {
+            log("the memory of the earlier menu stays, and this one goes beside it");
+            return Way::Beside;
+        }
+        log("the menu was not replaced, result ", static_cast<int32_t>(result));
+        notify(textOf(result));
+        return Way::Blocked;
     }
     if (!lock.waitUntilAlone(patience)) {
         tellBusy();
-        return false;
+        return Way::Blocked;
     }
-    return true;
+    const std::optional<MenuRecord> last = readMenuRecord(files::folder);
+    if (last && place && isLeftOver(game, *last, *place)) {
+        log("the memory of an earlier menu is still in the game at ", Hex{place->region}, ", and this one goes beside it");
+        return Way::Beside;
+    }
+    return Way::Free;
 }
 
 /* Whether this menu can go in the place of the one that is in the game. The same one has nothing new. */
@@ -654,30 +665,36 @@ int main() {
         return 0;
     }
 
-    std::optional<Game> game = waitForGame();
-    if (!game) {
-        return 0;
-    }
-    const std::optional<MenuRecord> own = findOwnMenu(*game);
-    if ((own && !canReplace(*own)) || (!own && hasMenu(*game))) {
-        tellMenu(own);
-        if (own && own->isOwn(*game) && lock.waitUntilAlone({})) { /* its loader was closed, and without one nothing is saved */
-            log("going on for the loader that put it there");
-            serve(*game, own->shared, readMenuPlace(files::folder), nullptr, false, std::nullopt, false);
+    std::optional<Game> game;
+    std::optional<MenuRecord> own;
+    StoryWait story = StoryWait::GameClosed;
+    for (bool hasClosed = false; story == StoryWait::GameClosed; hasClosed = true) { /* it may start again */
+        game = waitForGame(hasClosed);
+        if (!game) {
+            return 0;
         }
-        return 0;
+        own = findOwnMenu(*game);
+        if ((own && !canReplace(*own)) || (!own && hasMenu(*game))) {
+            tellMenu(own);
+            if (own && own->isOwn(*game) && lock.waitUntilAlone({})) { /* its loader was closed, and without one nothing is saved */
+                log("going on for the loader that put it there");
+                serve(*game, own->shared, readMenuPlace(files::folder), nullptr, false, std::nullopt, false);
+            }
+            return 0;
+        }
+        story = waitForStoryMode(*game);
     }
-    if (!waitForStoryMode(*game)) {
-        log("wait: never reached story mode; nothing was written");
+    if (story == StoryWait::TimedOut) {
         notify("Story mode did not start. Send the menu again.");
         return 0;
     }
 
     settleNatives(*game);
-    if (!makeRoom(*game, own, lock)) {
+    const Way way = makeRoom(*game, own, lock);
+    if (way == Way::Blocked) {
         return 1;
     }
-    LoadedMenu menu = loadMenu(*game);
+    LoadedMenu menu = loadMenu(*game, way == Way::Beside);
     if (menu.result != LoadResult::Loaded) {
         notify(textOf(menu.result));
         return 1;

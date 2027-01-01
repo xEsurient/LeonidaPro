@@ -224,7 +224,7 @@ int main() {
         log("check: the game's code cannot be read, so this goes by its data");
         const bool isListRight = checkRoutines(seen);
         notify("Checking the game's data. Go to story mode if you are not there.");
-        const bool isInStory = waitForStoryMode(seen);
+        const bool isInStory = waitForStoryMode(seen) == StoryWait::Ready;
         log("check: DONE BY DATA, list ", isListRight ? "right" : "WRONG", ", story mode ", isInStory ? "found" : "NOT FOUND");
         notify(isListRight && isInStory ? "Data check passed. Nothing was changed." : "Data check failed. Nothing was changed.");
         return 0;
@@ -240,7 +240,7 @@ int main() {
     log("check 4/5: the code with the natives");
     settleNatives(*game);
     log("check 5/5: story mode");
-    if (!waitForStoryMode(*game)) {
+    if (waitForStoryMode(*game) != StoryWait::Ready) {
         log("check: FAILED, no story mode");
         notify("Check failed: story mode was not found.");
         return 1;

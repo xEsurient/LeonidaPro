@@ -76,6 +76,9 @@ class ScriptSearch {
     /* The car that the scripts have at this place, or 0. */
     [[nodiscard]] uint32_t carAt(const ol::Vec3 &position) const;
 
+    /* How far the closest place of this car is from there, squared, or a very large number when none is known. */
+    [[nodiscard]] float distanceSquared(uint32_t id, const ol::Vec3 &position) const;
+
     /* What delivers cars, or 0. Checked again with each call, as a load moves it. */
     [[nodiscard]] uintptr_t delivery() const;
 

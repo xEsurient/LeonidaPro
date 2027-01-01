@@ -39,6 +39,23 @@ MachineCode memoryStub(uint64_t previous, uint64_t request, uint64_t systemCall,
  * small numbers side by side do, so nobody could tell whether something still leads to the menu. */
 inline constexpr uint64_t oddRegion = 0x5a9b5f4000;
 
+/* The next such place where a process has nothing yet. The memory of an earlier menu may still be at the first ones. */
+template <typename Mappings> constexpr uint64_t freeOddRegion(const Mappings &mappings, uint64_t size) {
+    constexpr uint64_t step = 0x1000000; /* no menu takes more */
+    uint64_t place = oddRegion;
+    for (bool isFree = false; !isFree;) {
+        isFree = true;
+        for (const auto &mapping : mappings) {
+            if (mapping.start < place + size && mapping.end > place) {
+                place += step;
+                isFree = false;
+                break;
+            }
+        }
+    }
+    return place;
+}
+
 /* The same for giving memory back. What the system says is in `protectResult`. */
 MachineCode releaseStub(uint64_t previous, uint64_t request, uint64_t systemCall, uint64_t region, uint64_t size);
 

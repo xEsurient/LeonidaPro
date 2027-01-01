@@ -19,7 +19,8 @@ enum class Handover : uint8_t {
     NoAnswer,   /* the old menu could not leave now, and goes on */
     Slow,       /* it is leaving, but not done. Another try can go on from there */
     LoaderStays, /* it left, but its loader did not end */
-    Kept,       /* it left and does nothing, but its memory stays until the game ends */
+    Parked,     /* it left and does nothing, but its memory stays until the game ends. A new menu can go beside it, see loadMenu */
+    Kept,       /* it left, but the game is not as it was before. No other menu may go in */
     GameGone,
 };
 
@@ -29,7 +30,7 @@ Handover takeOut(const Game &game, const MenuPlace &menu, LoaderLock &lock);
 /* What the core saved last, if it is whole. */
 std::optional<std::string> readSettings(const Process &process, const MenuPlace &menu);
 
-/* Whether that menu is out of the game, but its memory is not. */
+/* Whether that menu left the game and nothing uses it any more, but its memory is still there. */
 bool isLeftOver(const Game &game, const MenuRecord &menu, const MenuPlace &place);
 
 /* Whether the core has left the game. */

@@ -38,7 +38,7 @@ constexpr Item items[] = {
     Submenu("Hotkeys", hotkeysPage)
         .icon(icons::joystick)
         .about("Rows that you use with R3 and R1 held and one more button. Triangle on a row gives it one."),
-    Submenu("Quick wheel", quickWheelPage).icon(icons::joystick).about("Triangle on a row puts it on the wheel."),
+    Submenu("Quick wheel", quickWheelPage).icon(icons::joystick).about("Choose what is on it, arrange it, and slow motion while it is open."),
     Section("Buttons that open the menu"),
     Choice("Open menu: left button", config.openLeft, openLeftNames).icon(icons::joystick),
     Choice("Open menu: right button", config.openRight, openRightNames).icon(icons::joystick),

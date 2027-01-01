@@ -22,6 +22,24 @@ const Feature *const features[] = {&quickWheelFeature};
 The page picks the button that opens it together with R3, which skips what opens the menu. A button that a feature took
 with `hideWhileHeld(buttons::r3, ...)` goes to that feature: the page then tells the player to choose another one.
 
+## Filling it
+
+Triangle on a row puts it on the wheel. A menu can also offer rows to tick on one page, whole wheels that are ready to
+use, and rows of its own for the page. Do it in the `init` of a feature, with lists that stay:
+
+```cpp
+constexpr const char *const forPlayer[] = {"player/god_mode", "player/never_wanted"};
+constexpr WheelGroup groups[] = {{.name = "Player", .paths = forPlayer}};
+constexpr WheelSet sets[] = {{.name = "Calm", .about = "God mode and never wanted", .paths = forPlayer}};
+
+void init() {
+    offerForWheel({.groups = groups, .sets = sets, .more = {}});
+}
+```
+
+Rows that the menu or the version of the game does not have are left out. A ready wheel asks before it takes the place of
+another one.
+
 ## Arranging it
 
 "Arrange the wheel" on that page, and adding a row, show the ring in place of the menu:
@@ -29,11 +47,12 @@ with `hideWhileHeld(buttons::r3, ...)` goes to that feature: the page then tells
 | Button | What it does |
 |---|---|
 | Right stick, D-pad Up / Down | choose a row |
-| D-pad Left / Right | moves it |
+| Cross | picks it up: point where it goes, and Cross puts it down |
+| D-pad Left / Right | moves it by one place |
 | Square | takes it off |
-| Cross | done |
+| Circle | done |
 
-When all eight places are taken, the player first chooses the row that the new one replaces.
+A new row is picked up already. When all eight places are taken, the player first chooses the row that it replaces.
 
 ## What a row does there
 
@@ -52,3 +71,8 @@ A row that the menu no longer has gets no slice. It can still be taken off while
 
 `isQuickWheelOpen()` tells whether it is. The game goes on, but it does not get the right stick, Circle, and the buttons
 that opened the wheel. `padInput()` does not have them either, so no feature reacts to them.
+
+## What changed
+
+After a row was used there or with a hotkey, a card below the middle of the screen tells for a moment what it is now, with
+a switch for what can be on or off. `showSwitched("Everything", false, icons::cross)` shows the same card.

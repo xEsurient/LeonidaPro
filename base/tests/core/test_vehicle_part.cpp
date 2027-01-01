@@ -184,6 +184,9 @@ TEST(findsThePartsThatFitAVehicle) {
     wear({&game.assets[5]}); /* something from another model */
     CHECK(idsOf(car.fittingParts(room)) == std::vector<uint32_t>({Stock, Sport, Race, Wing, Foreign}));
     CHECK_EQUAL(car.fittingParts({room, 3}).size(), 3);
+
+    wear({&game.assets[2]}); /* the order does not depend on it */
+    CHECK_EQUAL(car.fittingParts(room)[0].id, Stock);
 }
 
 TEST(findsThePartsOfALook) {

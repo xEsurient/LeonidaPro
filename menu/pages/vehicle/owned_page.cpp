@@ -3,6 +3,7 @@
 #include "common/common.hpp"
 #include "teleport/place_search.hpp"
 #include "teleport/travel.hpp"
+#include "vehicle/own_for_good.hpp"
 #include "vehicle/fetch.hpp"
 #include "vehicle/vehicle.hpp"
 
@@ -200,7 +201,7 @@ struct MarkedCar {
 };
 
 constexpr int32_t mostMarked = 16;
-constexpr int32_t mostRows = 6 + mostMarked + Car::most;
+constexpr int32_t mostRows = 9 + mostMarked + Car::most;
 
 FixedList<MarkedCar, mostMarked> marked;
 owned::Cars cars; /* all of them */
@@ -335,12 +336,40 @@ const Car *onlyCarOf(const VehicleInfo &info) {
     return nullptr;
 }
 
+/* The one with this car, or nullptr. */
+MarkedCar *markOf(const Car &car) {
+    for (MarkedCar &one : marked) {
+        if (one.car.id == car.id) {
+            return &one;
+        }
+    }
+    return nullptr;
+}
+
+bool isOnMap(const Car &car) {
+    return markOf(car) != nullptr;
+}
+
+/* Then a mark without a name is not one of these, whatever was seen there. */
+bool areAllOnMap(const VehicleInfo &info) {
+    // NOLINTNEXTLINE(readability-use-anyofallof): there is no standard library here
+    for (const Car &car : cars) {
+        if (car.nameKey == info.textKey && !isOnMap(car)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void writeLabel(MarkedCar &one) {
     TextWriter label(one.label);
     if (one.car.id != 0) {
         writeName(label, one.car);
     } else {
-        const VehicleInfo *const info = seenModel(one);
+        const VehicleInfo *info = seenModel(one);
+        if (info != nullptr && isOneOfTheirs(info) && areAllOnMap(*info)) {
+            info = nullptr;
+        }
         label.append(info ? ol::nameOf(*info) : "A car of theirs");
     }
     label.append(", ", static_cast<int32_t>(Player::current().position().distance(one.mark.position)), " m");
@@ -348,14 +377,44 @@ void writeLabel(MarkedCar &one) {
 
 /* --- The page ------------------------------------------------------------------------------------- */
 
-bool isOnMap(const Car &car) {
-    // NOLINTNEXTLINE(readability-use-anyofallof): there is no standard library here
-    for (const MarkedCar &one : marked) {
-        if (one.car.id == car.id) {
-            return true;
+/* From the mark to the car in the world, squared, or a very large number when it is not in the world. */
+float distanceToReal(const MarkedCar &one) {
+    const Vehicle vehicle = inWorld(one);
+    return vehicle ? vehicle.position().distanceSquared(one.mark.position) : 1e12F;
+}
+
+/* Whether the first is more likely to be where the car is than the second, which has the same name. */
+bool isBetter(const MarkedCar &first, const MarkedCar &second) {
+    const float firstReal = distanceToReal(first);
+    const float secondReal = distanceToReal(second);
+    if (firstReal != secondReal) {
+        return firstReal < secondReal;
+    }
+    return search.distanceSquared(first.car.id, first.mark.position) < search.distanceSquared(second.car.id, second.mark.position);
+}
+
+/* A car is in one place only, but several marks can be close to what the scripts say, such as in a shared car park, and
+ * one that it has left keeps its name. The best one keeps it; a second mark at the very same place is no other car. */
+void nameEachOnce() {
+    constexpr float same = 1.0F; /* metres */
+    for (int32_t i = 0; i < marked.size(); i++) {
+        for (int32_t k = i + 1; k < marked.size();) {
+            const uint32_t first = marked[i].car.id;
+            const uint32_t second = marked[k].car.id;
+            const bool isSamePlace = marked[k].mark.position.distanceSquared(marked[i].mark.position) < same * same;
+            if (isSamePlace && (first == second || first == 0 || second == 0)) {
+                if (first == 0) {
+                    marked[i].car = marked[k].car;
+                }
+                marked.remove(k);
+                continue;
+            }
+            if (first != 0 && first == second) {
+                marked[isBetter(marked[k], marked[i]) ? i : k].car = Car();
+            }
+            k++;
         }
     }
-    return false;
 }
 
 /* The scripts did not say which car it is, but its model can tell. */
@@ -363,8 +422,15 @@ void nameSeenOnes() {
     for (MarkedCar &one : marked) {
         const VehicleInfo *const info = one.car.id == 0 ? seenModel(one) : nullptr;
         const Car *const car = info ? onlyCarOf(*info) : nullptr;
-        if (car != nullptr && !isOnMap(*car)) {
+        if (car == nullptr) {
+            continue;
+        }
+        MarkedCar *const other = markOf(*car);
+        if (other == nullptr) {
             one.car = *car;
+        } else if (distanceToReal(one) < distanceToReal(*other)) { /* it is here, not there */
+            one.car = *car;
+            other->car = Car();
         }
     }
 }
@@ -392,6 +458,7 @@ void readAll() {
         one.car = known ? *known : Car();
         marked.add(one);
     }
+    nameEachOnce();
     nameSeenOnes();
 }
 
@@ -462,6 +529,9 @@ void fillRows() {
     if (!search.isRunning()) { /* before that, one of them may still turn out to be on the map */
         addThose("Neither there nor named on the map", false, nullptr);
     }
+    for (const Item &row : ownForGoodRows) {
+        rows.add(row);
+    }
     ownedPage.items = rows;
 }
 
@@ -489,7 +559,31 @@ bool isShown() {
     return selected != nullptr && selected >= rows.begin() && selected < rows.end();
 }
 
-/* For the log, once the last search is over: what the scripts said about where the cars are. */
+/* For the log, once the last search is over: what the game's list and the map have. */
+void reportAll() {
+    char text[192];
+    for (const Car &car : cars) {
+        TextWriter out(text);
+        out.append("owned: car ").append(Hex{car.id}).append(", name ").append(Hex{car.nameKey}).append(" ");
+        writeName(out, car);
+        out.append(car.isInGarage ? ", in the garage" : ", outside", isOnMap(car) ? ", on the map" : "");
+        log(text);
+    }
+    for (const MarkedCar &one : marked) {
+        TextWriter(text)
+            .append("owned: mark ")
+            .append(Hex{one.mark.number})
+            .append(" at ")
+            .appendFixed(one.mark.position.x, 1)
+            .append(", ")
+            .appendFixed(one.mark.position.y, 1)
+            .append(", car ")
+            .append(Hex{one.car.id})
+            .append(", row ", one.label);
+        log(text);
+    }
+}
+
 void reportNameless() {
     for (const MarkedCar &one : marked) {
         if (one.car.id == 0) {
@@ -521,6 +615,7 @@ void refresh() {
     if (searchesLeft == 0 && !search.isRunning()) {
         searchesLeft = -1;
         reportNameless();
+        reportAll();
     }
 }
 
@@ -539,12 +634,23 @@ void forget() {
     moving = {};
 }
 
+/* One of the last rows, which are about no car of the list. */
+bool isForGood(const Item &row) {
+    // NOLINTNEXTLINE(readability-use-anyofallof): there is no standard library here
+    for (const Item &one : ownForGoodRows) {
+        if (one.label() == row.label()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 Texture pictureOf(const Item &row) {
     const VehicleInfo *info = nullptr;
     if (row.kind() == ItemKind::Choice) {
         const auto &one = row.context<MarkedCar>();
         info = owned::infoOf(one.car.id != 0 ? one.car : Car{.nameKey = owned::seenAt(one.mark.number)});
-    } else if (row.kind() == ItemKind::Action) {
+    } else if (row.kind() == ItemKind::Action && !isForGood(row)) {
         info = owned::infoOf(row.context<Car>());
     }
     return info ? info->picture : Texture{};
