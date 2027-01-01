@@ -230,6 +230,89 @@ TEST(theHandbrakeDoesNotStopAShift) {
     CHECK_EQUAL(box().gear, 2);
 }
 
+namespace {
+
+constexpr uint32_t shoulders = buttons::l1 | buttons::r1;
+
+/* What the game does not see of them after some frames with these buttons. */
+uint32_t hiddenAfter(int32_t frames, uint32_t held) {
+    uint32_t hidden = 0;
+    for (int32_t i = 0; i < frames; i++) {
+        hidden = drive(held);
+    }
+    return hidden & shoulders;
+}
+
+} // namespace
+
+TEST(aHeldButtonStaysWithTheGameWhileTheOtherOneShifts) {
+    for (const bool isUp : {true, false}) {
+        begin("manual_gears_buttons=1\n");
+        engine.revs = 100.0F;
+        tap(buttons::r1);
+        CHECK_EQUAL(box().gear, 2);
+        const uint32_t held = isUp ? buttons::l1 : buttons::r1;
+        const uint32_t tapped = shoulders & ~held;
+        CHECK_EQUAL(hiddenAfter(20, held), 0U);
+        for (int32_t i = 0; i < 3; i++) {
+            CHECK_EQUAL(hiddenAfter(1, shoulders), tapped); /* from its first frame on */
+        }
+        CHECK_EQUAL(hiddenAfter(1, held), 0U);
+        CHECK_EQUAL(hiddenAfter(1, held), 0U);
+        CHECK_EQUAL(box().gear, isUp ? 3 : 1);
+        drive();
+        drive();
+        CHECK_EQUAL(box().gear, isUp ? 3 : 1);
+    }
+}
+
+/* The other one is tapped before the first one counts as held. */
+TEST(aButtonHeldForAMomentStillReachesTheGame) {
+    begin("manual_gears_buttons=1\n");
+    CHECK_EQUAL(hiddenAfter(3, buttons::l1), buttons::l1);
+    CHECK_EQUAL(hiddenAfter(2, shoulders), shoulders);
+    hiddenAfter(2, buttons::l1);
+    CHECK_EQUAL(box().gear, 2);
+    CHECK_EQUAL(hiddenAfter(10, buttons::l1), 0U);
+    drive();
+    drive();
+    CHECK_EQUAL(box().gear, 2);
+}
+
+TEST(aPressThatIsNoShiftGoesBackToTheGame) {
+    for (const uint32_t other : {buttons::l3, buttons::padUp, buttons::padLeft}) {
+        begin("manual_gears_buttons=1\n");
+        CHECK_EQUAL(hiddenAfter(2, buttons::l1), buttons::l1);
+        CHECK_EQUAL(hiddenAfter(3, buttons::l1 | other), 0U);
+        CHECK_EQUAL(hiddenAfter(3, buttons::l1), 0U); /* and stays there */
+        drive();
+        drive();
+        CHECK_EQUAL(box().gear, 1);
+        CHECK_EQUAL(hiddenAfter(3, buttons::l1 | other), 0U); /* both in one frame */
+        drive();
+        CHECK_EQUAL(hiddenAfter(3, shoulders), 0U);
+    }
+}
+
+TEST(gettingOutGivesAHeldButtonBack) {
+    begin("manual_gears_buttons=1\n");
+    CHECK_EQUAL(hiddenAfter(2, buttons::l1), buttons::l1);
+    FakeTraffic::rides[FakeTraffic::player] = {};
+    CHECK_EQUAL(hiddenAfter(3, buttons::l1), 0U);
+}
+
+/* The game must not see a press that was for the menu. */
+TEST(aPressThatTheMenuUsedStaysHidden) {
+    begin("manual_gears_buttons=1\n");
+    test::press(test::openCombo);
+    CHECK(isMenuOpen());
+    drive(buttons::l1);
+    drive(buttons::l1 | test::openCombo);
+    CHECK(!isMenuOpen());
+    const uint32_t before = hiddenAfter(1, buttons::l1);
+    CHECK_EQUAL(hiddenAfter(20, buttons::l1), before);
+}
+
 /* What the game keeps about somebody who holds their phone. */
 bool isPhoneOpen;
 uintptr_t taskLists[0x670 / sizeof(uintptr_t)];
@@ -259,6 +342,21 @@ TEST(thePhoneKeepsItsButtons) {
     drive();
     drive();
     CHECK_EQUAL(box().gear, 2);
+}
+
+TEST(aHeldButtonGoesToThePhoneWhenItOpens) {
+    begin("manual_gears_buttons=1\n");
+    addPhone();
+    isPhoneOpen = false;
+    drive();
+    CHECK_EQUAL(hiddenAfter(2, buttons::l1), buttons::l1);
+    isPhoneOpen = true;
+    CHECK_EQUAL(hiddenAfter(3, buttons::l1), 0U);
+    drive();
+    isPhoneOpen = false;
+    drive();
+    drive();
+    CHECK_EQUAL(box().gear, 1);
 }
 
 /* A press that began before the phone was there is no shift either. */

@@ -183,6 +183,7 @@ class Shape : public Object {
     /* For shapes of any form: begin one, add polygons, and end it. Those of one shape may not cover each other. The lines are
      * straight, and the last corner leads back to the first. */
     void beginPolygons(uint32_t color, double alpha = 1.0) const { graphics_.call("beginFill", color, alpha); }
+    void beginPolygons(const Gradient &gradient) const { beginGradient(gradient); }
     void addPolygon(List<const Point> corners) const;
     void endPolygons() const { graphics_.call("endFill"); }
 

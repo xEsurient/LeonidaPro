@@ -1,4 +1,5 @@
 #include "check.hpp"
+
 #include "fake_gfx.hpp"
 #include "fake_natives.hpp"
 #include "fake_pictures.hpp"
@@ -16,6 +17,7 @@
 #include "core/preview.hpp"
 #include "core/row_path.hpp"
 #include "core/view.hpp"
+#include "core/wheel_view.hpp"
 #include "ol/ol.hpp"
 
 #include <algorithm>
@@ -755,6 +757,19 @@ TEST(picturesOfTheDesign) {
     open("low-opacity", withDesign(on + "background_opacity=10\n"), {"Settings"});
 }
 
+TEST(theChosenNotificationIsShownAtOnce) {
+    test::start("");
+    test::openMenu();
+    go({"Settings"});
+    CHECK(!test::shows(">This is how it looks<"));
+    CHECK(test::select("Notification style"));
+    test::press(buttons::padRight);
+    test::game.clock += 500'000;
+    test::frames(2);
+    CHECK_EQUAL(config.theme.notice, static_cast<int32_t>(NoticeStyle::Pill));
+    CHECK(test::shows(">This is how it looks<"));
+}
+
 TEST(picturesOfTheWheel) {
     if (!std::getenv("MENU_PICTURES")) {
         return;
@@ -767,15 +782,28 @@ TEST(picturesOfTheWheel) {
             test::frame(0);
         }
     };
-    for (const char *const theme : {"0", "1", "6"}) {
-        const std::string settings = rows + "accent=" + theme + "\n";
-        for (const bool isOn : {true, false}) {
-            test::start(settings.c_str());
-            settle();
-            showSwitched("God mode", isOn, icons::heart);
-            test::game.clock += 600'000;
-            test::frames(8);
-            draw(std::string("card-") + (isOn ? "on-" : "off-") + theme);
+    static int32_t gear = 0;
+    static constexpr const char *const gearNames[] = {"L1 and R1", nullptr};
+    static constexpr Item plain = Choice("Shift with", gear, gearNames);
+    for (int32_t style = 1; noticeStyleNames[style]; style++) {
+        for (const std::string &theme : {std::string("0"), std::string("6"), std::string("1")}) {
+            for (const std::string &what : {std::string("on"), std::string("off"), std::string("bare"), std::string("value")}) {
+                test::start((rows + "accent=" + theme + "\nnotification_style=" + std::to_string(style) + "\n").c_str());
+                settle();
+                if (what == "value") {
+                    showChange(plain);
+                } else if (what == "bare") {
+                    showSwitched("First gear when you stop", true);
+                } else {
+                    showSwitched("God mode", what == "on", icons::heart);
+                }
+                test::game.clock += 600'000;
+                test::frames(8);
+                const std::string name = "card-" + std::to_string(style) + "-" + theme + "-" + what;
+                draw(name);
+                std::ofstream(std::string(std::getenv("MENU_PICTURES")) + "/" + name + ".colors")
+                    << colorOf(config.theme, ColoredPart::SelectionLeft) << ' ' << colorOf(config.theme, ColoredPart::SelectionRight);
+            }
         }
     }
     test::start(rows.c_str());

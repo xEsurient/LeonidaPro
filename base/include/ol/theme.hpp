@@ -42,6 +42,17 @@ enum class MenuDesign : int32_t {
     Precise, /* groups of rows on cards with thin lines, and what is on in the last line: see core/precise.hpp */
 };
 
+/* How it looks when a row was used with a hotkey or the quick wheel, in the order of noticeStyleNames. */
+enum class NoticeStyle : int32_t {
+    Default, /* the medallion in the precise design, and the pill in the present one */
+    Pill,
+    Card,
+    Medallion,
+    ColorBlock,
+    SmallMenu,
+    Countdown,
+};
+
 inline constexpr int32_t coloredPartCount = static_cast<int32_t>(ColoredPart::Icons) + 1;
 
 /* What a theme can choose beyond its five colors, for each design. Without it, the menu makes all of this from them. What the
@@ -128,6 +139,7 @@ struct Theme {
     bool showsPictures;     /* beside the menu */
     bool showsExplanations; /* of the selected row, under the menu */
     int32_t design;         /* index into menuDesignNames */
+    int32_t notice;         /* index into noticeStyleNames */
     Accent made;            /* the colors of the player's own theme while that is chosen, see made_theme.hpp */
 };
 
@@ -161,6 +173,7 @@ inline constexpr IntRange backgroundOpacity = {.min = 0, .max = 100, .step = 5, 
 /* For choice items. */
 extern const char *const menuStyleNames[];
 extern const char *const menuDesignNames[];
+extern const char *const noticeStyleNames[];
 extern const char *const anchorNames[];
 extern const char *const hintPlaceNames[];
 extern const char *const coloredPartNames[];

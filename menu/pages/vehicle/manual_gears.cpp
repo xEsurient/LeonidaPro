@@ -54,45 +54,73 @@ struct Pair {
 constexpr Pair pairs[] = {{buttons::padLeft, buttons::padRight}, {buttons::l1, buttons::r1}}; /* as in shiftButtonNames */
 static_assert(count(pairs) == count(shiftButtonNames) - 1);
 
-uint32_t armed; /* the button of a press that is still short, or 0 */
-uint32_t since;
+uint32_t armed;    /* presses that are still short */
+uint32_t since[2]; /* when each began: down, then up */
+uint32_t hiding;   /* what the game did not get to see since the last frame */
+uint32_t kept;     /* what the player still holds of it, which the game gets when it is no shift */
+
+/* In every frame. A press that the menu or the quick wheel used is never for the game. */
+void followPresses() {
+    const Pair &pair = pairs[shiftButtons];
+    const Input &pad = padInput();
+    if (isMenuOpen() || isQuickWheelOpen()) {
+        armed = hiding = kept = 0;
+        return;
+    }
+    const uint32_t pressed = pad.pressed & (pair.down | pair.up);
+    kept = ((kept & ~pressed) | (pressed & hiding)) & pad.held;
+}
+
+/* None of them shifts now, so the game gets what the player holds. */
+void giveBack() {
+    armed = hiding = 0;
+    returnButtons(kept);
+}
+
+void hide(uint32_t buttons) {
+    hiding = buttons;
+    kept |= hiding & padInput().held;
+    hideButtons(hiding);
+    returnButtons(kept & ~hiding);
+}
 
 /* 1 for up, -1 for down. Only a short press counts, when it ends: a longer one is for the game, and with R3 it opens the menu.
- * While the phone is open, all of them are for the phone. */
+ * Each button is on its own, as the other one may be held to drive. While the phone is open, all of them are for the phone. */
 int32_t readButtons() {
     constexpr uint32_t shortPress = 10; /* frames, a third of a second */
     constexpr uint32_t combinations = buttons::r3 | buttons::l3 | buttons::padUp | buttons::padDown | buttons::padLeft | buttons::padRight |
                                       buttons::touchpad; /* not L1 and R1, which are held to drive */
     const Pair &pair = pairs[shiftButtons];
     const uint32_t both = pair.down | pair.up;
-    const uint32_t others = combinations & ~both;
     const Input &pad = padInput();
-    if (isMenuOpen() || isQuickWheelOpen() || isUsingPhone(Player::current())) {
-        armed = 0;
+    if (isMenuOpen() || isQuickWheelOpen()) {
         return 0;
     }
-    const uint32_t pressed = pad.pressed & both;
-    if (pad.isHeld(others) || pressed == both) {
-        armed = 0;
+    if (pad.isHeld(combinations & ~both) || (pad.pressed & both) == both || isUsingPhone(Player::current())) {
+        giveBack();
         return 0;
     }
-    if (pressed != 0) {
-        armed = pressed;
-        since = pacedFrames();
+    int32_t way = 0;
+    for (int32_t i = 0; i < count(since); i++) {
+        const bool isUp = i == 1;
+        const uint32_t button = isUp ? pair.up : pair.down;
+        if (pad.isPressed(button)) {
+            armed |= button;
+            since[i] = pacedFrames();
+        }
+        const bool isShort = pacedFrames() - since[i] <= shortPress;
+        if ((armed & button) == 0 || ((pad.held & button) != 0 && isShort)) {
+            continue;
+        }
+        armed &= ~button;
+        const bool isLetGo = (pad.held & button) == 0 && ((pad.released | pad.pressed) & button) != 0;
+        if (isLetGo && isShort) {
+            way += isUp ? 1 : -1;
+        }
     }
-    const bool isShort = pacedFrames() - since <= shortPress;
-    if (!pad.isHeld(both) || (armed != 0 && isShort)) {
-        hideButtons(both); /* before one is pressed too, or the game sees its first frame */
-    } else if (armed != 0) {
-        returnButtons(armed);
-    }
-    if (armed == 0 || pad.isHeld(armed)) {
-        return 0;
-    }
-    const bool isLetGo = ((pad.released | pad.pressed) & armed) != 0;
-    const int32_t way = armed == pair.up ? 1 : -1;
-    armed = 0;
-    return isLetGo && isShort ? way : 0;
+    /* Also before one is pressed, or the game sees its first frame. */
+    hide(both & (armed | ~pad.held));
+    return way;
 }
 
 /* --- The gears --------------------------------------------------------------------------------- */
@@ -158,7 +186,7 @@ bool isStillThere() {
 
 void forget() {
     place = object = 0;
-    armed = 0;
+    armed = hiding = kept = 0;
 }
 
 void letGo() {
@@ -166,14 +194,16 @@ void letGo() {
     if (isStillThere() && limitsAt(place) == set) {
         write(own);
     }
-    forget();
+    place = object = 0;
 }
 
 void update(const Vehicle &vehicle) {
     constexpr float standing = 0.7F; /* metres per second */
     constexpr float slow = 3.0F;
     const Gearbox box = isOn && vehicle ? gearboxOf(vehicle) : Gearbox();
+    followPresses();
     if (isOn && vehicle && !box.place && vehicle.object() == object && isStillThere()) {
+        hide(hiding);
         return; /* the game is in the middle of changing it */
     }
     if (place && (box.place != place || vehicle.object() != object)) {
@@ -181,6 +211,7 @@ void update(const Vehicle &vehicle) {
     }
     if (!box.place || box.isElectric || (!place && !take(vehicle, box))) {
         letGo();
+        giveBack();
         return;
     }
     const int32_t first = box.data.firstForwards;

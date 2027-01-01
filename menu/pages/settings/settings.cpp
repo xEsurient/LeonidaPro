@@ -30,6 +30,9 @@ constexpr Item items[] = {
     Choice("Menu style", config.theme.style, menuStyleNames)
         .icon(icons::laptop)
         .about("Categories shows the main menu beside each page. L1 and R1 go to the next one."),
+    Choice("Notification style", config.theme.notice, noticeStyleNames)
+        .icon(icons::eye)
+        .about("What shows when you use a hotkey or the quick wheel. Default is the medallion with Precise, and the pill with Present."),
     Submenu("Layout", layoutPage).icon(icons::laptop).about("Size, place, buttons, and which parts of the menu show."),
     Submenu("My own files", ownFilesPage)
         .icon(icons::backpack)

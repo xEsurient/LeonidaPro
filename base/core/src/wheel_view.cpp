@@ -3,8 +3,10 @@
 #include "core/html.hpp"
 #include "core/images.hpp"
 #include "core/nav.hpp"
+#include "core/panel.hpp"
 #include "core/play.hpp"
 #include "ol/angle.hpp"
+#include "ol/color.hpp"
 #include "ol/game.hpp"
 #include "ol/gfx.hpp"
 #include "ol/log.hpp"
@@ -198,6 +200,18 @@ class WheelObjects {
     void showChanged(const Change &change);
 
   private:
+    void showCard(const Change &change, float middle);
+    void showPill(const Change &change, float middle);
+    void showMedallion(const Change &change, float middle);
+    void showColorBlock(const Change &change, float middle);
+    void showSmallMenu(const Change &change, float middle);
+    void showCountdown(const Change &change, float middle);
+    void showBadgeIcon(uint32_t texture, const Box &box, uint32_t color);
+    float placeNameAndState(const Change &change, float middle);
+    void moveNameAndState(float left);
+    void drawLit(const Box &box, float radius, bool isOff, uint32_t offColor);
+    void drawPart(const Box &whole, float radius, const Box &part, bool isLit, uint32_t color);
+    void drawSwitch(float x, float middle, bool isOff, uint32_t offSwitch, uint32_t offKnob);
     bool build() {
         if (!root_.openRoot() || !wheel_.create("flash.display.Sprite") || !root_.addChild(wheel_) ||
             !sheet_.create(wheel_) || !iconTint_.create(sheet_) || !gradient_.create() || !shadow_.create()) {
@@ -372,20 +386,367 @@ float presenceOf(const Change &change) {
     return clamp(come < go ? come : go, 0.0F, 1.0F);
 }
 
-/* Under the middle, where it does not hide what the player looks at: a badge with the icon, the name, what it is now, and a
- * switch. On has the colors of the theme, and off is grey with everything quieter. */
-void WheelObjects::showChanged(const Change &change) {
-    constexpr float y = 1560.0F;
+void WheelObjects::showBadgeIcon(uint32_t texture, const Box &box, uint32_t color) {
+    const gfx::Image &icon = slices_[0].icon;
+    slices_[0].icon.show(iconUrl(texture).text(), texture);
+    slices_[0].icon.poll();
+    icon.place(box);
+    iconTint_.moveTo(icon.object());
+    iconTint_.set(color);
+}
+
+/* --- What the styles share --- */
+
+constexpr float switchWidth = 92.0F;
+constexpr float mostText = 900.0F; /* in a line */
+
+/* The quiet colors are made from the background and the text color of the theme. */
+struct NoticeColors {
+    explicit NoticeColors(const Change &change)
+        : isSwitch(change.state != Change::State::Other), isOff(change.state == Change::State::Off),
+          hasIcon(config.theme.showsIcons && change.icon != 0), background(colorOf(config.theme, ColoredPart::Background)) {
+        const uint32_t rowText = colorOf(config.theme, ColoredPart::RowText);
+        const uint32_t chosen = config.theme.colors[static_cast<int32_t>(ColoredPart::Icons)];
+        quiet = mixed(background, rowText, 0.66F);
+        plate = mixed(background, rowText, 0.24F);
+        track = mixed(background, rowText, 0.14F);
+        name = isOff ? mixed(background, rowText, 0.82F) : rowText;
+        value = isOff ? quiet : colorOf(config.theme, ColoredPart::ValueText);
+        icon = isOff ? quiet : (chosen != noColor ? chosen : rowText);
+    }
+
+    [[nodiscard]] const char *state(const Change &change) const { return isSwitch ? (isOff ? "Off" : "On") : change.value; }
+
+    bool isSwitch;
+    bool isOff;
+    bool hasIcon;
+    uint32_t background;
+    uint32_t quiet;
+    uint32_t plate; /* behind an icon, or the switch */
+    uint32_t track;
+    uint32_t name;
+    uint32_t value;
+    uint32_t icon;
+};
+
+constexpr double noticeAlpha = 0.90; /* of what is behind the texts */
+
+/* A form without dents. */
+struct Outline {
+    gfx::Point points[40];
+    int32_t size = 0;
+
+    void add(const gfx::Point &point) {
+        if (size < count(points)) {
+            points[size++] = point;
+        }
+    }
+
+    /* What is left of it on one side of a line: `sign` is 1 for what is right of it or below it, and -1 for the rest. */
+    [[nodiscard]] Outline cut(bool isAcross, float limit, float sign) const {
+        Outline left;
+        for (int32_t i = 0; i < size; i++) {
+            const gfx::Point &from = points[i];
+            const gfx::Point &to = points[(i + 1) % size];
+            const float before = ((isAcross ? from.x : from.y) - limit) * sign;
+            const float after = ((isAcross ? to.x : to.y) - limit) * sign;
+            if (before >= 0.0F) {
+                left.add(from);
+            }
+            if ((before > 0.0F && after < 0.0F) || (before < 0.0F && after > 0.0F)) {
+                const float share = before / (before - after);
+                left.add({.x = from.x + ((to.x - from.x) * share), .y = from.y + ((to.y - from.y) * share)});
+            }
+        }
+        return left;
+    }
+};
+
+Outline roundOutline(const Box &box, float radius) {
+    constexpr int32_t lines = 7; /* of a corner, too short to be seen */
+    Outline outline;
+    for (int32_t corner = 0; corner < 4; corner++) { /* clockwise from the top right one */
+        for (int32_t i = 0; i <= lines; i++) {
+            const float angle = (static_cast<float>(corner) + (static_cast<float>(i) / lines)) * pi * 0.5F;
+            const float x = corner < 2 ? box.right() - radius : box.x + radius;
+            const float y = corner == 1 || corner == 2 ? box.bottom() - radius : box.y + radius;
+            outline.add({.x = x + (sin(angle) * radius), .y = y - (cos(angle) * radius)});
+        }
+    }
+    return outline;
+}
+
+/* With the colors of the theme, or in one color when it is off. */
+void WheelObjects::drawLit(const Box &box, float radius, bool isOff, uint32_t offColor) {
+    if (isOff) {
+        sheet_.drawRound(box, radius, offColor);
+    } else {
+        gradient_.place(box);
+        sheet_.drawRound(box, radius, gradient_);
+    }
+}
+
+/* Only what lies in `part` of a box with round corners. The gradient runs over the part when it is lit. */
+void WheelObjects::drawPart(const Box &whole, float radius, const Box &part, bool isLit, uint32_t color) {
+    const Outline outline = roundOutline(whole, radius)
+                                .cut(true, part.x, 1.0F)
+                                .cut(true, part.right(), -1.0F)
+                                .cut(false, part.y, 1.0F)
+                                .cut(false, part.bottom(), -1.0F);
+    if (outline.size < 3) {
+        return;
+    }
+    if (isLit) {
+        gradient_.place(part);
+        sheet_.beginPolygons(gradient_);
+    } else {
+        sheet_.beginPolygons(color);
+    }
+    sheet_.addPolygon({outline.points, outline.size});
+    sheet_.endPolygons();
+}
+
+void WheelObjects::drawSwitch(float x, float middle, bool isOff, uint32_t offSwitch, uint32_t offKnob) {
+    constexpr float height = 50.0F;
+    constexpr float gap = 7.0F;
+    constexpr float knob = height - (2.0F * gap);
+    const auto round = [&](float from, float across, float down) {
+        return Box{.x = from, .y = middle - scaled(down * 0.5F), .width = scaled(across), .height = scaled(down)};
+    };
+    drawLit(round(x, switchWidth, height), scaled(height * 0.5F), isOff, offSwitch);
+    sheet_.drawEllipse(round(x + scaled(isOff ? gap : switchWidth - gap - knob), knob, knob), isOff ? offKnob : white);
+}
+
+/* The name and below it what it is now. Measured in the middle of the screen; the answer is how wide they are. */
+float WheelObjects::placeNameAndState(const Change &change, float middle) {
+    const NoticeColors colors(change);
+    const auto font = static_cast<TextFont>(config.theme.rowFont);
+    TextSpan name = {.text = change.name, .size = sized(46.0F), .color = colors.name, .font = font};
+    TextSpan now = {.text = colors.state(change), .size = sized(34.0F), .color = colors.value, .font = font};
+    placeLines(title_, middleX, middle - scaled(23.0F), scaled(mostText * 0.5F), {&name, 1});
+    placeLines(note_, middleX, middle + scaled(29.0F), scaled(mostText * 0.5F), {&now, 1});
+    const float nameWidth = title_.textWidth();
+    const float nowWidth = note_.textWidth();
+    return nameWidth > nowWidth ? nameWidth : nowWidth;
+}
+
+/* Both begin at the same place. */
+void WheelObjects::moveNameAndState(float left) {
+    title_.set("x", left + (title_.textWidth() * 0.5F) - scaled(mostText * 0.5F));
+    note_.set("x", left + (note_.textWidth() * 0.5F) - scaled(mostText * 0.5F));
+}
+
+/* --- The styles --- */
+
+/* A large round icon in a ring, in front of the texts. Without an icon, the ring says what it is now. */
+void WheelObjects::showMedallion(const Change &change, float middle) {
+    constexpr float barHeight = 114.0F;
+    constexpr float edge = 11.0F;
+    constexpr float iconSide = 96.0F;
+    constexpr float between = 25.0F;
+    constexpr float side = 46.0F;
+    const NoticeColors colors(change);
+    const float ring = colors.hasIcon ? 154.0F : 132.0F;
+    const float textWidth = placeNameAndState(change, middle);
+    const float before = scaled(ring + between);
+    const float width = before + textWidth + scaled(side);
+    const float left = middleX - (width * 0.5F);
+    const float center = left + scaled(ring * 0.5F);
+    moveNameAndState(left + before);
+
+    const Box round = Box{.x = center, .y = middle}.grown(scaled(ring * 0.5F));
+    const float barLeft = center - scaled(30.0F); /* behind the ring */
+    sheet_.drawRound({.x = barLeft, .y = middle - scaled(barHeight * 0.5F), .width = left + width - barLeft, .height = scaled(barHeight)},
+                     scaled(barHeight * 0.5F), colors.background, noticeAlpha);
+    drawLit(round, scaled(ring * 0.5F), colors.isOff, colors.plate);
+    sheet_.drawEllipse(round.grown(-scaled(edge)), colors.background);
+    if (colors.hasIcon) {
+        showBadgeIcon(change.icon, Box{.x = center, .y = middle}.grown(scaled(iconSide * 0.5F)), colors.icon);
+    } else if (colors.isOff) {
+        sheet_.drawRound({.x = center - scaled(17.0F), .y = middle - scaled(3.5F), .width = scaled(34.0F), .height = scaled(7.0F)}, 0.0F,
+                         colors.quiet);
+    } else if (colors.isSwitch) {
+        sheet_.drawCheck(center, middle, scaled(50.0F), scaled(8.0F), colors.value);
+    } else {
+        sheet_.drawArrow(center + scaled(13.0F), middle, scaled(25.0F), scaled(40.0F), scaled(9.0F), colors.value, 1.0);
+    }
+}
+
+/* The icon on a block in the colors of the theme, or only a strip of them. */
+void WheelObjects::showColorBlock(const Change &change, float middle) {
+    constexpr float height = 132.0F;
+    constexpr float radius = 26.0F;
+    constexpr float iconSide = 84.0F;
+    constexpr float between = 30.0F;
+    constexpr float side = 40.0F;
+    const NoticeColors colors(change);
+    const float block = scaled(colors.hasIcon ? 126.0F : 24.0F);
+    const float textWidth = placeNameAndState(change, middle);
+    const float width = block + scaled(between) + textWidth + scaled(side);
+    const Box panel = {.x = middleX - (width * 0.5F), .y = middle - scaled(height * 0.5F), .width = width, .height = scaled(height)};
+    moveNameAndState(panel.x + block + scaled(between));
+    sheet_.drawRound(panel, scaled(radius), colors.background, noticeAlpha);
+    drawPart(panel, scaled(radius), {.x = panel.x, .y = panel.y, .width = block, .height = panel.height}, !colors.isOff, colors.plate);
+    if (colors.hasIcon) {
+        showBadgeIcon(change.icon, Box{.x = panel.x + (block * 0.5F), .y = middle}.grown(scaled(iconSide * 0.5F)), colors.icon);
+    }
+}
+
+/* Like a menu with one row: the title bar says what it is now. */
+void WheelObjects::showSmallMenu(const Change &change, float middle) {
+    constexpr float bar = 52.0F;
+    constexpr float row = 88.0F;
+    constexpr float radius = 26.0F;
+    constexpr float side = 32.0F;
+    constexpr float iconSide = 62.0F;
+    constexpr float between = 16.0F;
+    constexpr float beforeValue = 40.0F;
+    constexpr float least = 460.0F;
+    constexpr float mostValue = 520.0F;
+    const NoticeColors colors(change);
+    const auto font = static_cast<TextFont>(config.theme.rowFont);
+    const gfx::Text &title = slices_[0].text;
+    const float top = middle - scaled((bar + row) * 0.5F);
+    const float rowMiddle = top + scaled(bar + (row * 0.5F));
+    TextSpan state = {
+        .text = colors.isSwitch ? (colors.isOff ? "OFF" : "ON") : "CHANGED",
+        .size = sized(31.0F),
+        .color = colors.isOff ? colors.quiet : colorOf(config.theme, ColoredPart::TitleText),
+        .font = font,
+    };
+    TextSpan name = {.text = change.name, .size = sized(46.0F), .color = colors.name, .font = font};
+    TextSpan value = {.text = change.value, .size = sized(36.0F), .color = colors.value, .font = font};
+    placeLines(title, middleX, top + scaled(bar * 0.5F), scaled(mostText * 0.5F), {&state, 1});
+    placeLines(title_, middleX, rowMiddle, scaled(mostText * 0.5F), {&name, 1});
+    placeLines(note_, middleX, rowMiddle, scaled(mostValue * 0.5F), {&value, 1});
+    const float nameWidth = title_.textWidth();
+    const float valueWidth = note_.textWidth();
+    const float before = scaled(side + (colors.hasIcon ? iconSide + between : 0.0F));
+    const float needed = before + nameWidth + (colors.isSwitch ? 0.0F : scaled(beforeValue) + valueWidth) + scaled(side);
+    const float width = needed > scaled(least) ? needed : scaled(least);
+    const Box panel = {.x = middleX - (width * 0.5F), .y = top, .width = width, .height = scaled(bar + row)};
+    title.set("x", panel.x + scaled(side) + (title.textWidth() * 0.5F) - scaled(mostText * 0.5F));
+    title_.set("x", panel.x + before + (nameWidth * 0.5F) - scaled(mostText * 0.5F));
+    note_.set("x", panel.right() - scaled(side) - (valueWidth * 0.5F) - scaled(mostValue * 0.5F));
+    title.setVisible(true);
+    note_.setVisible(!colors.isSwitch);
+    sheet_.drawRound(panel, scaled(radius), colors.background, noticeAlpha);
+    drawPart(panel, scaled(radius), {.x = panel.x, .y = panel.y, .width = width, .height = scaled(bar)}, !colors.isOff, colors.plate);
+    if (colors.hasIcon) {
+        showBadgeIcon(change.icon, Box{.x = panel.x + scaled(side + (iconSide * 0.5F)), .y = rowMiddle}.grown(scaled(iconSide * 0.5F)),
+                      colors.icon);
+    }
+}
+
+/* A card whose lowest line runs out until it goes. */
+void WheelObjects::showCountdown(const Change &change, float middle) {
+    constexpr float height = 146.0F;
+    constexpr float line = 10.0F;
+    constexpr float radius = 31.0F;
+    constexpr float side = 32.0F;
+    constexpr float iconSide = 84.0F;
+    constexpr float between = 22.0F;
+    const NoticeColors colors(change);
+    const float textMiddle = middle - scaled(line * 0.5F);
+    const float textWidth = placeNameAndState(change, textMiddle);
+    const float before = scaled(side + (colors.hasIcon ? iconSide + between : 0.0F));
+    const float width = before + textWidth + scaled(side + (colors.isSwitch ? switchWidth + between : 0.0F));
+    const Box panel = {.x = middleX - (width * 0.5F), .y = middle - scaled(height * 0.5F), .width = width, .height = scaled(height)};
+    moveNameAndState(panel.x + before);
+    sheet_.drawRound(panel, scaled(radius), colors.background, noticeAlpha);
+    const uint64_t age = clockMicroseconds() - change.at;
+    const float left = age < changeDuration ? static_cast<float>(changeDuration - age) / static_cast<float>(changeDuration) : 0.0F;
+    Box lowest = {.x = panel.x, .y = panel.bottom() - scaled(line), .width = width, .height = scaled(line)};
+    drawPart(panel, scaled(radius), lowest, false, colors.track);
+    lowest.width = width * left;
+    drawPart(panel, scaled(radius), lowest, !colors.isOff, colors.quiet);
+    if (colors.hasIcon) {
+        showBadgeIcon(change.icon, Box{.x = panel.x + scaled(side + (iconSide * 0.5F)), .y = textMiddle}.grown(scaled(iconSide * 0.5F)),
+                      colors.icon);
+    }
+    if (colors.isSwitch) {
+        drawSwitch(panel.right() - scaled(side + switchWidth), textMiddle, colors.isOff, colors.plate, colors.quiet);
+    }
+}
+
+/* One line in a pill. Its edge runs between the two colors of the bars, and a little of them shines
+ * through. Off has a quiet edge and quiet texts, made from the background and the text color of the theme. */
+void WheelObjects::showPill(const Change &change, float middle) {
+    constexpr float height = 100.0F;
+    constexpr float edge = 5.0F;
+    constexpr float side = 42.0F; /* free at both ends */
+    constexpr float iconSide = 56.0F;
+    constexpr float between = 22.0F;
+    constexpr float aroundLine = 28.0F;
+    constexpr float lineHeight = 44.0F;
+    constexpr float dot = 22.0F;
+    constexpr float afterDot = 14.0F;
+    constexpr float mostName = 820.0F;
+    constexpr float mostValue = 520.0F;
+    constexpr double litInside = 0.74;
+    constexpr double quietInside = 0.90;
+    const Theme &theme = config.theme;
+    const uint32_t background = colorOf(theme, ColoredPart::Background);
+    const uint32_t rowText = colorOf(theme, ColoredPart::RowText);
+    const bool isSwitch = change.state != Change::State::Other;
+    const bool isOff = change.state == Change::State::Off;
+    const bool hasIcon = theme.showsIcons && change.icon != 0;
+    const uint32_t quiet = mixed(background, rowText, 0.66F);
+
+    TextSpan name = {
+        .text = change.name,
+        .size = sized(44.0F),
+        .color = isOff ? mixed(background, rowText, 0.82F) : rowText,
+        .font = static_cast<TextFont>(theme.rowFont),
+    };
+    TextSpan now = {
+        .text = isSwitch ? (isOff ? "Off" : "On") : change.value,
+        .size = sized(40.0F),
+        .color = isOff ? quiet : colorOf(theme, ColoredPart::ValueText),
+        .font = static_cast<TextFont>(theme.rowFont),
+    };
+    placeLines(title_, middleX, middle, scaled(mostName * 0.5F), {&name, 1});
+    placeLines(note_, middleX, middle, scaled(mostValue * 0.5F), {&now, 1});
+    const float nameWidth = title_.textWidth();
+    const float nowWidth = note_.textWidth();
+    const float before = scaled(side + (hasIcon ? iconSide + between : 0.0F));
+    const float ofDot = scaled(isSwitch ? dot + afterDot : 0.0F);
+    const float width = before + nameWidth + scaled(aroundLine * 2.0F) + ofDot + nowWidth + scaled(side);
+    const float left = middleX - (width * 0.5F);
+    const float line = left + before + nameWidth + scaled(aroundLine);
+    const float dotX = line + scaled(aroundLine);
+    title_.set("x", left + before + (nameWidth * 0.5F) - scaled(mostName * 0.5F));
+    note_.set("x", dotX + ofDot + (nowWidth * 0.5F) - scaled(mostValue * 0.5F));
+
+    const auto centered = [&](float x, float across, float down) {
+        return Box{.x = x, .y = middle - scaled(down * 0.5F), .width = across, .height = scaled(down)};
+    };
+    const Box all = centered(left, width, height);
+    const Box inside = centered(left + scaled(edge), width - scaled(edge * 2.0F), height - (edge * 2.0F));
+    const Box light = centered(dotX, scaled(dot), dot);
+    drawLit(all, scaled(height * 0.5F), isOff, mixed(background, rowText, 0.30F));
+    sheet_.drawRound(inside, scaled((height * 0.5F) - edge), background, isOff ? quietInside : litInside);
+    sheet_.drawRound(centered(line - scaled(1.5F), scaled(3.0F), lineHeight), 0.0F, rowText, 0.28);
+    if (isSwitch && isOff) {
+        sheet_.drawFrame(light, scaled(dot * 0.5F), scaled(4.0F), quiet);
+    } else if (isSwitch) {
+        sheet_.drawEllipse(light, colorOf(theme, ColoredPart::ValueText));
+    }
+    if (hasIcon) {
+        const uint32_t chosen = theme.colors[static_cast<int32_t>(ColoredPart::Icons)];
+        showBadgeIcon(change.icon, centered(left + scaled(side), scaled(iconSide), iconSide),
+                      isOff ? quiet : (chosen != noColor ? chosen : rowText));
+    }
+}
+
+/* A card with the icon in a badge, the name, what it is now below, and a switch. On has the colors of
+ * the theme, and off is grey with everything quieter. */
+void WheelObjects::showCard(const Change &change, float middle) {
     constexpr float height = 136.0F;
     constexpr float radius = 40.0F;
     constexpr float side = 34.0F; /* free at both ends */
     constexpr float badge = 88.0F;
     constexpr float between = 28.0F;
-    constexpr float switchWidth = 92.0F;
-    constexpr float switchHeight = 50.0F;
-    constexpr float mostText = 900.0F;
-    constexpr float rise = 26.0F; /* it comes from a little below */
-    constexpr double panelAlpha = 0.90;
     constexpr uint32_t offBadge = 0x3A3A3E;
     constexpr uint32_t offSwitch = 0x4A4A50;
     constexpr uint32_t offKnob = 0x9A9AA0;
@@ -393,8 +754,6 @@ void WheelObjects::showChanged(const Change &change) {
     const bool isSwitch = change.state != Change::State::Other;
     const bool isOff = change.state == Change::State::Off;
     const bool hasIcon = theme.showsIcons && change.icon != 0;
-    const float presence = presenceOf(change);
-    const float middle = y + (scaled(rise) * (1.0F - presence));
 
     TextSpan name = {
         .text = change.name,
@@ -427,46 +786,46 @@ void WheelObjects::showChanged(const Change &change) {
     const auto round = [&](float x, float across, float down) {
         return Box{.x = x, .y = middle - scaled(down * 0.5F), .width = scaled(across), .height = scaled(down)};
     };
-    gradient_.setColors(
-        {
-            .left = colorOf(theme, ColoredPart::SelectionLeft),
-            .right = colorOf(theme, ColoredPart::SelectionRight),
-        },
-        1.0);
-    sheet_.clear();
     const Box panel = {.x = left, .y = middle - scaled(height * 0.5F), .width = width, .height = scaled(height)};
-    sheet_.drawRound(panel, scaled(radius), colorOf(theme, ColoredPart::Background), panelAlpha);
-    const auto drawLit = [&](const Box &box, float corner, uint32_t offColor) {
-        if (isOff) {
-            sheet_.drawRound(box, corner, offColor);
-        } else {
-            gradient_.place(box);
-            sheet_.drawRound(box, corner, gradient_);
-        }
-    };
+    sheet_.drawRound(panel, scaled(radius), colorOf(theme, ColoredPart::Background), noticeAlpha);
     if (hasIcon) {
         constexpr float iconSide = 58.0F;
         const float x = left + scaled(side);
-        const gfx::Image &icon = slices_[0].icon;
-        drawLit(round(x, badge, badge), scaled(badge * 0.5F), offBadge);
-        slices_[0].icon.show(iconUrl(change.icon).text(), change.icon);
-        slices_[0].icon.poll();
-        icon.place(round(x + scaled((badge - iconSide) * 0.5F), iconSide, iconSide));
-        iconTint_.moveTo(icon.object());
-        iconTint_.set(isOff ? quietColor : white);
-    } else {
-        slices_[0].icon.hide();
+        drawLit(round(x, badge, badge), scaled(badge * 0.5F), isOff, offBadge);
+        showBadgeIcon(change.icon, round(x + scaled((badge - iconSide) * 0.5F), iconSide, iconSide), isOff ? quietColor : white);
     }
     if (isSwitch) {
-        constexpr float gap = 7.0F;
-        constexpr float knob = switchHeight - (2.0F * gap);
-        const float x = left + width - scaled(side + switchWidth);
-        drawLit(round(x, switchWidth, switchHeight), scaled(switchHeight * 0.5F), offSwitch);
-        const float from = x + scaled(isOff ? gap : switchWidth - gap - knob);
-        sheet_.drawEllipse(round(from, knob, knob), isOff ? offKnob : white);
+        drawSwitch(left + width - scaled(side + switchWidth), middle, isOff, offSwitch, offKnob);
     }
+}
+
+/* Under the middle of the screen, where it does not hide what the player looks at. */
+void WheelObjects::showChanged(const Change &change) {
+    constexpr float y = 1560.0F;
+    constexpr float rise = 26.0F; /* it comes from a little below */
+    const float presence = presenceOf(change);
+    const float middle = y + (scaled(rise) * (1.0F - presence));
+    gradient_.setColors(
+        {
+            .left = colorOf(config.theme, ColoredPart::SelectionLeft),
+            .right = colorOf(config.theme, ColoredPart::SelectionRight),
+        },
+        1.0);
+    sheet_.clear();
     note_.setVisible(true);
     slices_[0].text.setVisible(false);
+    if (!NoticeColors(change).hasIcon) {
+        slices_[0].icon.hide();
+    }
+    switch (static_cast<NoticeStyle>(config.theme.notice)) {
+    case NoticeStyle::Pill: showPill(change, middle); break;
+    case NoticeStyle::Card: showCard(change, middle); break;
+    case NoticeStyle::Medallion: showMedallion(change, middle); break;
+    case NoticeStyle::ColorBlock: showColorBlock(change, middle); break;
+    case NoticeStyle::SmallMenu: showSmallMenu(change, middle); break;
+    case NoticeStyle::Countdown: showCountdown(change, middle); break;
+    case NoticeStyle::Default: isPrecise(config.theme) ? showMedallion(change, middle) : showPill(change, middle); break;
+    }
     for (int32_t i = 1; i < mostSlices; i++) {
         slices_[i].hide();
     }

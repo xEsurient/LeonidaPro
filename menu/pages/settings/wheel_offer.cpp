@@ -69,6 +69,16 @@ constexpr WheelSet allSets[] = {
 constexpr float speeds[] = {1.0F, 0.5F, 0.25F, 0.1F}; /* as in slowNames */
 float speed = 1.0F;
 
+int32_t shownStyle; /* of the notification */
+
+/* The player sees what they choose. */
+void showChosenStyle() {
+    if (isMenuOpen() && shownStyle != config.theme.notice) {
+        showSwitched("This is how it looks", true, icons::eye);
+    }
+    shownStyle = config.theme.notice;
+}
+
 /* In a few frames and not at once, as when the game does it for its own wheels. */
 void frame() {
     constexpr float step = 0.17F;
@@ -77,6 +87,7 @@ void frame() {
     if (speed < 1.0F) {
         moves::slowFor(speed);
     }
+    showChosenStyle();
 }
 
 void forget() {
@@ -111,6 +122,7 @@ const Feature feature = {
     .init =
         [] {
             forget();
+            shownStyle = config.theme.notice;
             offerForWheel({.groups = allGroups, .sets = allSets, .more = rows});
         },
     .frame = frame,

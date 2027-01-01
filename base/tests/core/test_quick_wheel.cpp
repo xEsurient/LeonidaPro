@@ -10,6 +10,7 @@
 #include "core/notice.hpp"
 #include "core/page_tree.hpp"
 #include "core/wheel.hpp"
+#include "core/wheel_view.hpp"
 
 #include "ol/hash.hpp"
 
@@ -501,6 +502,104 @@ TEST(theCardComesAndGoesByItself) {
     test::frame();
     test::frame();
     CHECK(!test::shows(">God mode<"));
+}
+
+namespace {
+
+void showInFull(const char *name, bool isOn) {
+    showSwitched(name, isOn);
+    test::game.clock += 500'000;
+    test::frame();
+    test::frame();
+}
+
+} // namespace
+
+TEST(thePillHasTheColorsThatThePlayerChose) {
+    const Wheel wheel("color_selection_left=#112233\ncolor_selection_right=#445566\ncolor_options=#778899\ncolor_values=#AABBCC\n");
+    showInFull("God mode", true);
+    CHECK_EQUAL(fakeGfx.gradients, 1);
+    CHECK(test::shows("#778899\">God mode<"));
+    CHECK(test::shows("#AABBCC\">On<"));
+    showInFull("God mode", false);
+    CHECK_EQUAL(fakeGfx.gradients, 0);
+    CHECK(!test::shows("#778899\">God mode<"));
+    CHECK(!test::shows("#AABBCC\">Off<"));
+    CHECK(test::shows(">Off<"));
+    config.theme.colors[static_cast<int32_t>(ColoredPart::RowText)] = 0x102030;
+    showInFull("God mode", true);
+    CHECK(test::shows("#102030\">God mode<"));
+}
+
+namespace {
+
+/* All that the wheel has drawn, without its texts. */
+std::string drawing() {
+    std::string all;
+    for (const auto &[number, object] : fakeGfx.objects) {
+        for (const FakeCall &call : object.calls) {
+            all += call.name;
+            for (const double part : call.numbers) {
+                all += ' ' + std::to_string(part);
+            }
+            all += '|';
+        }
+    }
+    return all;
+}
+
+int32_t amount = 7;
+constexpr IntRange amounts = {.min = 0, .max = 9, .step = 1, .initial = 1};
+constexpr Item amountRow = Number("Amount", amount, amounts);
+
+} // namespace
+
+TEST(eachDesignHasItsOwnNotification) {
+    fakeGfx.isRecording = true;
+    for (const auto &[design, style] : {std::pair(MenuDesign::Present, NoticeStyle::Pill), std::pair(MenuDesign::Precise, NoticeStyle::Medallion)}) {
+        const std::string settings = "menu_design=" + std::to_string(static_cast<int32_t>(design)) + "\n";
+        std::string byItself;
+        {
+            const Wheel wheel(settings.c_str());
+            showInFull("God mode", true);
+            byItself = drawing();
+        }
+        int32_t same = 0;
+        for (int32_t i = 1; noticeStyleNames[i]; i++) {
+            const Wheel wheel((settings + "notification_style=" + std::to_string(i) + "\n").c_str());
+            showInFull("God mode", true);
+            same += drawing() == byItself ? 1 : 0;
+            CHECK_EQUAL(drawing() == byItself, i == static_cast<int32_t>(style));
+        }
+        CHECK_EQUAL(same, 1);
+    }
+    fakeGfx.isRecording = false;
+}
+
+TEST(everyNotificationSaysWhatTheRowIsNow) {
+    for (int32_t i = 1; noticeStyleNames[i]; i++) {
+        const bool isMenu = i == static_cast<int32_t>(NoticeStyle::SmallMenu);
+        for (const uint32_t icon : {0U, 1234U}) {
+            const Wheel wheel(("color_selection_left=#112233\nnotification_style=" + std::to_string(i) + "\n").c_str());
+            for (const bool isOn : {true, false, true}) {
+                showSwitched("God mode", isOn, icon);
+                test::game.clock += 500'000;
+                test::frames(2);
+                CHECK(test::shows(">God mode<"));
+                CHECK(test::shows(isMenu ? (isOn ? ">ON<" : ">OFF<") : (isOn ? ">On<" : ">Off<")));
+                CHECK_EQUAL(fakeGfx.gradients > 0, isOn);
+            }
+            showChange(amountRow);
+            test::game.clock += 500'000;
+            test::frames(2);
+            CHECK(test::shows(">Amount<"));
+            CHECK(test::shows(">7<"));
+            CHECK(!test::shows(">On<") && !test::shows(">ON<"));
+            test::game.clock += 3'000'000;
+            test::frames(2);
+            CHECK(!test::shows(">Amount<"));
+        }
+    }
 }
 
 TEST(arrangingEndsWithTheMenu) {

@@ -75,4 +75,4 @@ that opened the wheel. `padInput()` does not have them either, so no feature rea
 ## What changed
 
 After a row was used there or with a hotkey, a card below the middle of the screen tells for a moment what it is now, with
-a switch for what can be on or off. `showSwitched("Everything", false, icons::cross)` shows the same card.
+a switch for what can be on or off. `showSwitched("Everything", false, icons::cross)` shows the same. How it looks is `config.theme.notice`, one of `NoticeStyle`.

@@ -125,7 +125,7 @@ void openWeapons(test::FakeVariants &variants) {
     test::putRest(needs<weaponVariantNeeds, Inventory::weaponNeeds, showing::needs>);
     test::openMenu();
     CHECK(test::choose("Weapons"));
-    CHECK(test::choose("Look at a unique weapon (test)"));
+    CHECK(test::choose("Look at a unique weapon"));
 }
 
 void showHobo() {
@@ -339,7 +339,7 @@ TEST(realLooksCanBeTurnedOff) {
     test::press(buttons::circle);
     CHECK(test::choose("Show real looks in the lists"));
     CHECK(!showing::isRowShown);
-    CHECK(test::choose("Look at a unique weapon (test)"));
+    CHECK(test::choose("Look at a unique weapon"));
     CHECK(test::select("Backdoor Hobo"));
     test::frames(100);
     CHECK_EQUAL(now.made, 0);

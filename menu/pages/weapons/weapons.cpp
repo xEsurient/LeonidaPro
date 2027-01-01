@@ -202,7 +202,7 @@ constexpr Item items[] = {
         .icon(icons::person)
         .needs(needs<weaponVariantNeeds, Inventory::weaponNeeds, showing::needs>)
         .about("Stay on a special weapon in a list, on foot, and somebody beside the menu holds the real one. They go when you go on."),
-    Submenu("Look at a unique weapon (test)", lookAtWeaponPage)
+    Submenu("Look at a unique weapon", lookAtWeaponPage)
         .icon(icons::eye)
         .about("Somebody shows you the real one, with its own paint and parts. You do not get it. They go when you close the menu."),
     Action("Give all guns", [] { GivesAll::all().start(true); }).icon(icons::gun).needs(needs<Inventory::weaponNeeds>),

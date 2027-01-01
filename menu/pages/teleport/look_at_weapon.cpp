@@ -254,4 +254,4 @@ WeaponVariant uniqueWeaponOf(const CatalogEntry *entry) {
     return variant != nullptr ? *variant : WeaponVariant();
 }
 
-Page lookAtWeaponPage = {.title = "Look at a unique weapon (test)", .opened = open};
+Page lookAtWeaponPage = {.title = "Look at a unique weapon", .opened = open};

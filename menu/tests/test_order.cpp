@@ -120,6 +120,7 @@ namespace {
 /* What rows of an older version are called now. All others have the name that they had. */
 constexpr SavedRow renamed[] = {
     {"Aimbot and recoil", "Aimbot"},
+    {"Look at a unique weapon (test)", "Look at a unique weapon"},
     {"Contacts & strangers", "Contacts and strangers"},
     {"Races & challenges", "Races and challenges"},
     {"Gold medals", "Gold medals at the shooting ranges"},

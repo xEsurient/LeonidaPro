@@ -118,6 +118,7 @@ All of this is in *Settings*:
 - **Design**: *Present* (left) or *Precise* (right), with lower rows on cards, thin lines, and a last line that says what is on.
 - **Theme**: LeonidaPro, dark with one pink accent, and six more. *My theme* makes two of your own with sliders.
 - **Banner**: Map lines, Wetlands or City. They take on the colours of the theme.
+- **Notification style**: what shows when you use a hotkey or the quick wheel: pill, card, medallion, colour block, small menu or countdown.
 - **Menu style**: *Categories* shows the main menu beside each page.
 - **My own files**: a theme or a header picture of your own, see [below](#good-to-know).
 

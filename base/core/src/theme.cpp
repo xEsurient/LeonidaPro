@@ -47,6 +47,7 @@ const char *const openRightNames[] = {"R3", "R1", "R2", "Square", "Triangle", nu
 const char *const bannerNames[] = {"Map lines", "Wetlands", "City", nullptr};
 const char *const menuStyleNames[] = {"Classic", "Categories", nullptr};
 const char *const menuDesignNames[] = {"Present", "Precise", nullptr};
+const char *const noticeStyleNames[] = {"Default", "Pill", "Card", "Medallion", "Colour block", "Small menu", "Countdown", nullptr};
 const char *const anchorNames[] = {"Right", "Centre", "Left", nullptr};
 const char *const hintPlaceNames[] = {"Off", "Under menu", "Bottom of screen", nullptr};
 const char *const coloredPartNames[] = {
@@ -122,6 +123,7 @@ constexpr Setting settings[] = {
     {"show_pictures", config.theme.showsPictures, true},
     {"show_explanations", config.theme.showsExplanations, true},
     {"menu_design", config.theme.design, menuDesignNames, static_cast<int32_t>(MenuDesign::Present)},
+    {"notification_style", config.theme.notice, noticeStyleNames, static_cast<int32_t>(NoticeStyle::Default)},
 };
 
 } // namespace
@@ -132,6 +134,7 @@ void resetLayout() {
     Theme &theme = config.theme;
     theme.style = static_cast<int32_t>(MenuStyle::Classic);
     theme.design = static_cast<int32_t>(MenuDesign::Present);
+    theme.notice = static_cast<int32_t>(NoticeStyle::Default);
     theme.scale = layout::scale.initial;
     theme.width = layout::width.initial;
     theme.rows = layout::rows.initial;
