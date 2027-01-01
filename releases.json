@@ -1,5 +1,26 @@
 [
  {
+  "tag_name": "leonidapro-v1.54.0",
+  "name": "LeonidaPro 1.54.0",
+  "published_at": "2027-01-01T03:21:49Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/xEsurient/LeonidaPro/releases/tag/leonidapro-v1.54.0",
+  "body": "## Changes\n\n### LeonidaPro 1.54.0: manual gears, world effects, cars for good and a better quick wheel\n\nNew: vehicles\n- \"Manual gears\": change gear yourself with short taps on the D-pad, or on L1 and R1. Hold the buttons for what they do in the game.\n- \"Make this car yours for good\": the car you sit in joins the real cars of Jason and Lucia, with its look. \"Take back the last car made yours\" undoes it. Both change your save, so save by hand first.\n\nNew: World effects, in World\n- Fireworks, money rain, clouds, fog and haze, and fireflies, falling leaves and more around you.\n- Waves, and the color and level of the water.\n- Lights out, vehicles without gravity, and bouncy vehicles.\n- Leave a fountain, a bonfire or other effects where you stand.\n\nNew: quick wheel and notifications\n- The game slows down while the quick wheel is open: x0.1, or another speed, or not at all.\n- Fill the wheel from one page or with a ready-made wheel, and arrange it by pointing.\n- A new notification with icon and switch when you turn something on or off with a hotkey or the quick wheel.\n\nChanged\n- Sending another version while you play no longer asks you to restart the game because memory is still in use.\n- The speedometer stays in its place when the menu opens, and the menu is drawn over it.\n- When the game closes before story mode, the loader waits 5 minutes for it to start again.\n- Long lists show the game's names in your language on every row, and a part that you fit stays at its place in the list.\n\nFixed\n- A car of Jason or Lucia could be in the list of their cars several times.\n- \"Give me this loadout\" makes room for a saved gun when there is none, and gives the saved special weapon when you carry the ordinary one.\n- Sleep bullets could stop working after loading another save.\n- Switching off \"Endless breath\" while driving under water took your air away.\n- \"Open parked vehicles\" leaves the cars of a running mission alone.\n\nNot tried on a console yet\n- Keeping one-of-a-kind cars for good. They may lose their parts and plate.\n- \"Take back the last car made yours\".\n\nGood to know\n- Manual gears and one-of-a-kind cars for good need game version 01.003.001.\n\nHow to update\n- From 1.52.0 or newer: open About and press \"Install version 1.54.0 now\" twice. The copy that you start from follows by itself.\n- From 1.51.4 or 1.51.5: the same, then press \"Stored copy\" in About twice.\n- From 1.47.1 or older: close the game, start it again, and send the new file yourself.\n\nTested on a PS5 Pro, firmware 14.42, game 01.003.001: loading over an older version, manual gears, world effects, a car for good, loadouts, the quick wheel, notifications, the speedometer, and loading a save with effects on.\n\n## How to use\n\nFor PS5 story mode, `PPSA01547` and `PPSA38500`, game versions `01.002.001` and `01.003.001`, and `PPSA29660` with `01.003.001`.\n\nSend `LeonidaPro-v1.54.0.elf` to port 9021 and open the menu with **R3 + D-pad Right**. Use no other menu at the same time, and back up your save first.\n\nSHA-256: `69c3786ce3b045b617de2dae982d8eb5ce8799c059f198f17af772ccda5411cd`\n\n\n**Full Changelog**: https://github.com/xEsurient/LeonidaPro/compare/leonidapro-v1.53.0...leonidapro-v1.54.0",
+  "assets": [
+   {
+    "name": "LeonidaPro-v1.54.0.elf",
+    "size": 3542856,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.54.0/LeonidaPro-v1.54.0.elf"
+   },
+   {
+    "name": "LeonidaPro-v1.54.0.elf.sha256",
+    "size": 89,
+    "browser_download_url": "https://github.com/xEsurient/LeonidaPro/releases/download/leonidapro-v1.54.0/LeonidaPro-v1.54.0.elf.sha256"
+   }
+  ]
+ },
+ {
   "tag_name": "leonidapro-v1.53.0",
   "name": "LeonidaPro 1.53.0",
   "published_at": "2026-12-30T22:17:58Z",
